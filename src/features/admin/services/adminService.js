@@ -133,6 +133,9 @@ export const adminService = {
         put(`/api/admin/feature-model-configs/${featureKey}`, payload, config),
 
     /* ---------- 模型 token 定价（计费按 model 精确匹配，未配置回退服务端默认价） ---------- */
+    officialPrices: (payload) => payload
+        ? put("/api/admin/billing/model-prices/_official?official=1",payload,{_silent:true,timeout:60000,_skipRetry:true})
+        : get("/api/admin/billing/model-prices",{official:1},{_silent:true}),
     listModelPrices: (config) =>
         get("/api/admin/billing/model-prices", undefined, config),
     upsertModelPrice: (model, payload, config) =>

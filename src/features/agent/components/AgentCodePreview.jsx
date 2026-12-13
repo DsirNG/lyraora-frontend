@@ -13,5 +13,14 @@ export default function AgentCodePreview(props) {
             />
         );
     }
-    return <HtmlSandboxPreview {...props} />;
+    const agentMedia = String(props.code).includes(
+        "https://api.xiaodongding.dpdns.org/api/public/blog/media/",
+    );
+    return (
+        <HtmlSandboxPreview
+            key={String(agentMedia)}
+            {...props}
+            agentMedia={agentMedia}
+        />
+    );
 }

@@ -21,6 +21,7 @@
 - `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。
 - `AgentConversationMessage` / `WorkspaceAgentConversationMessage` 支持 `children` 作为助手回复的交付内容，放在正文之后、操作栏与时间之前；PPT 卡片按轮次归属对应回复，实时完成与历史恢复使用相同规则。
 - `WorkspaceAgentConversationMessage` 支持受控编辑：`editing`、`editValue`、`onEditChange`、`onEditCancel`、`onEditSubmit`；编辑时保留附件，支持 Escape 取消和 Ctrl/Cmd+Enter 发送，工作台重新发送时携带原消息附件。
+- `AgentConversationTimeline` 的 `onRegenerateMessage(answerId)` 传入已保存的助手消息 ID，错误重试不传 ID。工作台按该消息定位原提问及附件；`useAgentConversation` 在卡片分组前按轮次合并历史与实时消息，返回 `failedSubmission` 及 `retryOpen`。`useAgentAttachments.restoreAttachments(files)` 仅在没有新附件时恢复已上传文件。
 - `AgentConversationTimeline` 支持 `onCardPrompt`、`cardsDisabled`，对实时和恢复后的工具结果使用相同展示。`resultCardModel.js` 的工具覆盖、动作键和历史事件投影与小程序保持一致，契约回归测试检查两端覆盖。
 - 图片、文件、步骤和审批继续复用 `ImageToolResult`、`ArtifactCard`、`PlanCard`、`AgentApprovalCard`；文件内容和审批参数可展开检查，未知工具有可查看详情的兜底结果卡。
 
@@ -155,7 +156,7 @@
 3. 只有现有组件无法满足且无法合理扩展时，才新增组件；新增后更新本目录。
 4. 样式一律使用上文 Design Tokens；评审时拒绝新增随意色值与任意字号。
 
-AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
+AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
 
 工作区上下文：文章根据实际 `blog_generate` 工具结果展开；AgentArtifactPanel 的 `onEditingChange` 防止生成新文章时覆盖尚在编辑的内容，编辑支持摘要、分类、标签。发布面板仅支持当前 Workers 的 CSDN/掘金，以已保存的 `postId` 发起会话审批。记忆入口仅展示真实 `recall_memory` 返回的内容，文件入口复用附件上传服务。
 
@@ -195,3 +196,9 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 
 工作台会话图片：conversationImages(timeline, steps) 投影历史和实时结果；ImageToolResult 的 group 属性渲染组内叠图和限高网格。GalleryEntry 与 AgentImagePreviewPanel 接收对话级 images；面板使用 chatRef 定位消息，跨组切换不滚动聊天。
 组内网格和对话总览复用 ArchiveButton，传入按原顺序排列的 images；对话总览支持勾选子集，ZIP 按需加载，上限 256 MB。
+
+原生图集：`NativeGallery`（`src/features/agent/components/NativeGallery.jsx`）由 `ArtifactMessage` 渲染 `kind=gallery` 的不可变快照。按序号请求鉴权图片，支持叠放、轮播、宫格、连续和对比，使用 `ArchiveButton` 打包，不持久化临时链接。
+
+- ZipArtifact：对话中的 ZIP 交付附件通过 attachmentId 鉴权，Worker 索引、按需解压，图片复用 NativeGallery（items[].readBlob、originalButton），文本只读，原包不重打。
+
+- 图集与 ZIP 右栏复用 Stage 的 children 渲染接口，支持缩放、拖动、底部缩略图、全屏和键盘翻页。

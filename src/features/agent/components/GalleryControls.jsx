@@ -97,6 +97,7 @@ export function Stage({
     select,
     large = false,
     zoomable = true,
+    children,
     allowWheel,
     dismiss,
 }) {
@@ -134,7 +135,7 @@ export function Stage({
     return (
         <>
             <div
-                className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-surface-muted"
+                className={`relative min-h-0 overflow-hidden rounded-2xl ${large ? "flex-1 bg-surface-muted" : "max-w-full"}`}
                 onWheel={(e) => {
                     if (
                         large &&
@@ -160,7 +161,7 @@ export function Stage({
                 }}
             >
                 <div
-                    className={`absolute inset-0 select-none ${scale === 1 ? (large ? "touch-none overflow-hidden" : "touch-pan-y overflow-hidden") : "touch-none overflow-auto"}`}
+                    className={`${large ? "absolute inset-0" : "relative"} select-none ${scale === 1 ? (large ? "touch-none overflow-hidden" : "touch-pan-y overflow-hidden") : "touch-none overflow-auto"}`}
                     onTouchStart={(e) => {
                         if (large && zoomable && e.touches.length === 2) {
                             drag.current = null;
@@ -228,26 +229,31 @@ export function Stage({
                     }}
                 >
                     <div
-                        key={item.url}
-                        style={{
-                            width: `${100 * scale}%`,
-                            height: `${100 * scale}%`,
-                        }}
+                        key={item.url ?? item.position}
+                        style={
+                            large
+                                ? {
+                                      width: `${100 * scale}%`,
+                                      height: `${100 * scale}%`,
+                                  }
+                                : undefined
+                        }
                         className="pointer-events-none motion-safe:animate-[galleryEnter_220ms_ease-out]"
                     >
-                        {large ? (
-                            <PresentationPreview
-                                src={item.url}
-                                alt={item.title || t("blog.preview")}
-                                className="size-full"
-                            />
-                        ) : (
-                            <img
-                                src={item.url}
-                                alt={item.title || t("blog.preview")}
-                                className="size-full object-contain"
-                            />
-                        )}
+                        {children ??
+                            (large ? (
+                                <PresentationPreview
+                                    src={item.url}
+                                    alt={item.title || t("blog.preview")}
+                                    className="size-full"
+                                />
+                            ) : (
+                                <img
+                                    src={item.url}
+                                    alt={item.title || t("blog.preview")}
+                                    className="block h-auto max-h-[min(66dvh,560px)] w-auto max-w-full"
+                                />
+                            ))}
                     </div>
                 </div>
                 {images.length > 1 && (
@@ -342,7 +348,7 @@ export function ImageStack({ group, preview }) {
                     />
                 </div>
             ) : (
-                <div className="group relative my-5 ml-2 w-[92%] max-w-[340px]">
+                <div className="group relative my-3 ml-2 w-fit max-w-[min(94%,520px)]">
                     {[2, 1].map(
                         (n) =>
                             images.length > n && (
@@ -356,7 +362,7 @@ export function ImageStack({ group, preview }) {
                                 />
                             ),
                     )}
-                    <div className="relative flex h-[min(320px,48vh)] cursor-zoom-in rounded-2xl shadow-md">
+                    <div className="relative flex w-fit max-w-full cursor-zoom-in rounded-2xl shadow-md">
                         <Stage images={images} index={index} select={select} />
                         <Action
                             className="absolute left-3 top-3 bg-black/60 px-3 text-xs text-white backdrop-blur hover:bg-black/80"

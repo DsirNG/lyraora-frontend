@@ -102,6 +102,8 @@ const WorkspaceAgentConversationMessage = ({
     onRegenerate,
     editing = false,
     editValue = "",
+    editDisabled = false,
+    editPending = false,
     onEditChange,
     onEditCancel,
     onEditSubmit,
@@ -118,7 +120,7 @@ const WorkspaceAgentConversationMessage = ({
             <div
                 className={
                     isUser
-                        ? "flex max-w-[85%] flex-col items-end text-[15px] leading-7 text-ink sm:max-w-[75%]"
+                        ? `flex min-w-0 flex-col items-end text-[15px] leading-7 text-ink ${editing ? "w-full sm:max-w-[75%]" : "max-w-[85%] sm:max-w-[75%]"}`
                         : "w-full min-w-0 py-1 text-[15px] leading-7 text-ink"
                 }
             >
@@ -133,22 +135,24 @@ const WorkspaceAgentConversationMessage = ({
                             <>
                                 <textarea
                                     autoFocus
+                                    readOnly={editPending}
+                                    aria-busy={editPending}
                                     aria-label={t("blog.agentChat.editMessage")}
                                     value={editValue}
                                     onChange={(event) => onEditChange?.(event.target.value)}
                                     onKeyDown={(event) => {
-                                        if (event.nativeEvent.isComposing) return;
+                                        if (event.nativeEvent.isComposing || editPending) return;
                                         if (event.key === "Escape") onEditCancel?.();
                                         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                                             event.preventDefault();
-                                            onEditSubmit?.();
+                                            if (!editDisabled && editValue.trim() && !event.repeat) onEditSubmit?.();
                                         }
                                     }}
-                                    className="min-h-24 w-full resize-none bg-transparent text-body leading-6 text-ink outline-none"
+                                    className="min-h-12 max-h-[40vh] [field-sizing:content] w-full resize-y bg-transparent text-body leading-6 text-ink outline-none"
                                 />
                                 <div className="mt-3 flex justify-end gap-2">
-                                    <button type="button" onClick={onEditCancel} className="rounded-control border border-border px-4 py-2 text-caption text-ink-secondary">{t("common.cancel")}</button>
-                                    <button type="button" onClick={onEditSubmit} disabled={!editValue.trim()} className="rounded-control bg-ink px-4 py-2 text-caption text-canvas disabled:opacity-50">{t("blog.agentChat.send")}</button>
+                                    <button type="button" disabled={editPending} onClick={onEditCancel} className="rounded-control border border-border px-4 py-2 text-caption text-ink-secondary">{t("common.cancel")}</button>
+                                    <button type="button" onClick={onEditSubmit} disabled={editDisabled || !editValue.trim()} className="rounded-control bg-ink px-4 py-2 text-caption text-canvas disabled:opacity-50">{t(editPending ? "blog.agentChat.editSending" : editDisabled ? "blog.agentChat.editBusy" : "blog.agentChat.send")}</button>
                                 </div>
                             </>
                         ) : (() => {

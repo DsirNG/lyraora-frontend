@@ -1,3 +1,4 @@
+import { mediaDownloadUrl } from "@shared/utils/mediaDownloadUrl";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,7 +27,8 @@ const parseMaybeJson = (value) => {
         return value;
     }
 };
-const pretty = (value) => JSON.stringify(parseMaybeJson(value) ?? null, null, 2);
+const pretty = (value) =>
+    JSON.stringify(parseMaybeJson(value) ?? null, null, 2);
 const getOutcome = (record) => {
     const parsed = parseMaybeJson(record.outcome);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
@@ -108,6 +110,9 @@ export default function AdminGenerationTasksPage() {
         const hasResultFields = Object.keys(result).length > 0;
         const images = getImages(result);
         const outcome = getOutcome(selectedRecord);
+        const traces = Array.isArray(selectedRecord.httpTrace)
+            ? selectedRecord.httpTrace
+            : [];
         const upstreamRequests =
             result.images
                 ?.map((image) => image.upstreamRequest)
@@ -118,8 +123,7 @@ export default function AdminGenerationTasksPage() {
                 ?.map((image) => image.upstreamResponse)
                 .filter(Boolean) ||
             (result.upstreamResponse ? [result.upstreamResponse] : []);
-        const unwrapSingle = (items) =>
-            items.length === 1 ? items[0] : items;
+        const unwrapSingle = (items) => (items.length === 1 ? items[0] : items);
 
         const requestContent =
             parsedRequest !== null && parsedRequest !== undefined
@@ -223,12 +227,40 @@ export default function AdminGenerationTasksPage() {
                 {
                     key: "upstreamRequest",
                     label: t("admin.ops.upstreamRequest"),
-                    content: upstreamRequestContent,
+                    content: traces.length
+                        ? traces.map(({ index, request, sourceUrl }) => ({
+                              index,
+                              request,
+                              platformSourceUrl: sourceUrl,
+                          }))
+                        : upstreamRequestContent,
+                    legacy: !traces.length,
+                    sources: [
+                        ...new Set(
+                            traces
+                                .map((row) => row.sourceUrl)
+                                .filter(
+                                    (url) =>
+                                        typeof url === "string" &&
+                                        url.startsWith(
+                                            "https://api.xiaodongding.dpdns.org/api/public/blog/media/",
+                                        ),
+                                ),
+                        ),
+                    ],
                 },
                 {
                     key: "upstreamResponse",
                     label: t("admin.ops.upstreamResponse"),
-                    content: upstreamResponseContent,
+                    content: traces.length
+                        ? {
+                              attempts: traces.map(({ index, response }) => ({
+                                  index,
+                                  ...response,
+                              })),
+                              summary: upstreamResponseContent,
+                          }
+                        : upstreamResponseContent,
                 },
                 {
                     key: "response",
@@ -340,7 +372,9 @@ export default function AdminGenerationTasksPage() {
                                                                 event.stopPropagation()
                                                             }
                                                         >
-                                                            {t("admin.ops.user")}{" "}
+                                                            {t(
+                                                                "admin.ops.user",
+                                                            )}{" "}
                                                             #{record.userId}
                                                         </Link>
                                                     ) : null}
@@ -364,93 +398,98 @@ export default function AdminGenerationTasksPage() {
                                 })}
                             </div>
                         ) : (
-                        <table className="w-full min-w-[780px] text-left text-caption">
-                            <thead className="sticky top-0 z-10 border-b border-border bg-surface text-micro font-medium text-ink-muted">
-                                <tr>
-                                    <th className="px-4 py-3 font-medium">
-                                        {t("admin.ops.recordId")}
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        {t("admin.ops.user")}
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        {t("admin.ops.kind")}
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        {t("admin.ops.state")}
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        {t("admin.ops.createdAt")}
-                                    </th>
-                                    <th className="w-10 px-3 py-3" />
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border-subtle">
-                                {!loading && records.length === 0 ? (
+                            <table className="w-full min-w-[780px] text-left text-caption">
+                                <thead className="sticky top-0 z-10 border-b border-border bg-surface text-micro font-medium text-ink-muted">
                                     <tr>
-                                        <td
-                                            colSpan="6"
-                                            className="px-4 py-12 text-center text-ink-muted"
-                                        >
-                                            {t("admin.ops.empty")}
-                                        </td>
+                                        <th className="px-4 py-3 font-medium">
+                                            {t("admin.ops.recordId")}
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
+                                            {t("admin.ops.user")}
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
+                                            {t("admin.ops.kind")}
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
+                                            {t("admin.ops.state")}
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
+                                            {t("admin.ops.createdAt")}
+                                        </th>
+                                        <th className="w-10 px-3 py-3" />
                                     </tr>
-                                ) : null}
-                                {records.map((record) => {
-                                    const active =
-                                        selectedRecord?.id === record.id;
-                                    return (
-                                        <tr
-                                            key={record.id}
-                                            className={`cursor-pointer transition-colors hover:bg-surface-hover ${
-                                                active ? "bg-surface-muted" : ""
-                                            }`}
-                                            onClick={() => {
-                                                setSelectedRecord(record);
-                                                setActivePayloadTab("request");
-                                            }}
-                                        >
-                                            <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
-                                                #{record.id}
-                                            </td>
+                                </thead>
+                                <tbody className="divide-y divide-border-subtle">
+                                    {!loading && records.length === 0 ? (
+                                        <tr>
                                             <td
-                                                className="px-4 py-3"
-                                                onClick={(event) =>
-                                                    event.stopPropagation()
-                                                }
+                                                colSpan="6"
+                                                className="px-4 py-12 text-center text-ink-muted"
                                             >
-                                                {record.userId ? (
-                                                    <Link
-                                                        className="font-medium text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
-                                                        to={`/admin/users/${record.userId}`}
-                                                    >
-                                                        #{record.userId}
-                                                    </Link>
-                                                ) : (
-                                                    "—"
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3 font-mono text-micro text-ink-secondary">
-                                                {record.tool || "image_generate"}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <StatusLabel
-                                                    value={getRecordStatus(
-                                                        record,
-                                                    )}
-                                                />
-                                            </td>
-                                            <td className="px-4 py-3 tabular-nums text-ink-muted">
-                                                {when(record.createdAt)}
-                                            </td>
-                                            <td className="px-3 py-3 text-right text-ink-faint">
-                                                <ChevronRight className="ml-auto h-4 w-4" />
+                                                {t("admin.ops.empty")}
                                             </td>
                                         </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                                    ) : null}
+                                    {records.map((record) => {
+                                        const active =
+                                            selectedRecord?.id === record.id;
+                                        return (
+                                            <tr
+                                                key={record.id}
+                                                className={`cursor-pointer transition-colors hover:bg-surface-hover ${
+                                                    active
+                                                        ? "bg-surface-muted"
+                                                        : ""
+                                                }`}
+                                                onClick={() => {
+                                                    setSelectedRecord(record);
+                                                    setActivePayloadTab(
+                                                        "request",
+                                                    );
+                                                }}
+                                            >
+                                                <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
+                                                    #{record.id}
+                                                </td>
+                                                <td
+                                                    className="px-4 py-3"
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
+                                                    }
+                                                >
+                                                    {record.userId ? (
+                                                        <Link
+                                                            className="font-medium text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
+                                                            to={`/admin/users/${record.userId}`}
+                                                        >
+                                                            #{record.userId}
+                                                        </Link>
+                                                    ) : (
+                                                        "—"
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-micro text-ink-secondary">
+                                                    {record.tool ||
+                                                        "image_generate"}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <StatusLabel
+                                                        value={getRecordStatus(
+                                                            record,
+                                                        )}
+                                                    />
+                                                </td>
+                                                <td className="px-4 py-3 tabular-nums text-ink-muted">
+                                                    {when(record.createdAt)}
+                                                </td>
+                                                <td className="px-3 py-3 text-right text-ink-faint">
+                                                    <ChevronRight className="ml-auto h-4 w-4" />
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         )}
                     </div>
                     <div className="flex shrink-0 items-center justify-between border-t border-border-subtle bg-surface px-4 py-3 text-caption">
@@ -623,6 +662,36 @@ export default function AdminGenerationTasksPage() {
                                     );
                                 })}
                             </div>
+                            {currentTabData?.legacy && (
+                                <p className="text-caption text-ink-secondary">
+                                    {t("admin.ops.traceLegacy")}
+                                </p>
+                            )}
+                            {currentTabData?.sources?.map((url) => (
+                                <div
+                                    key={url}
+                                    className="flex items-center gap-3"
+                                >
+                                    <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <img
+                                            src={url}
+                                            className="max-h-40 max-w-44 rounded-control"
+                                            alt={t("admin.ops.sourceImage")}
+                                        />
+                                    </a>
+                                    <a
+                                        className="underline"
+                                        href={mediaDownloadUrl(url)}
+                                        download
+                                    >
+                                        {t("admin.ops.sourceImage")}
+                                    </a>
+                                </div>
+                            ))}
                             <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-card border border-border bg-surface p-3.5 font-mono text-micro leading-relaxed text-ink-secondary">
                                 {pretty(currentTabData?.content)}
                             </pre>

@@ -76,6 +76,7 @@ export const mergeToolTraces = (messages = []) => {
     const openByKey = new Map();
 
     for (const message of messages) {
+        if (message?.role === "user") openByKey.clear();
         const kind = message?.kind;
         if (kind !== "tool_call" && kind !== "tool_result") {
             merged.push(message);
@@ -84,7 +85,7 @@ export const mergeToolTraces = (messages = []) => {
 
         const payload = parseToolPayload(message.content) || {};
         const tool = payload.tool || message.toolName || "";
-        const key = traceKey(message.invocationId, tool);
+        const key = `${message.runVersion ?? ""}:${traceKey(message.invocationId, tool)}`;
 
         if (IMAGE_TOOLS.has(tool)) {
             // 图片调用交给页面的图片分支，入参不展示。
@@ -115,7 +116,14 @@ export const mergeToolTraces = (messages = []) => {
         }
 
         const index = openByKey.get(key);
-        const outcome = { result: payload, status: resultStatus(payload) };
+        const receipt = tool === "run_python" ? payload.result ?? payload : payload;
+        const outcome = { result: payload, status: resultStatus(receipt) };
+        if (tool === "run_python") {
+            outcome.error = receipt.error || payload.error || "";
+            if (payload.trace?.purpose) outcome.args = { purpose: payload.trace.purpose };
+            outcome.durationMs = payload.trace?.elapsedMs ?? receipt.durationMs ?? null;
+            outcome.stage = payload.trace?.stage || "";
+        }
         if (index == null || merged[index]?.kind !== "trace") {
             merged.push({
                 ...traceEntry(message.id, tool),
@@ -162,6 +170,7 @@ const applyLiveStep = (base, step) => {
                     ? Math.max(0, step.receivedAt - base.startedAt)
                     : base.durationMs,
             status: resultStatus(step.result),
+            error: step.result?.error ?? (step.result?.ok === false ? base.error : ""),
         };
     }
     // phase === "error"
@@ -232,7 +241,7 @@ export const mergeLiveTraces = (steps = []) => {
         }
         // 收口后立刻让出槽位：同一轮里同一次调用被收口后，后面对同名工具的调用是另一件事，
         // 槽位不释放就会把它的入参和输出折叠进这张卡里（见 mergeToolTraces 的同款处理）。
-        if (step.phase === "end" || step.phase === "error") {
+        if ((step.phase === "end" || step.phase === "error") && !(tool === "run_python" && step.invocationId)) {
             openByKey.delete(key);
         }
     });

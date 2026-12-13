@@ -78,4 +78,25 @@ describe("HtmlSandboxPreview", () => {
         expect(fallbackFrame).toHaveAttribute("sandbox", "allow-scripts");
         expect(fallbackFrame.getAttribute("srcdoc")).toContain("Hello");
     });
+    it("keeps one sandbox for agent media without relaxing ordinary previews", async () => {
+        const code = `<html><script>const root='https://api.xiaodongding.dpdns.org/api/public/blog/media/1/2026/12/'</script></html>`;
+        const { unmount } = render(
+            <HtmlSandboxPreview code={code} agentMedia />,
+        );
+        const frame = screen.getByTitle("HTML preview");
+        expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+        expect(frame.getAttribute("srcdoc")).toContain(
+            "img-src data: blob: https://api.xiaodongding.dpdns.org/api/public/blog/media/ https://dinqor.oss-cn-beijing.aliyuncs.com/photos/agent/;",
+        );
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(4000);
+        });
+        expect(http.post).not.toHaveBeenCalled();
+        expect(screen.getByTitle("HTML preview")).toBe(frame);
+        unmount();
+        render(<HtmlSandboxPreview code={code} />);
+        expect(
+            screen.getByTitle("HTML preview").getAttribute("srcdoc"),
+        ).toContain("img-src data: blob:;");
+    });
 });

@@ -1,5 +1,6 @@
+import { mediaDownloadUrl } from "@shared/utils/mediaDownloadUrl";
 import ArchiveButton from "./ArchiveButton";
-import { createContext, useCallback, useContext, useState } from "react";
+import { useEffect, createContext, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Action, Stage, Thumbs } from "./GalleryControls";
 import { sameImage } from "./conversationImages";
@@ -60,6 +61,9 @@ export function AgentImagePreviewProvider({ children }) {
         setPost(null);
         setImage(value);
     }, []);
+    const releaseGallery = useCallback((key) => {
+        setImage(current => current?.galleryKey === key ? null : current);
+    }, []);
     const openFile = useCallback((value) => {
         setImage(null);
         setArtifact(null);
@@ -86,6 +90,7 @@ export function AgentImagePreviewProvider({ children }) {
                 artifact,
                 post,
                 openImage,
+                releaseGallery,
                 openFile,
                 openArtifact,
                 openPost,
@@ -118,7 +123,25 @@ export function AgentImagePreviewPanel({ images = [], chatRef }) {
     const panel = useRef(null);
     const [checked, setChecked] = useState(null);
     const wheelLock = useRef(0);
+    const [immersive, setImmersive] = useState(false);
+    const [nativeFull, setNativeFull] = useState(false);
+    useEffect(()=>{
+        const sync=()=>setNativeFull(!!panel.current && document.fullscreenElement===panel.current);
+        document.addEventListener('fullscreenchange',sync);
+        return ()=>document.removeEventListener('fullscreenchange',sync);
+    },[]);
+    useEffect(()=>{if (!active || active.galleryKey) setImmersive(false);},[active]);
+    async function toggleFull(){
+        if(document.fullscreenElement===panel.current && panel.current)return document.exitFullscreen();
+        if(immersive)return setImmersive(false);
+        try{if(panel.current?.requestFullscreen){await panel.current.requestFullscreen();return;}}catch{/* browser fallback */}
+        setImmersive(true);
+    }
     if (!active) return null;
+    if (active.galleryKey) return (
+        <aside key={active.galleryKey} ref={active.mount} aria-label={active.title}
+            className={styles.panel + " bg-canvas text-ink"} />
+    );
     const found = images.findIndex((item) => sameImage(item, active));
     const list = found < 0 ? [...images, active] : images;
     const index = found < 0 ? images.length : found;
@@ -140,18 +163,19 @@ export function AgentImagePreviewPanel({ images = [], chatRef }) {
         el.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 800 });
     }
 
-    const downloadUrl = typeof image.url === "string" ? image.url.trim() : "";
+    const downloadUrl = mediaDownloadUrl(image.publicUrl || (typeof image.url === "string" ? image.url.trim() : ""));
     const isRemoteUrl = /^https?:\/\//i.test(downloadUrl);
     const filename = inferImageFilename(image);
     return (
         <aside
             ref={panel}
+            style={immersive?{position:"fixed",inset:0,width:"100%",height:"100%",zIndex:100}:undefined}
             tabIndex={-1}
             aria-label={t("blog.preview")}
             className={styles.panel + " bg-canvas text-ink"}
             onKeyDown={(event) => {
-                if (event.key === "Escape" && document.fullscreenElement) {
-                    document.exitFullscreen();
+                if (event.key === "Escape" && (immersive || document.fullscreenElement)) {
+                    event.stopPropagation(); void toggleFull();
                     return;
                 }
                 if (!grid && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
@@ -188,18 +212,9 @@ export function AgentImagePreviewPanel({ images = [], chatRef }) {
                         <Locate size={17} />
                     </Action>
                 )}
-                {chatRef && document.fullscreenEnabled && (
-                    <Action
-                        label={t("gallery.full")}
-                        onClick={() =>
-                            document.fullscreenElement
-                                ? document.exitFullscreen()
-                                : panel.current.requestFullscreen()
-                        }
-                    >
-                        <Maximize2 size={17} />
-                    </Action>
-                )}
+                <Action label={t(immersive||nativeFull?"gallery.exitFull":"gallery.full")} onClick={toggleFull}>
+                    <Maximize2 size={17} />
+                </Action>
                 {downloadUrl && !grid ? (
                     <a
                         href={downloadUrl}

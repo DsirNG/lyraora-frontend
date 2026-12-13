@@ -206,6 +206,7 @@ const AgentComposer = ({
     t,
 }) => {
     const visibleAttachments = attachmentItems ?? attachments ?? [];
+    const submitDraft = () => onSubmit();
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [mentionTriggered, setMentionTriggered] = useState(false);
     const [mentionDismissed, setMentionDismissed] = useState(false);
@@ -544,7 +545,7 @@ const AgentComposer = ({
                                 }
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
-                                    if (!locked && canSend) onSubmit();
+                                    if (!locked && canSend) submitDraft();
                                 }
                             }}
                             className={`agent-composer-textarea relative z-[1] block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body outline-none placeholder:text-ink-faint disabled:opacity-60 ${
@@ -811,7 +812,7 @@ const AgentComposer = ({
                             ) : (
                                 <button
                                     type="button"
-                                    onClick={onSubmit}
+                                    onClick={submitDraft}
                                     disabled={locked || !canSend}
                                     aria-label={
                                         isActive

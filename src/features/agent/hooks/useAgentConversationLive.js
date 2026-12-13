@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toolTraceKey } from "../utils/conversationState";
 
-const LIVE_STEP_LIMIT = 100;
 
 const epochFrom = (...values) => {
     for (const value of values) {
@@ -81,7 +80,7 @@ export function useAgentConversationLive({
                     },
                 );
             });
-            return next.slice(-LIVE_STEP_LIMIT);
+            return next;
         });
     }, [setLiveSteps]);
 
@@ -92,7 +91,7 @@ export function useAgentConversationLive({
         }
     }, [flushBufferedDeltas]);
 
-    const clearLiveState = useCallback(({ preserveImagePreviews = false } = {}) => {
+    const clearBufferedDeltas = useCallback(() => {
         if (streamFrameRef.current != null) {
             window.cancelAnimationFrame(streamFrameRef.current);
             streamFrameRef.current = null;
@@ -101,19 +100,41 @@ export function useAgentConversationLive({
         durableAnswerLengthRef.current = 0;
         firstAnswerFrameRef.current = false;
         toolDeltaRef.current.clear();
+    }, []);
+
+    const clearLiveState = useCallback(({ preserveImagePreviews = false } = {}) => {
+        clearBufferedDeltas();
         runStartedAtRef.current = null;
         thinkingStartedAtRef.current = null;
         setThoughtDurations([]);
         setLiveSteps((current) => preserveImagePreviews
             ? current.filter((step) => step.type === "image_preview") : []);
-    }, [setLiveSteps]);
+    }, [clearBufferedDeltas, setLiveSteps]);
 
     const pushStep = useCallback(
         (step) => {
-            setLiveSteps((current) => [
-                ...current.slice(-(LIVE_STEP_LIMIT - 1)),
-                step,
-            ]);
+            setLiveSteps((current) => {
+                // Progress is replaceable state, not history. Never evict a message
+                // or the start of a tool call to make room for a progress tick.
+                if (step.type === "tool" && step.phase === "progress") {
+                    const index = current.findLastIndex(entry => entry.type === "tool" && entry.traceKey === step.traceKey);
+                    const previous = current[index];
+                    if (previous?.phase === "progress") {
+                        const next = [...current];
+                        next[index] = {
+                            ...previous, ...step,
+                            message: step.message || previous.message,
+                            requestedCount: step.requestedCount ?? previous.requestedCount,
+                            completedCount: step.completedCount ?? previous.completedCount,
+                            currentIndex: step.currentIndex ?? previous.currentIndex,
+                            progress: Number.isFinite(previous.progress)
+                                ? Math.max(previous.progress, step.progress ?? 0) : step.progress,
+                        };
+                        return next;
+                    }
+                }
+                return [...current, step];
+            });
         },
         [setLiveSteps],
     );
@@ -128,7 +149,7 @@ export function useAgentConversationLive({
     }, []);
 
     const applyEvent = useCallback(
-        (sourceId, sourceEpoch, { id, event, data }) => {
+        (sourceId, sourceEpoch, { id, event, data }, replay = false) => {
             if (
                 !isCurrent(sourceId) ||
                 streamEpochRef.current !== sourceEpoch ||
@@ -162,7 +183,7 @@ export function useAgentConversationLive({
                         startedAt == null
                             ? null
                             : Math.max(0, receivedAt - startedAt),
-                    ].slice(-LIVE_STEP_LIMIT),
+                    ],
                 );
                 thinkingStartedAtRef.current = receivedAt;
             } else if (event === "image_preview") {
@@ -181,6 +202,19 @@ export function useAgentConversationLive({
                     args: data?.args,
                     requestedCount: data?.requestedCount,
                     startedAt: epochFrom(data?.startedAt, data?.eventAt) ?? receivedAt,
+                });
+            } else if (event === "tool_stage" && data?.tool === "run_python") {
+                const { stage, metrics = {} } = data;
+                const phaseKey = {
+                    read_inputs: "reading", input_progress: "readingCount", sandbox_request: "processing",
+                    sandbox_upload: "transferring", sandbox_response: "receiving", sandbox_download: "receivedBytes",
+                    prepare_outputs: "preparing", upload_outputs: "uploading", output_progress: "uploadingCount",
+                    assemble_result: "saving", record_result: "saving", save_delivery: "saving",
+                }[stage];
+                if (phaseKey) pushStep({
+                    type: "tool", traceKey: toolTraceKey(data), tool: data.tool, invocationId: data.invocationId,
+                    phase: "progress", receivedAt, stage,
+                    message: t(`codeSandbox.${phaseKey}`, { mib: (Number(metrics.bytes || 0) / 1048576).toFixed(1), completed: metrics.completed, total: metrics.total }),
                 });
             } else if (event === "tool_progress") {
                 const rawMessage = String(data?.message ?? "");
@@ -250,8 +284,11 @@ export function useAgentConversationLive({
                     receivedAt,
                 });
             } else if (event === "approval_required") {
-                answerDeltaRef.current = "";
-                durableAnswerLengthRef.current = 0;
+                clearBufferedDeltas();
+                setLiveSteps(current => current.filter(step => step.type !== "answer_delta" && step.type !== "tool_delta"));
+                // /events includes past approvals of this same run. Only the
+                // authoritative snapshot may pause a resumed subscription.
+                if (replay) return;
                 updateRunning(false);
                 setConversation((current) =>
                     current
@@ -265,6 +302,15 @@ export function useAgentConversationLive({
                 const offset = preview ? data?.offset : durableAnswerLengthRef.current;
                 if (typeof text !== "string" || !Number.isSafeInteger(offset) || offset < 0) return;
                 if (!preview) durableAnswerLengthRef.current += text.length;
+                // Provisional text may disagree with a later durable checkpoint.
+                // Replace only an unconfirmed suffix; never rewrite an earlier checkpoint.
+                if (!preview && offset < answerDeltaRef.current.length &&
+                    !answerDeltaRef.current.slice(offset).startsWith(text) &&
+                    !text.startsWith(answerDeltaRef.current.slice(offset))) {
+                    answerDeltaRef.current = answerDeltaRef.current.slice(0, offset) + text;
+                    scheduleDeltaFlush();
+                    return;
+                }
                 // A checkpoint may replay text already shown provisionally. Append only the unseen suffix.
                 const length = answerDeltaRef.current.length;
                 if (offset <= length && offset + text.length > length) {
@@ -277,10 +323,10 @@ export function useAgentConversationLive({
                 setLiveSteps((current) =>
                     [
                         ...current.filter(
-                            (step) => step.type !== "answer_delta",
+                            (step) => step.type !== "answer_delta" && step.type !== "answer",
                         ),
                         { type: "answer", content: String(data ?? "") },
-                    ].slice(-LIVE_STEP_LIMIT),
+                    ],
                 );
             } else if (event === "plan") {
                 const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
@@ -291,7 +337,7 @@ export function useAgentConversationLive({
                         (entry) => entry.type === "plan",
                     );
                     if (index < 0)
-                        return [...current, step].slice(-LIVE_STEP_LIMIT);
+                        return [...current, step];
                     const next = [...current];
                     next[index] = step;
                     return next;
@@ -303,14 +349,14 @@ export function useAgentConversationLive({
                 setLiveSteps((current) =>
                     [
                         ...current.filter(
-                            (step) => step.type !== "answer_delta",
+                            (step) => step.type !== "answer_delta" && step.type !== "answer",
                         ),
                         {
                             type: "reflection",
                             round: data?.round,
                             content: String(data?.critique ?? ""),
                         },
-                    ].slice(-LIVE_STEP_LIMIT),
+                    ],
                 );
             } else if (event === "artifact") {
                 // 代码是这一轮真正的产出：交付卡一到就插进时间线，不等收口后的快照刷新。
@@ -323,7 +369,7 @@ export function useAgentConversationLive({
                             entry.payload?.id === data?.id,
                     );
                     if (index < 0)
-                        return [...current, step].slice(-LIVE_STEP_LIMIT);
+                        return [...current, step];
                     const next = [...current];
                     next[index] = step;
                     return next;
@@ -339,7 +385,7 @@ export function useAgentConversationLive({
                             entry.payload?.id === data?.id,
                     );
                     if (index < 0)
-                        return [...current, step].slice(-LIVE_STEP_LIMIT);
+                        return [...current, step];
                     const next = [...current];
                     next[index] = step;
                     return next;
@@ -350,8 +396,7 @@ export function useAgentConversationLive({
                     streamFrameRef.current = null;
                 }
                 flushBufferedDeltas();
-                updateRunning(false);
-                setConversation((current) => current ? { ...current, status: "ready" } : current);
+                // The durable snapshot unlocks sending once the final rows are installed.
             } else if (event === "error") {
                 const message =
                     typeof data === "string"
@@ -363,6 +408,7 @@ export function useAgentConversationLive({
         },
         [
             isCurrent,
+            clearBufferedDeltas,
             flushBufferedDeltas,
             pushStep,
             rememberEvent,
@@ -402,6 +448,7 @@ export function useAgentConversationLive({
     return {
         applyEvent,
         beginRunGeneration,
+        clearBufferedDeltas,
         clearLiveState,
         cursorRef,
         pushStep,

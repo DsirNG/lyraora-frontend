@@ -1,3 +1,4 @@
+import OfficialPrices from "../components/OfficialPrices";
 import { Link } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ const formatPrice = (milli) => {
 const AdminModelPricingPage = () => {
     const { t } = useTranslation();
     const toast = useToast();
+    const [official,setOfficial]=useState(false);
     const [prices, setPrices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [formOpen, setFormOpen] = useState(false);
@@ -201,12 +203,14 @@ const AdminModelPricingPage = () => {
 
     return (
         <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+            {official && <OfficialPrices prices={prices} onClose={()=>setOfficial(false)} reload={loadPrices}/>}
             <OperationsHeader
                 title={t("admin.pricing.title")}
                 description={t("admin.pricing.subtitle")}
                 reload={loadPrices}
                 loading={loading}
             >
+                <Button size="sm" variant="ghost" onClick={()=>setOfficial(true)}>{t("admin.pricing.official")}</Button>
                 <Button
                     variant="ink"
                     size="sm"

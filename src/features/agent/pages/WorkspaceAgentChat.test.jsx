@@ -115,11 +115,46 @@ describe("WorkspaceAgentChat message editing", () => {
         vi.clearAllMocks();
         hookState.current = {
             ...baseState,
-            messages: [{ id: 21, role: "user", content: "Make a score", attachments: [attachment] }],
+            conversation: { ...baseState.conversation, runVersion: 2 },
+            workspaceResults: [],
+            messages: [{ id: 21, runVersion: 2, role: "user", content: "Make a score", attachments: [attachment] }],
             errorMessage: "The agent failed this turn",
-            sendMessage: vi.fn().mockResolvedValue(true),
+            sendMessage: vi.fn(async (_, opts) => { opts.onEditAccepted(); return true; }),
             forkConversation: vi.fn().mockResolvedValue(23),
         };
+    });
+
+    it("requires confirmation before replacing later messages in this chat", async () => {
+        hookState.current.messages.push({id:22,role:"assistant",kind:"answer",content:"Old reply"});
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole("button", {name:"Confirm and send"}));
+        expect(hookState.current.sendMessage).toHaveBeenCalledTimes(1);
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
+    });
+
+    it("does not offer edits during a run", () => {
+        hookState.current.running = true;
+        render(<WorkspaceAgentChat />);
+        expect(screen.queryByRole("button", { name: "Edit message" })).toBeNull();
+    });
+
+    it("locks the draft and ignores repeated submits until the edit is accepted", async () => {
+        let finish;
+        hookState.current.sendMessage.mockImplementation((_, opts) => new Promise(resolve => { finish = () => { opts.onEditAccepted(); resolve(true); }; }));
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+        expect(editor).toHaveAttribute("readonly");
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(hookState.current.sendMessage).toHaveBeenCalledTimes(1);
+        finish(23);
+        await waitFor(() => expect(editor).not.toBeInTheDocument());
     });
 
     it("opens an editor after a failed turn and sends edited text with its audio", async () => {
@@ -131,13 +166,13 @@ describe("WorkspaceAgentChat message editing", () => {
         expect(screen.getByText("dance.m4a")).toBeInTheDocument();
         fireEvent.change(editor, { target: { value: "Make a violin score" } });
         fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
-        await waitFor(() => expect(hookState.current.forkConversation).toHaveBeenCalledWith(21, "Make a violin score", [attachment]));
-        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", expect.objectContaining({attachments:[attachment], edit:{messageId:21, version:2, anchorVersion:2}})));
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
         expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
     });
 
-    it("keeps the edit and source when the branch submission is rejected", async () => {
-        hookState.current.forkConversation.mockRejectedValueOnce(new Error("402"));
+    it("keeps the edit and source when the edit submission is rejected", async () => {
+        hookState.current.sendMessage.mockRejectedValueOnce(new Error("402"));
         render(<WorkspaceAgentChat />);
         fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
         const editor = screen.getByRole("textbox", { name: "Edit message" });
@@ -145,7 +180,7 @@ describe("WorkspaceAgentChat message editing", () => {
         fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
         await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("402"));
         expect(editor).toHaveValue("Edited score");
-        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
     });
 
     it("cancels editing without sending or changing the original message", () => {
@@ -342,5 +377,50 @@ describe("WorkspaceAgentChat actual workspace outputs", () => {
         expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
             "",
         );
+    });
+});
+
+describe("conversation ownership and retry", () => {
+    const file = { url: "https://cdn.example.com/first.txt", name: "first.txt", contentType: "text/plain" };
+    beforeEach(() => {
+        vi.clearAllMocks();
+        hookState.current = {
+            ...baseState,
+            messages: [
+                { id: 11, role: "user", runVersion: 1, content: "First prompt", attachments: [file] },
+                { id: 12, role: "assistant", runVersion: 1, kind: "answer", content: "Same answer" },
+                { id: 21, role: "user", runVersion: 2, content: "Later prompt" },
+                { id: 22, role: "assistant", runVersion: 2, kind: "answer", content: "Same answer" },
+            ],
+            sendMessage: vi.fn().mockResolvedValue(true),
+        };
+    });
+
+    it("regenerates from the selected answer's question and original file", () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" })[0]);
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("First prompt", { attachments: [file] });
+    });
+
+    it("restores the failed first turn and already uploaded files", async () => {
+        hookState.current.messages = [];
+        hookState.current.errorMessage = "Rejected";
+        hookState.current.failedSubmission = { id: "1", content: "Failed prompt", attachments: [file] };
+        render(<WorkspaceAgentChat />);
+        expect(await screen.findByDisplayValue("Failed prompt")).toBeInTheDocument();
+        expect(screen.getByText("first.txt")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("Failed prompt", { attachments: [expect.objectContaining(file)] });
+    });
+
+    it("retains a newer draft while retrying the failed submission", () => {
+        const { rerender } = render(<WorkspaceAgentChat />);
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "My newer draft" } });
+        hookState.current.errorMessage = "Rejected";
+        hookState.current.failedSubmission = { id: "1", content: "Failed prompt", attachments: [file] };
+        rerender(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" }).at(-1));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("Failed prompt", { attachments: [file] });
+        expect(screen.getByDisplayValue("My newer draft")).toBeInTheDocument();
     });
 });

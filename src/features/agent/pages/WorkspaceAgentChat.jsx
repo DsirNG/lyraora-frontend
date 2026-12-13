@@ -1,3 +1,6 @@
+import Button from "@shared/ui/primitives/Button";
+import { GallerySources } from "../components/gallerySources";
+import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import React, {
     useCallback,
     useEffect,
@@ -16,7 +19,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowDown, FileText } from "lucide-react";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { workspaceOutputs } from "../utils/workspaceOutputs";
-import { restoreResultMessages } from "../components/resultCardModel";
 import useAgentArtifact from "../hooks/useAgentArtifact";
 import AgentApprovalCard from "../components/AgentApprovalCard";
 import AgentArtifactPanel from "../components/AgentArtifactPanel";
@@ -117,6 +119,9 @@ const WorkspaceAgentChatContent = () => {
     const [filePreview, setFilePreview] = useState(null);
     const [draggingFile, setDraggingFile] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState(null);
+    const [confirmEdit, setConfirmEdit] = useState(false);
+    const editVersion = useRef(null);
+    const [editPending, setEditPending] = useState(false);
     const [editingText, setEditingText] = useState("");
     const [sidePanelWidth, setSidePanelWidth] = useState(readStoredSidePanelWidth);
     const [resizingSplit, setResizingSplit] = useState(false);
@@ -131,6 +136,7 @@ const WorkspaceAgentChatContent = () => {
         handleRemoveAttachment,
         handleRetryAttachment,
         clearAttachments,
+        restoreAttachments,
     } = useAgentAttachments({ t, toast });
 
     const fileInputRef = useRef(null);
@@ -166,6 +172,7 @@ const WorkspaceAgentChatContent = () => {
         decidingApprovalId,
         reconnecting,
         errorMessage,
+        failedSubmission,
         liveSteps,
         thoughtDurations,
         thinkingStartedAt,
@@ -175,7 +182,6 @@ const WorkspaceAgentChatContent = () => {
         cancelTurn,
         decideApproval,
         createConversation,
-        forkConversation,
     } = agent;
 
     useEffect(() => {
@@ -204,6 +210,16 @@ const WorkspaceAgentChatContent = () => {
         ? thinkingStartedAt
         : null;
     const visibleReconnecting = conversationMatchesRoute && reconnecting;
+    const restoredFailure = useRef(null);
+    useEffect(() => {
+        if (!failedSubmission || failedSubmission.id !== String(conversationId) ||
+            restoredFailure.current === failedSubmission) return;
+        restoredFailure.current = failedSubmission;
+        if (input || attachmentItems.length) return;
+        setInput(failedSubmission.content);
+        restoreAttachments(failedSubmission.attachments);
+    }, [failedSubmission, conversationId, input, attachmentItems, restoreAttachments]);
+
     const visibleErrorMessage = conversationMatchesRoute ? errorMessage : null;
     const visibleCancelling = conversationMatchesRoute && cancelling;
     const isActive =
@@ -211,7 +227,7 @@ const WorkspaceAgentChatContent = () => {
         (running || conversation?.status === "running");
     const awaitingApproval =
         conversationMatchesRoute && conversation?.status === "awaiting_approval";
-    const locked = isActive || awaitingApproval || creating;
+    const locked = isActive || awaitingApproval || creating || pageLoading || conversation?.status === "load_failed";
     const outputs = useMemo(
         () => workspaceOutputs(visibleMessages, visibleWorkspaceResults, visibleLiveSteps),
         [visibleMessages, visibleWorkspaceResults, visibleLiveSteps],
@@ -234,6 +250,10 @@ const WorkspaceAgentChatContent = () => {
     useEffect(() => {
         if (routeConversationRef.current === conversationId) return;
         routeConversationRef.current = conversationId;
+        setConfirmEdit(false);
+        setEditPending(false);
+        setEditingMessageId(null);
+        setEditingText("");
         setSearchParams((current) => {
             if (
                 !current.has("blogTaskId") &&
@@ -310,8 +330,8 @@ const WorkspaceAgentChatContent = () => {
 
     /** 持久化消息同样先归并 tool_call / tool_result，刷新后细节不丢。 */
     const timeline = useMemo(
-        () => mergeToolTraces(restoreResultMessages(visibleMessages, visibleWorkspaceResults, conversation?.id)),
-        [visibleMessages, visibleWorkspaceResults, conversation?.id],
+        () => mergeToolTraces(visibleMessages),
+        [visibleMessages],
     );
 
     const gallery = useMemo(() => conversationImages(timeline, steps), [timeline, steps]);
@@ -341,6 +361,18 @@ const WorkspaceAgentChatContent = () => {
             });
     }, [visibleApprovals, visibleMessages, steps]);
 
+    const showingTimeline = pageLoading || Boolean(visibleMessages.length || steps.length || visibleApprovals.length || visibleErrorMessage);
+    // Images and file previews can resize after the message commit.
+    useEffect(() => {
+        const content = chatEndRef.current?.parentElement;
+        if (!content || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(() => {
+            if (stickToBottomRef.current) chatEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+        });
+        observer.observe(content);
+        return () => observer.disconnect();
+    }, [conversationId, pageLoading, showingTimeline]);
+
     const submitText = useCallback(
         async (text, selectedAttachments = []) => {
             const trimmed =
@@ -348,12 +380,7 @@ const WorkspaceAgentChatContent = () => {
             if (!trimmed && selectedAttachments.length === 0) return;
             stickToBottomRef.current = true;
             setShowScrollToBottom(false);
-            setTimeout(() => {
-                chatEndRef.current?.scrollIntoView({
-                    behavior: "auto",
-                    block: "end",
-                });
-            }, 10);
+
 
             if (!conversationId) {
                 try {
@@ -374,8 +401,8 @@ const WorkspaceAgentChatContent = () => {
                 }
                 return;
             }
-            setInput("");
-            clearAttachments();
+            setInput(current => current === text ? "" : current);
+            clearAttachments(selectedAttachments);
             // A new user turn owns a new result surface. Do not keep the previous
             // generated-article panel visible while this turn is running.
             setSearchParams((current) => {
@@ -403,26 +430,47 @@ const WorkspaceAgentChatContent = () => {
     );
 
     const handleEditMessage = useCallback((id, content) => {
+        editVersion.current = conversation?.runVersion;
         setEditingMessageId(id);
         setEditingText(content || "");
-    }, []);
+    }, [conversation?.runVersion]);
 
-    const handleSubmitEdit = useCallback(async () => {
+    const handleSubmitEdit = useCallback(async (confirmed = false) => {
         const text = editingText.trim();
-        if (!text || locked) return;
-        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
-        const numericId = Number(originalMessage?.id);
-        if (!Number.isSafeInteger(numericId) || numericId <= 0) return;
-        try {
-            const branchId = await forkConversation(numericId, text, originalMessage.attachments || []);
-            if (!branchId) return;
+        if (!text || locked || editPending) return;
+        const index = visibleMessages.findIndex(message => String(message.id) === String(editingMessageId));
+        const original = visibleMessages[index];
+        const version = editVersion.current;
+        if (!original || !Number.isSafeInteger(version) || version !== conversation?.runVersion) {
+            setConfirmEdit(false);
+            toast.error(t("blog.agentChat.editStale"));
+            return;
+        }
+        if (confirmed !== true && (index < visibleMessages.length - 1 || visibleWorkspaceResults.some(item => item.runVersion >= original.runVersion))) {
+            setConfirmEdit(true);
+            return;
+        }
+        setConfirmEdit(false);
+        setEditPending(true);
+        const accepted = () => {
+            if (routeConversationRef.current !== conversationId) return;
+            stickToBottomRef.current = true;
             setEditingMessageId(null);
             setEditingText("");
-            navigate(`/app/${branchId}`);
+            setEditPending(false);
+        };
+        try {
+            await sendMessage(text, {
+                edit: { messageId: Number(original.id), version, anchorVersion: original.runVersion },
+                attachments: original.attachments || [],
+                onEditAccepted: accepted,
+            });
         } catch (error) {
             toast.error(error.message || t("blog.agentChat.sendFailed"));
+        } finally {
+            if (routeConversationRef.current === conversationId) setEditPending(false);
         }
-    }, [editingText, editingMessageId, visibleMessages, locked, forkConversation, navigate, t, toast]);
+    }, [conversationId, conversation?.runVersion, editPending, editingText, editingMessageId, visibleMessages, visibleWorkspaceResults, locked, sendMessage, t, toast]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -430,13 +478,22 @@ const WorkspaceAgentChatContent = () => {
     }, []);
 
     const handleRegenerateMessage = useCallback(
-        () => {
-            const previousUser = [...visibleMessages]
-                .reverse()
-                .find((message) => message.role === "user");
-            if (previousUser?.content) void sendMessage(previousUser.content);
+        (answerId) => {
+            if (locked) return;
+            const index = answerId == null ? visibleMessages.length
+                : visibleMessages.findIndex(message => message.id === answerId);
+            if (index < 0) return;
+            const retry = answerId == null && failedSubmission?.id === String(conversationId) ? failedSubmission : null;
+            const question = retry || visibleMessages.slice(0, index).findLast(message => message.role === "user");
+            if (!question?.content) return;
+            if (retry && input === retry.content && attachments.length === retry.attachments.length &&
+                attachments.every((file, i) => file.url === retry.attachments[i].url)) {
+                void submitText(input, attachments);
+            } else {
+                void sendMessage(question.content, { attachments: question.attachments || [] });
+            }
         },
-        [sendMessage, visibleMessages],
+        [locked, visibleMessages, failedSubmission, conversationId, input, attachments, submitText, sendMessage],
     );
 
     const handleSubmit = async () => {
@@ -663,8 +720,16 @@ const WorkspaceAgentChatContent = () => {
                 handleFilesSelected(Array.from(event.dataTransfer.files));
             }}
         >
+            <ConfirmModal
+                isOpen={confirmEdit}
+                onClose={() => setConfirmEdit(false)}
+                onConfirm={() => handleSubmitEdit(true)}
+                title={t("blog.agentChat.editConfirmTitle")}
+                message={t("blog.agentChat.editConfirmMessage")}
+                confirmText={t("blog.agentChat.editConfirmSend")}
+            />
             {/* Main Chat Content Area */}
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+            <GallerySources.Provider value={gallery.images}><main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
                 {workspaceView === "chat" && gallery.images.length > 0 && <GalleryEntry images={gallery.images} />}
                 {workspaceView !== "chat" ? (
                     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
@@ -739,10 +804,7 @@ const WorkspaceAgentChatContent = () => {
                             </div>
                         </div>
                     </>
-                ) : visibleMessages.length === 0 &&
-                  steps.length === 0 &&
-                  visibleApprovals.length === 0 &&
-                  !pageLoading ? (
+                ) : !showingTimeline ? (
                     <WorkspaceAgentWelcome
                         displayName={displayName}
                         input={input}
@@ -801,6 +863,7 @@ const WorkspaceAgentChatContent = () => {
                             reconnecting={visibleReconnecting}
                             errorMessage={visibleErrorMessage}
                             onEditMessage={handleEditMessage}
+                                    editPending={editPending}
                                     editingMessageId={editingMessageId}
                                     editingText={editingText}
                                     onEditingTextChange={setEditingText}
@@ -815,6 +878,11 @@ const WorkspaceAgentChatContent = () => {
                             scrollClassName="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8"
                         />
 
+                        {conversation?.status === "load_failed" && (
+                            <Button className="mx-auto" onClick={agent.retryOpen} loading={loading}>
+                                {t("blog.agentImages.retry")}
+                            </Button>
+                        )}
                         {/* Bottom Input Bar for Active Chat */}
                         <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                             {showScrollToBottom ? (
@@ -861,7 +929,7 @@ const WorkspaceAgentChatContent = () => {
                         </div>
                     </>
                 )}
-            </main>
+            </main></GallerySources.Provider>
             {hasSidePanel ? (
                 <div
                     role="separator"

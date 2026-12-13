@@ -98,6 +98,17 @@ export const AgentTraceCard = ({ trace }) => {
     const web = isWebResearchTool(trace.tool);
     const audio = trace.tool === "read_audio" || trace.tool === "transcribe_music";
     const sandbox = trace.tool === "run_python";
+    const receipt = trace.result?.result ?? trace.result;
+    const details = sandbox && receipt ? {
+        stage: trace.stage || undefined,
+        errorCode: receipt.errorCode,
+        inspectedImageCount: receipt.inspectedImageCount,
+        expectedCount: receipt.expectedCount,
+        resolvedCount: receipt.resolvedCount,
+        missingCount: receipt.missingCount,
+        fileCount: receipt.fileCount ?? receipt.deliveredFiles?.length,
+        exitCode: receipt.exitCode,
+    } : null;
     const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
     const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
         : audio ? t(`audioTools.${trace.tool}`)
@@ -105,7 +116,7 @@ export const AgentTraceCard = ({ trace }) => {
         : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
     const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
         value: trace.args?.query || trace.args?.url || "",
-    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
+    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.message || trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
     const sandboxInspectedCount = sandbox && trace.status === "done"
         ? Number(trace.result?.result?.inspectedImageCount ?? trace.result?.inspectedImageCount ?? 0)
         : 0;
@@ -114,12 +125,14 @@ export const AgentTraceCard = ({ trace }) => {
         : trace.status === "done"
           ? t("blog.agentChat.toolUsed", { tool })
           : tool;
-    const toolLabel = sandboxInspectedCount > 0
+    const receiptProgress = sandbox && !active && Number.isInteger(receipt?.resolvedCount) && receipt.resolvedCount >= 0 && Number.isInteger(receipt.expectedCount) && receipt.expectedCount > 0
+        ? t("codeSandbox.receiptProgress", { count: receipt.resolvedCount, total: receipt.expectedCount }) : "";
+    const toolLabel = receiptProgress ? `${tool} · ${receiptProgress}` : sandboxInspectedCount > 0
         ? `${baseToolLabel} · ${t("codeSandbox.inspectedCount", { count: sandboxInspectedCount })}`
         : baseToolLabel;
     const accessibleLabel = active || trace.status === "done"
         ? toolLabel
-        : `${tool} · ${t(`blog.agentChat.${status.label}`)}`;
+        : `${toolLabel} · ${t(`blog.agentChat.${status.label}`)}`;
     const Chevron = open ? ChevronDown : ChevronRight;
 
     return (
@@ -177,11 +190,11 @@ export const AgentTraceCard = ({ trace }) => {
                 <div className="ml-2 mt-1 border-l border-border py-1 pl-4">
                     <DetailSection
                         title={t("blog.agentChat.traceArgs")}
-                        body={formatTracePayload(trace.args)}
+                        body={formatTracePayload(sandbox ? trace.args?.purpose : trace.args)}
                     />
                     <DetailSection
                         title={t("blog.agentChat.traceOutput")}
-                        body={formatTracePayload(trace.output || trace.result)}
+                        body={formatTracePayload(sandbox ? (details && Object.values(details).some(v => v != null) ? details : null) : trace.output || trace.result)}
                     />
                     <DetailSection
                         title={t("blog.agentChat.traceError")}
@@ -193,10 +206,6 @@ export const AgentTraceCard = ({ trace }) => {
     );
 };
 
-/**
- * 自检卡：主时间线上只留一句面向用户的说明，
- * 给模型看的批评原文（含工具名、状态枚举）收进展开区。
- */
 export const SelfCheckCard = ({ content, round }) => {
     const { t } = useTranslation();
     if (!content) return null;

@@ -193,7 +193,8 @@ export default function AgentResultCard({
                   : "completed"),
     );
 
-    if (isProcessResult(tool, card.family, visibleRows)) {
+    const imageFailure = card.family === "image" && card.failed;
+    if (imageFailure || isProcessResult(tool, card.family, visibleRows)) {
         const Chevron = open ? ChevronDown : ChevronRight;
         const StatusIcon = card.failed ? AlertCircle : Check;
         const firstRowHint = sanitizeDetailString(
@@ -218,7 +219,7 @@ export default function AgentResultCard({
                         {card.family === "tool" && tool ? (
                             <span className="ml-1.5 text-ink-faint">{tool}</span>
                         ) : null}
-                        {card.error ? (
+                        {imageFailure ? null : card.error ? (
                             <span className="ml-1 text-danger">
                                 · {card.error}
                             </span>

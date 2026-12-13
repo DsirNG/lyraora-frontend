@@ -27,14 +27,16 @@ export default function ArchiveButton({ images }) {
             const url = URL.createObjectURL(blob);
             anchor.href = url;
             anchor.download = `images-${images.length}.zip`;
+            document.body.appendChild(anchor);
             anchor.click();
+            anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60000);
         } catch (error) {
             if (!controller.signal.aborted && !cancelled(error))
                 toast.error(
                     error instanceof RangeError
                         ? t("gallery.limit")
-                        : t("gallery.failed"),
+                        : error.page ? t("gallery.readFailed", {n:error.page}) : t("gallery.failed"),
                 );
         } finally {
             job.current = null;
@@ -44,11 +46,11 @@ export default function ArchiveButton({ images }) {
     return (
         <button
             type="button"
-            disabled={!images.length || progress !== null}
-            onClick={download}
+            disabled={!images.length}
+            onClick={() => { if (!job.current) return download(); job.current.abort(); setProgress(null); }}
             className="inline-flex shrink-0 items-center gap-1 rounded-full p-2 text-xs hover:bg-surface-hover disabled:opacity-50"
-            title={t("gallery.zip")}
-            aria-label={t("gallery.zip")}
+            title={t(progress === null ? "gallery.zip" : "gallery.cancel")}
+            aria-label={t(progress === null ? "gallery.zip" : "gallery.cancel")}
         >
             {progress === null ? (
                 <FileArchive size={17} />
@@ -57,7 +59,7 @@ export default function ArchiveButton({ images }) {
             )}
             {progress === null
                 ? t("gallery.zip")
-                : `${progress}/${images.length}`}
+                : `${progress === images.length ? t("gallery.packing") : `${progress}/${images.length}`} · ${t("gallery.cancel")}`}
         </button>
     );
 }

@@ -49,3 +49,12 @@ describe("parseToolPayload", () => {
         expect(parseToolPayload(undefined)).toBe(null);
     });
 });
+
+it("ignores obsolete billing consent flags",()=>{
+    for(const choice of [true,false,undefined,"true"]) {
+        service.sendMessageStream(7,"edit",[],vi.fn(),{allowPaidEdit:choice});
+        const [,body,config]=postStream.mock.calls.at(-1);
+        expect(body.allowPaidEdit).toBeUndefined();
+        expect(config).not.toHaveProperty("allowPaidEdit");
+    }
+});

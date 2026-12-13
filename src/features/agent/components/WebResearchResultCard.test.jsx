@@ -71,3 +71,16 @@ describe("web evidence cards", () => {
         expect(screen.getByText("Reading: https://example.com/report")).toBeInTheDocument();
     });
 });
+
+it.each(["zh", "en"])("shows persisted and live file counts without exposing scripts (%s)", async lang => {
+    const i18n = await locale(lang);
+    const receipt = {ok:false,partial:true,resolvedCount:2,expectedCount:3,missingCount:1,stdout:"private-output"};
+    const trace = {tool:"run_python",status:"error",args:{purpose:"inspect",code:"private-script"}};
+    for(const result of [receipt,{result:receipt}]) {
+        const view=render(<I18nextProvider i18n={i18n}><AgentTraceCard trace={{...trace,result}} /></I18nextProvider>);
+        fireEvent.click(screen.getByRole("button", {name:/2\/3/}));
+        expect(screen.getByText(/missingCount/)).toBeInTheDocument();
+        expect(view.container.textContent).not.toMatch(/private-/);
+        view.unmount();
+    }
+});

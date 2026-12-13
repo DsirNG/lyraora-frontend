@@ -239,6 +239,12 @@ const useAgentAttachments = ({ t, toast }) => {
         [updateItems],
     );
 
+    // Already uploaded files can be retried without re-uploading or reviving blob URLs.
+    const restoreAttachments = useCallback((files) => {
+        const restored = files.map(file => ({ ...file, clientId: createClientId(), status: "ready", progress: 100 }));
+        updateItems(current => current.length ? current : restored);
+    }, [updateItems]);
+
     const attachments = useMemo(
         () =>
             items
@@ -260,6 +266,7 @@ const useAgentAttachments = ({ t, toast }) => {
         handleRemoveAttachment,
         handleRetryAttachment,
         clearAttachments,
+        restoreAttachments,
     };
 };
 

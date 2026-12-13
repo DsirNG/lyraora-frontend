@@ -17,6 +17,13 @@ import en from "@/locales/en";
 import * as blogCapabilities from "@features/blog";
 
 describe("business result card actions", () => {
+    it("shows image failures in a compact row with expandable details", () => {
+        render(<MemoryRouter><AgentResultCard tool="image_edit" result={{ ok: false, error: "Image read failed" }} /></MemoryRouter>);
+        expect(screen.queryByText(/Image read failed/)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { expanded: false }));
+        expect(screen.getByRole("alert")).toHaveTextContent("Image read failed");
+    });
+
     it("opens the exact historical article task rather than substituting the newest result", async () => {
         const load = vi
             .spyOn(blogCapabilities, "getBlogAgentTask")

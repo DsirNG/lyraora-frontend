@@ -87,3 +87,23 @@ it("requires a separate token when switching from the global storage connection"
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0][2].values).toEqual({ STORAGE_SERVICE_URL: "https://other.example", STORAGE_SERVICE_TOKEN: "new-local-credential" });
 });
+
+it("renders the six Agent execution limits in both languages and saves only changed controls", async () => {
+    const values = { AUTO_CONTINUE: true, MAX_SEGMENTS: 8, FAILURE_LIMIT: 2, REVIEW_LIMIT: 3, AUTO_DISCOVERY: true, VISUAL_REVIEW: true };
+    const fields = Object.entries(values).map(([suffix, value]) => ({ key: `AGENT_EXEC_${suffix}`, type: typeof value === "boolean" ? "boolean" : "integer", value: String(value), configured: true, source: "environment" }));
+    const config = { ...settings, fields };
+    vi.spyOn(adminService, "getServiceSettings").mockResolvedValue(config);
+    const save = vi.spyOn(adminService, "saveServiceSettings").mockResolvedValue(config);
+    const i18n = createInstance();
+    await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en }, zh: { translation: zh } } });
+    render(<I18nextProvider i18n={i18n}><MemoryRouter><ServiceSettingsForm owner="agent" section="runtime" /></MemoryRouter></I18nextProvider>);
+    for (const { key } of fields) expect(await screen.findByLabelText(en.admin.runtimeFields[key])).toBeInTheDocument();
+    await act(() => i18n.changeLanguage("zh"));
+    for (const { key } of fields) expect(screen.getByLabelText(zh.admin.runtimeFields[key])).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(zh.admin.runtimeFields.AGENT_EXEC_MAX_SEGMENTS), { target: { value: "3" } });
+    fireEvent.click(screen.getByLabelText(zh.admin.runtimeFields.AGENT_EXEC_AUTO_CONTINUE));
+    fireEvent.click(screen.getByRole("option", { name: zh.admin.runtime.off }));
+    fireEvent.click(screen.getByRole("button", { name: zh.admin.runtime.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0].slice(0, 3)).toEqual(["agent", "runtime", { revision: 3, values: { AGENT_EXEC_MAX_SEGMENTS: "3", AGENT_EXEC_AUTO_CONTINUE: "false" }, reset: [] }]);
+});

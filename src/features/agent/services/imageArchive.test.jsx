@@ -48,3 +48,14 @@ it("rejects unreadable images rather than delivering an incomplete ZIP", async (
         ),
     ).rejects.toThrow("Image unavailable");
 });
+it('packs 26 out-of-order originals with at most four active reads',async()=>{
+ let active=0,peak=0;
+ const files=Array.from({length:26},(_,i)=>({title:'frame',readOriginal:async()=>{
+   peak=Math.max(peak,++active); await new Promise(r=>setTimeout(r,i===0?30:1));active--;
+   return {size:1,type:'image/png',arrayBuffer:async()=>new Uint8Array([i]).buffer};
+ }}));
+ const blob=await imageArchive(files,new AbortController().signal,vi.fn());
+ const zip=await JSZip.loadAsync(blob,{checkCRC32:true});
+ expect(peak).toBe(4);expect(Object.keys(zip.files)).toHaveLength(26);
+ for(const [i,file] of Object.values(zip.files).entries())expect((await file.async('uint8array'))[0]).toBe(i);
+});

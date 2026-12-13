@@ -70,7 +70,7 @@ export const agentConversationService = {
         content,
         attachments,
         onEvent,
-        { clientTurnId, ...config } = {},
+        { clientTurnId, edit, allowPaidEdit: _obsolete, ...config } = {},
         deepThinking = false,
     ) =>
         postStream(
@@ -79,6 +79,7 @@ export const agentConversationService = {
                 content,
                 attachments,
                 deepThinking,
+                ...(edit ? { edit } : {}),
                 ...(clientTurnId ? { clientTurnId } : {}),
                 locale: (
                     i18n.resolvedLanguage ||
