@@ -21,6 +21,7 @@ import {
     Minimize2,
     X,
 } from "lucide-react";
+import { getOriginalMedia } from "@api";
 import { galleryOriginal } from "../services/galleryOriginal";
 import ArchiveButton from "./ArchiveButton";
 import { Action, Stage } from "./GalleryControls";
@@ -318,24 +319,8 @@ export default function NativeGallery({ gallery, originalButton }) {
             const url = mediaDownloadUrl(source?.publicUrl || source?.url);
             if (url?.startsWith(window.location.origin + "/media-original/")) {
                 try {
-                    const response = await fetch(url, {
-                        signal: signal
-                            ? AbortSignal.any([
-                                  signal,
-                                  AbortSignal.timeout(20000),
-                              ])
-                            : AbortSignal.timeout(20000),
-                        redirect: "error",
-                    });
-                    if (
-                        response.ok &&
-                        response.headers
-                            .get("content-type")
-                            ?.startsWith("image/")
-                    ) {
-                        const blob = await response.blob();
-                        if (blob.size) return blob;
-                    }
+                    const blob = await getOriginalMedia(url, signal);
+                    if (blob?.size) return blob;
                 } catch {
                     signal?.throwIfAborted();
                 }

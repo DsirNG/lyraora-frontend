@@ -371,3 +371,23 @@ const http = {
 };
 
 export default http;
+
+// Pages serves original files on the site origin, outside the authenticated API.
+export async function getOriginalMedia(url, signal) {
+    const target = new URL(url, window.location.origin);
+    if (
+        target.origin !== window.location.origin ||
+        !target.pathname.startsWith("/media-original/")
+    ) {
+        throw new Error("Invalid original media URL");
+    }
+    const timeout = AbortSignal.timeout(20000);
+    const response = await fetch(target.href, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        redirect: "error",
+    });
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) {
+        return null;
+    }
+    return response.blob();
+}
