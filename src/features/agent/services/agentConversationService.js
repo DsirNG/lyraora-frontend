@@ -67,7 +67,7 @@ export const agentConversationService = {
         content,
         attachments,
         onEvent,
-        config,
+        { clientTurnId, edit, ...config } = {},
         deepThinking = false,
     ) =>
         postStream(
@@ -75,6 +75,8 @@ export const agentConversationService = {
             {
                 content,
                 attachments,
+                ...(clientTurnId ? { clientTurnId } : {}),
+                ...(edit ? { edit } : {}),
                 deepThinking,
                 locale: (
                     i18n.resolvedLanguage ||
@@ -89,7 +91,7 @@ export const agentConversationService = {
             { onEvent, ...config },
         ),
     /** 请求停止当前正在执行的一轮 */
-    cancel: (id, config) => post(`${BASE}/${id}/cancel`, undefined, config),
+    cancel: (id, target, config) => post(`${BASE}/${id}/cancel`, target, config),
     /** Reads durable approval requests so a reload can restore a paused action. */
     listApprovals: (id, config) =>
         get(`${BASE}/${id}/approvals`, undefined, config),

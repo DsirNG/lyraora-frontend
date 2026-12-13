@@ -24,7 +24,7 @@ import {
 } from "./imageResult";
 import { parseQuizPayload } from "./quizPayload";
 import AgentResultCard from "./AgentResultCard";
-import { objectPayload, isReplayedCard } from "./resultCardModel";
+import { objectPayload } from "./resultCardModel";
 import { presentationResult, presentationTools } from "./presentation";
 import { arrangePresentationTimeline } from "./presentationTimeline";
 
@@ -168,7 +168,7 @@ const AgentConversationTimeline = memo(
                                     content={userText(message.content, t)}
                                     attachments={message.attachments}
                                     createdAt={message.createdAt}
-                                    onEdit={objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
+                                    onEdit={cardsDisabled || objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
                                     editing={String(editingMessageId) === String(message.id)}
                                     editValue={editingText}
                                     onEditChange={onEditingTextChange}
@@ -242,7 +242,7 @@ const AgentConversationTimeline = memo(
                                     content={displayContent}
                                     imageUrls={historicalImageUrls}
                                     createdAt={message.createdAt}
-                                    onRegenerate={onRegenerateMessage}
+                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage(message.id) : undefined}
                                 >
                                     {message.presentationDeliveries?.map(delivery => (
                                         <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
@@ -262,7 +262,6 @@ const AgentConversationTimeline = memo(
                         />
                     ))}
                     {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
-                        if (isReplayedCard(messages, step)) return null;
                         if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
                         if (step.presentationDelivery) {
                             return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
@@ -274,7 +273,6 @@ const AgentConversationTimeline = memo(
                                     role="user"
                                     content={step.content}
                                     attachments={step.attachments}
-                                    onEdit={onEditMessage}
                                 />
                             );
                         if (step.type === "thought") {
@@ -371,9 +369,9 @@ const AgentConversationTimeline = memo(
                                     content={displayContent}
                                     imageUrls={combinedUrls}
                                     isStreaming={step.type === "answer_delta"}
-                                    onRegenerate={onRegenerateMessage}
+                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
                                 >
-                                    {step.presentationDeliveries?.filter(delivery => !isReplayedCard(messages, delivery)).map(delivery => (
+                                    {step.presentationDeliveries?.map(delivery => (
                                         <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
                                     ))}
                                 </MessageComponent>
@@ -388,7 +386,7 @@ const AgentConversationTimeline = memo(
                                         step.message,
                                         t,
                                     )}
-                                    onRegenerate={onRegenerateMessage}
+                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
                                 />
                             );
                         }
@@ -444,7 +442,7 @@ const AgentConversationTimeline = memo(
                             <MessageComponent
                                 role="assistant"
                                 content={formatFailureReply(errorMessage, t)}
-                                onRegenerate={onRegenerateMessage}
+                                onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
                             />
                         )}
                     {(reconnecting || cancelling) && (

@@ -105,7 +105,7 @@ export const AgentTraceCard = ({ trace }) => {
         : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
     const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
         value: trace.args?.query || trace.args?.url || "",
-    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
+    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.message || trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
     const sandboxInspectedCount = sandbox && trace.status === "done"
         ? Number(trace.result?.result?.inspectedImageCount ?? trace.result?.inspectedImageCount ?? 0)
         : 0;

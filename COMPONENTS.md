@@ -21,6 +21,7 @@
 - `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。
 - `AgentConversationMessage` / `WorkspaceAgentConversationMessage` 支持 `children` 作为助手回复的交付内容，放在正文之后、操作栏与时间之前；PPT 卡片按轮次归属对应回复，实时完成与历史恢复使用相同规则。
 - `WorkspaceAgentConversationMessage` 支持受控编辑：`editing`、`editValue`、`onEditChange`、`onEditCancel`、`onEditSubmit`；编辑时保留附件，支持 Escape 取消和 Ctrl/Cmd+Enter 发送，工作台重新发送时携带原消息附件。
+- `AgentConversationTimeline` 的 `onRegenerateMessage(answerId)` 传入已保存的助手消息 ID，错误重试不传 ID。工作台按该消息定位原提问及附件；`useAgentConversation` 在卡片分组前按轮次合并历史与实时消息，返回 `failedSubmission` 及 `retryOpen`。`useAgentAttachments.restoreAttachments(files)` 仅在没有新附件时恢复已上传文件。
 - `AgentConversationTimeline` 支持 `onCardPrompt`、`cardsDisabled`，对实时和恢复后的工具结果使用相同展示。`resultCardModel.js` 的工具覆盖、动作键和历史事件投影与小程序保持一致，契约回归测试检查两端覆盖。
 - 图片、文件、步骤和审批继续复用 `ImageToolResult`、`ArtifactCard`、`PlanCard`、`AgentApprovalCard`；文件内容和审批参数可展开检查，未知工具有可查看详情的兜底结果卡。
 

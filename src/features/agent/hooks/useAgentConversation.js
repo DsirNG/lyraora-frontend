@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agentConversationService } from "../services/agentConversationService";
 import {
@@ -13,9 +13,35 @@ import {
 } from "../utils/conversationState";
 import { useAgentConversationLive } from "./useAgentConversationLive";
 import { useAgentSessions } from "./useAgentSessions";
-import { restoreResultMessages } from "../components/resultCardModel";
+import { isReplayedCard, restoreResultMessages } from "../components/resultCardModel";
 
 const MAX_RECONNECT_DELAY_MS = 5000;
+
+// SSE may replay a whole run after a reload, or only its suffix after a reconnect.
+// Match durable reasoning rows one occurrence at a time, never across turns.
+function projectReplay(rows, steps, durations) {
+    if (!rows.length || !steps.length) return { steps, durations };
+    const reasoning = rows.filter(row => row.kind === "thought" || row.kind === "reflection");
+    const answered = rows.some(row => row.kind === "answer");
+    let matched = 0;
+    let thought = 0;
+    const visibleDurations = [];
+    const visible = steps.filter(step => {
+        if (step.type === "thought" || step.type === "reflection") {
+            const duration = step.type === "thought" ? durations[thought++] : null;
+            const row = reasoning[matched];
+            if (row?.kind === step.type && row.content === step.content) {
+                matched++;
+                return false;
+            }
+            if (step.type === "thought") visibleDurations.push(duration);
+            return true;
+        }
+        if (step.type === "answer" || step.type === "answer_delta") return !answered;
+        return !isReplayedCard(rows, step);
+    });
+    return { steps: visible, durations: visibleDurations };
+}
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
@@ -45,6 +71,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const [conversation, setConversation] = useState(null);
     const [messages, setMessages] = useState([]);
     const [workspaceResults, setWorkspaceResults] = useState([]);
+    const [openAttempt, setOpenAttempt] = useState(0);
     const [loading, setLoading] = useState(Boolean(enabled && routeConversationId));
     const [creating, setCreating] = useState(false);
     const [running, setRunning] = useState(false);
@@ -52,6 +79,8 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const [approvals, setApprovals] = useState([]);
     const [decidingApprovalId, setDecidingApprovalId] = useState(null);
     const approvalLockRef = useRef(false);
+    const [replayVersion, setReplayVersion] = useState(null);
+    const [failedSubmission, setFailedSubmission] = useState(null);
     const [liveSteps, setLiveSteps] = useState([]);
     const [reconnecting, setReconnecting] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
@@ -68,6 +97,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const runningRef = useRef(false);
     const cancellingRef = useRef(false);
     const cancelRequestRef = useRef(0);
+    const clientTurnRef = useRef(null);
     const pendingFirstMessageRef = useRef(null);
     const readReportedRef = useRef(new Set());
     const deepThinkingRef = useRef(deepThinking);
@@ -102,6 +132,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const {
         applyEvent,
         beginRunGeneration,
+        clearBufferedDeltas,
         clearLiveState,
         cursorRef,
         pushStep,
@@ -126,13 +157,15 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
             const nextRunVersion = snapshot
                 ? normalizeRunVersion(snapshot.runVersion)
                 : null;
+            if (snapshot?.id != null && asId(snapshot.id) !== asId(id)) return null;
+            if (snapshot?.runVersion != null && Number(nextRunVersion) < Number(runVersionRef.current)) return null;
             const runChanged =
                 runVersionRef.current !== null &&
                 nextRunVersion !== null &&
                 runVersionRef.current !== nextRunVersion;
             const runStartNeedsSync = runVersionRef.current === null || runChanged;
             if (runChanged)
-                beginRunGeneration(nextRunVersion, { clearLive: false });
+                beginRunGeneration(nextRunVersion);
             if (nextRunVersion !== null) runVersionRef.current = nextRunVersion;
 
             if (snapshot?.status === "running") {
@@ -147,8 +180,16 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
             }
 
             setConversation(snapshot);
+            setReplayVersion(Number(nextRunVersion) > 0 ? nextRunVersion : null);
+            // Only retire the local echo when this exact turn has a durable user row.
+            if (snapshot?.status === "running" && Number(nextRunVersion) > 0 &&
+                detail.messages?.some(row => row.role === "user" && String(row.runVersion) === nextRunVersion)) {
+                setLiveSteps(current => current.filter(step => step.type !== "user"));
+            }
             if (snapshot?.status === "awaiting_approval") {
-                setLiveSteps(current => current.filter(step => step.type !== "user" && step.type !== "tool" && step.type !== "tool_delta"));
+                clearBufferedDeltas();
+                setLiveSteps(current => current.filter(step =>
+                    !["user", "tool", "tool_delta", "answer_delta", "approval"].includes(step.type)));
             }
             setWorkspaceResults(
                 Array.isArray(detail.workspaceResults)
@@ -188,6 +229,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         },
         [
             beginRunGeneration,
+            clearBufferedDeltas,
             clearLiveState,
             isCurrent,
             runStartedAtRef,
@@ -207,20 +249,27 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                     dedupe: false,
                     signal,
                 });
+                if (signal.aborted || !isCurrent(id)) return;
                 const result = applySnapshot(id, detail, {
                     clearLive: detail?.conversation?.status !== "running",
                 });
-                if (result?.status === "ready" || result?.status === "failed") {
-                    setReconnecting(false);
-                }
+                if (result?.status === "ready") setErrorMessage(fallbackMessage);
+                if (result?.status === "running") return detail;
+                setReconnecting(false);
             } catch (error) {
                 if (signal.aborted || isAbortError(error) || !isCurrent(id))
                     return;
-                setErrorMessage(error.message || fallbackMessage);
+                setErrorMessage(fallbackMessage || error.message);
+                if (!runVersionRef.current) {
+                    clearLiveState();
+                    updateRunning(false);
+                    updateCancelling(false);
+                    setConversation(current => current ? { ...current, status: "ready" } : current);
+                }
                 setReconnecting(false);
             }
         },
-        [applySnapshot, isCurrent],
+        [applySnapshot, clearLiveState, isCurrent, runVersionRef, updateCancelling, updateRunning],
     );
 
     const loadApprovals = useCallback(
@@ -230,7 +279,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 dedupe: false,
                 signal,
             });
-            if (isCurrent(id)) {
+            if (!signal.aborted && isCurrent(id)) {
                 setApprovals(
                     Array.isArray(items)
                         ? items.filter(
@@ -261,18 +310,23 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         return () => controller.abort();
     }, [conversation?.id, conversation?.status, isCurrent, loadApprovals, t]);
 
+    const refreshRequestRef = useRef(0);
     const refreshMessages = useCallback(
         async (id, config = {}) => {
+            const epoch = streamEpochRef.current;
+            const request = ++refreshRequestRef.current;
             const detail = await agentConversationService.get(id, {
                 _silent: true,
                 ...config,
             });
+            if (config.signal?.aborted || epoch !== streamEpochRef.current || request !== refreshRequestRef.current ||
+                (runningRef.current && runVersionRef.current == null)) return null;
             applySnapshot(id, detail, {
                 clearLive: detail?.conversation?.status !== "running",
             });
             return detail;
         },
-        [applySnapshot],
+        [applySnapshot, runVersionRef, streamEpochRef],
     );
 
     /** Reconnect until the durable snapshot reaches ready/failed or the route changes. */
@@ -280,84 +334,67 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         async (id, signal, initialDetail = null) => {
             let detail = initialDetail;
             let reconnectAttempt = 0;
-
-            while (!signal.aborted && isCurrent(id)) {
+            let epoch = streamEpochRef.current;
+            const current = () => !signal.aborted && isCurrent(id) && streamEpochRef.current === epoch;
+            const read = () => agentConversationService.get(id, { _silent: true, dedupe: false, signal });
+            while (current()) {
                 try {
-                    detail =
-                        detail ||
-                        (await agentConversationService.get(id, {
-                            _silent: true,
-                            dedupe: false,
-                            signal,
-                        }));
-                    const snapshotResult = applySnapshot(id, detail);
-                    if (!snapshotResult || signal.aborted || !isCurrent(id))
-                        return;
-                    if (
-                        snapshotResult.status === "ready" ||
-                        snapshotResult.status === "failed"
-                    ) {
-                        clearLiveState({ preserveImagePreviews: snapshotResult.status === "failed" });
+                    detail = detail || await read();
+                    if (!current()) return;
+                    const result = applySnapshot(id, detail);
+                    if (!result) {
+                        // A terminal cancel response is already authoritative. Never wait
+                        // indefinitely for an older replica or replace the visible turn with it.
+                        if (!runningRef.current) {
+                            setReconnecting(false);
+                            return;
+                        }
+                        // A lagging replica may still return the previous run after acceptance.
+                        detail = null;
+                        reconnectAttempt++;
+                        setReconnecting(true);
+                    } else if (result.status !== "running") {
+                        if (result.status === "ready" || result.status === "failed") {
+                            clearLiveState({ preserveImagePreviews: result.status === "failed" });
+                        }
                         setReconnecting(false);
-                        return;
+                        return detail.conversation;
+                    } else {
+                        setReconnecting(reconnectAttempt > 0);
+                        const streamEpoch = ++streamEpochRef.current;
+                        epoch = streamEpoch;
+                        try {
+                            await agentConversationService.subscribeEvents(
+                                id, cursorRef.current || undefined,
+                                payload => {
+                                    if (!current() || streamEpoch !== epoch) return;
+                                    if (reconnectAttempt > 0) setReconnecting(false);
+                                    applyEvent(id, streamEpoch, payload, true);
+                                },
+                                { _silent: true, signal, params: { runVersion: result.runVersion } },
+                            );
+                        } finally {
+                            if (current()) epoch = ++streamEpochRef.current;
+                        }
+                        if (!current()) return;
+                        detail = await read();
+                        if (!current()) return;
+                        if (detail?.conversation?.status !== "running" ||
+                            normalizeRunVersion(detail.conversation.runVersion) !== result.runVersion) {
+                            reconnectAttempt = 0;
+                            continue;
+                        }
+                        reconnectAttempt++;
                     }
-                    if (snapshotResult.status !== "running") return;
-
-                    updateRunning(true);
-                    setReconnecting(reconnectAttempt > 0);
-                    const subscribedRunVersion = snapshotResult.runVersion;
-                    const streamEpoch = ++streamEpochRef.current;
-                    try {
-                        await agentConversationService.subscribeEvents(
-                            id,
-                            cursorRef.current || undefined,
-                            (payload) => applyEvent(id, streamEpoch, payload),
-                            { _silent: true, signal },
-                        );
-                    } finally {
-                        if (streamEpochRef.current === streamEpoch)
-                            streamEpochRef.current += 1;
-                    }
-
-                    if (signal.aborted || !isCurrent(id)) return;
-                    detail = await agentConversationService.get(id, {
-                        _silent: true,
-                        dedupe: false,
-                        signal,
-                    });
-                    const latestSnapshot = applySnapshot(id, detail);
-                    if (!latestSnapshot || signal.aborted || !isCurrent(id))
-                        return;
-                    if (
-                        latestSnapshot.status === "ready" ||
-                        latestSnapshot.status === "failed"
-                    ) {
-                        clearLiveState({ preserveImagePreviews: latestSnapshot.status === "failed" });
-                        setReconnecting(false);
-                        return;
-                    }
-                    if (latestSnapshot.status !== "running") return;
-                    if (
-                        latestSnapshot.runChanged ||
-                        latestSnapshot.runVersion !== subscribedRunVersion
-                    ) {
-                        reconnectAttempt = 0;
-                        continue;
-                    }
-                    reconnectAttempt += 1;
                 } catch (error) {
-                    if (signal.aborted || isAbortError(error) || !isCurrent(id))
-                        return;
-                    if (error?.status && error.status < 500) {
-                        await refreshAfterClientError(
-                            id,
-                            signal,
-                            error.message || t("blog.agentChat.loadFailed"),
-                        );
-                        return;
+                    if (!current() || isAbortError(error)) return;
+                    // /events returns 409 if a different run won between GET and subscribe.
+                    if (error?.status && error.status < 500 && error.status !== 409) {
+                        const active = await refreshAfterClientError(id, signal, error.message || t("blog.agentChat.loadFailed"));
+                        if (!active || !current()) return;
                     }
                     detail = null;
-                    reconnectAttempt += 1;
+                    reconnectAttempt++;
                     setReconnecting(true);
                 }
 
@@ -381,7 +418,6 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
             refreshAfterClientError,
             streamEpochRef,
             t,
-            updateRunning,
         ],
     );
 
@@ -393,6 +429,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                     dedupe: false,
                     signal,
                 });
+                if (signal.aborted || !isCurrent(id)) return;
                 const snapshotResult = applySnapshot(id, detail);
                 if (!snapshotResult || signal.aborted || !isCurrent(id)) return;
                 setLoading(false);
@@ -404,6 +441,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
             } catch (error) {
                 if (!signal.aborted && !isAbortError(error) && isCurrent(id)) {
+                    setConversation(current => current ?? { id, status: "load_failed" });
                     setErrorMessage(
                         error.message || t("blog.agentChat.loadFailed"),
                     );
@@ -427,20 +465,30 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         async (
             content,
             {
+                edit,
+                onEditAccepted,
                 displayUserMessage = true,
+                firstSubmission = false,
                 attachments = [],
                 deepThinking: deepThinkingOverride,
             } = {},
         ) => {
             const id = activeIdRef.current;
             const text = content?.trim();
-            if (!id || !text || runningRef.current || creatingRef.current)
+            if (!id || !text || runningRef.current || creatingRef.current || approvalLockRef.current)
                 return false;
 
             turnControllerRef.current?.abort();
             const controller = new AbortController();
             turnControllerRef.current = controller;
-            beginRunGeneration(null, { clearLive: displayUserMessage });
+            const previousVersion = runVersionRef.current;
+            setReplayVersion(null);
+            setFailedSubmission(null);
+            beginRunGeneration(null, { clearLive: !firstSubmission });
+            const clientTurnId = crypto.randomUUID();
+            let acknowledge;
+            const accepted = new Promise(resolve => { acknowledge = resolve; });
+            clientTurnRef.current = { clientTurnId, accepted };
             cancelRequestRef.current += 1;
             updateCancelling(false);
             updateRunning(true);
@@ -448,7 +496,29 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 current ? { ...current, status: "running" } : current,
             );
             markSessionRunning(id);
-            if (displayUserMessage) {
+            // Rejected edits retain their editor; protocol-only quiz submissions
+            // should never populate the text composer with raw JSON.
+            const rememberDraft = () => {
+                if (!edit && (displayUserMessage || firstSubmission)) {
+                    setFailedSubmission({ id, content: text, attachments });
+                }
+            };
+            const recoverSubmission = async (failure) => {
+                const acceptedVersion = await accepted;
+                const recovered = await recoverConversation(id, controller.signal);
+                if (controller.signal.aborted || !isCurrent(id)) return false;
+                const unconfirmed = !acceptedVersion && recovered && (recovered.clientTurnId
+                    ? recovered.clientTurnId !== clientTurnId
+                    : recovered.runVersion != null && Number(recovered.runVersion) <= Number(previousVersion));
+                if (unconfirmed) {
+                    rememberDraft();
+                    setErrorMessage(failure || t("blog.agentChat.sendFailed"));
+                }
+                await loadSessions();
+                return !unconfirmed;
+            };
+            let edited = false;
+            if (displayUserMessage && !edit) {
                 pushStep({
                     type: "user",
                     content: text,
@@ -463,20 +533,33 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                         id,
                         text,
                         attachments,
-                        (payload) => applyEvent(id, streamEpoch, payload),
-                        { _silent: true, signal: controller.signal },
+                        (payload) => {
+                            if (payload.event === "accepted" || payload.event === "started") {
+                                if (edit && !edited && isCurrent(id) && streamEpochRef.current === streamEpoch) {
+                                    edited = true;
+                                    setMessages(current => {
+                                        const index = current.findIndex(m => Number(m.id) === edit.messageId);
+                                        return index < 0 ? current : current.slice(0, index);
+                                    });
+                                    setWorkspaceResults(current => current.filter(item => item.runVersion < edit.anchorVersion));
+                                    pushStep({ type: "user", content: text, attachments });
+                                    onEditAccepted?.();
+                                }
+                                const version = Number(payload.data?.runVersion);
+                                if (Number.isSafeInteger(version) && version > 0) acknowledge(version);
+                            }
+                            applyEvent(id, streamEpoch, payload);
+                        },
+                        { _silent: true, signal: controller.signal, clientTurnId, ...(edit && { edit: { messageId: edit.messageId, version: edit.version } }) },
                         deepThinkingOverride ?? deepThinkingRef.current,
                     );
                 } finally {
+                    acknowledge(null);
                     if (streamEpochRef.current === streamEpoch)
                         streamEpochRef.current += 1;
                 }
-                if (!controller.signal.aborted && isCurrent(id)) {
-                    await recoverConversation(id, controller.signal);
-                    if (!controller.signal.aborted && isCurrent(id))
-                        await loadSessions();
-                }
-                return true;
+                if (controller.signal.aborted || !isCurrent(id)) return false;
+                return await recoverSubmission();
             } catch (error) {
                 if (
                     controller.signal.aborted ||
@@ -485,21 +568,23 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 )
                     return false;
                 if (error?.status && error.status < 500) {
+                    rememberDraft();
                     setErrorMessage(
                         error.message || t("blog.agentChat.sendFailed"),
                     );
-                    await refreshAfterClientError(
+                    const active = await refreshAfterClientError(
                         id,
                         controller.signal,
                         error.message || t("blog.agentChat.sendFailed"),
                     );
+                    if (active && !controller.signal.aborted && isCurrent(id)) {
+                        clearLiveState();
+                        await recoverConversation(id, controller.signal, active);
+                    }
                     return false;
                 }
                 setReconnecting(true);
-                await recoverConversation(id, controller.signal);
-                if (!controller.signal.aborted && isCurrent(id))
-                    await loadSessions();
-                return true;
+                return await recoverSubmission(error.message);
             } finally {
                 if (turnControllerRef.current === controller)
                     turnControllerRef.current = null;
@@ -508,12 +593,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         [
             applyEvent,
             beginRunGeneration,
+            clearLiveState,
             isCurrent,
             loadSessions,
             markSessionRunning,
             pushStep,
             recoverConversation,
             refreshAfterClientError,
+            runVersionRef,
             streamEpochRef,
             t,
             updateCancelling,
@@ -527,13 +614,25 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         const cancelRequest = ++cancelRequestRef.current;
         updateCancelling(true);
         try {
-            const cancelledConversation = await agentConversationService.cancel(
-                id,
-                {
-                    _silent: true,
-                    dedupe: false,
-                },
-            );
+            const version = Number(runVersionRef.current);
+            const pending = clientTurnRef.current;
+            const target = version > 0 ? { runVersion: version } : { clientTurnId: pending?.clientTurnId };
+            if (!target.runVersion && !target.clientTurnId) throw new Error(t("blog.agentChat.stopFailed"));
+            const stop = (identity) => agentConversationService.cancel(id, identity, {
+                _silent: true, dedupe: false, _skipRetry: true,
+            });
+            let cancelledConversation;
+            try {
+                cancelledConversation = await stop(target);
+            } catch (error) {
+                // The stop may have reached D1 before the original POST. Retry only
+                // after that exact stream acknowledges, never against a new snapshot.
+                if (error?.status !== 409 || !target.clientTurnId) throw error;
+                const acceptedVersion = await pending.accepted;
+                if (!isCurrent(id) || cancelRequestRef.current !== cancelRequest) return;
+                if (!acceptedVersion) throw error;
+                cancelledConversation = await stop({ ...target, runVersion: acceptedVersion });
+            }
             if (!isCurrent(id) || cancelRequestRef.current !== cancelRequest)
                 return;
 
@@ -568,7 +667,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
             }
         }
-    }, [isCurrent, t, updateCancelling, updateRunning]);
+    }, [isCurrent, runVersionRef, t, updateCancelling, updateRunning]);
 
     const decideApproval = useCallback(
         async (
@@ -580,6 +679,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         ) => {
             const id = activeIdRef.current;
             if (!id || !approvalId || approvalLockRef.current) return null;
+            const route = routeControllerRef.current;
             approvalLockRef.current = true;
             setDecidingApprovalId(approvalId);
             try {
@@ -596,10 +696,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                     _silent: true,
                     dedupe: false,
                 });
-                applySnapshot(id, detail);
-                await loadSessions();
+                if (route !== routeControllerRef.current || route?.signal.aborted || !isCurrent(id)) return null;
+                if (!applySnapshot(id, detail, { clearLive: detail?.conversation?.status !== "running" })) return null;
+                // The resumed subscription now owns this run, even if the original
+                // POST stream has not closed yet.
+                turnControllerRef.current?.abort();
+                streamEpochRef.current++;
                 if (
-                    approved &&
+                    route === routeControllerRef.current && isCurrent(id) &&
                     detail?.conversation?.status === "running" &&
                     routeControllerRef.current &&
                     !routeControllerRef.current.signal.aborted
@@ -611,16 +715,21 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                         detail,
                     );
                 }
+                void loadSessions();
                 return decision;
             } finally {
-                approvalLockRef.current = false;
-                setDecidingApprovalId(null);
+                if (route === routeControllerRef.current) {
+                    approvalLockRef.current = false;
+                    setDecidingApprovalId(null);
+                }
             }
         },
         [
+            isCurrent,
             applySnapshot,
             loadSessions,
             recoverConversation,
+            streamEpochRef,
             updateRunning,
         ],
     );
@@ -638,6 +747,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
 
             createControllerRef.current?.abort();
             const controller = new AbortController();
+            const sourceId = activeIdRef.current;
             createControllerRef.current = controller;
             try {
                 const detail = await agentConversationService.create(text, {
@@ -645,6 +755,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                     _silent: true,
                     signal: controller.signal,
                 });
+                if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller) return null;
                 const id = detail?.conversation?.id;
                 if (id) {
                     pushStep({
@@ -664,16 +775,9 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
                 return detail;
             } catch (error) {
-                if (
-                    !controller.signal.aborted &&
-                    createControllerRef.current === controller &&
-                    !isAbortError(error)
-                ) {
-                    setErrorMessage(
-                        error.message || t("blog.agentChat.sendFailed"),
-                    );
-                    clearLiveState();
-                }
+                if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller || isAbortError(error)) return null;
+                setErrorMessage(error.message || t("blog.agentChat.sendFailed"));
+                clearLiveState();
                 throw error;
             } finally {
                 if (createControllerRef.current === controller) {
@@ -683,7 +787,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
             }
         },
-        [clearLiveState, prependSession, pushStep, t],
+        [clearLiveState, isCurrent, prependSession, pushStep, t],
     );
 
     const reset = useCallback(() => {
@@ -691,6 +795,8 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         cancelRequestRef.current += 1;
         updateCancelling(false);
         pendingFirstMessageRef.current = null;
+        setFailedSubmission(null);
+        setReplayVersion(null);
         routeControllerRef.current?.abort();
         turnControllerRef.current?.abort();
         createControllerRef.current?.abort();
@@ -716,8 +822,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         // intact and do not start a competing recovery request for the same shell.
         if (isNewlyCreated && pending.routeInitialized) return undefined;
         if (isNewlyCreated) pending.routeInitialized = true;
+        createControllerRef.current?.abort();
 
         beginRunGeneration(null, { clearLive: !isNewlyCreated });
+        approvalLockRef.current = false;
+        setDecidingApprovalId(null);
+        clientTurnRef.current = null;
+        setReplayVersion(null);
+        setFailedSubmission(null);
         cancelRequestRef.current += 1;
         updateCancelling(false);
         routeControllerRef.current?.abort();
@@ -736,6 +848,8 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
 
         // 切换会话时重置消息列表，触发即时骨架屏加载，消除响应滞后感。
         setConversation(null);
+        const controller = new AbortController();
+        routeControllerRef.current = controller;
         if (isNewlyCreated && pending?.detail) {
             applySnapshot(id, pending.detail);
             setLoading(false);
@@ -744,8 +858,6 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         setMessages([]);
         setWorkspaceResults([]);
         setLoading(true);
-        const controller = new AbortController();
-        routeControllerRef.current = controller;
         openConversation(id, controller.signal);
         return () => {
             streamEpochRef.current += 1;
@@ -756,6 +868,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         beginRunGeneration,
         conversationId,
         enabled,
+        openAttempt,
         openConversation,
         streamEpochRef,
         updateCancelling,
@@ -773,6 +886,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         pending.sent = true;
         sendMessage(pending.text, {
             displayUserMessage: false,
+            firstSubmission: true,
             attachments: pending.attachments,
         });
     }, [loading, conversation, sendMessage]);
@@ -807,7 +921,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
 
     const renameConversation = useCallback(async (id, title) => {
         const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
-        setConversation(current => String(current?.id) === String(id) ? { ...current, ...updated } : current);
+        setConversation(current => String(current?.id) === String(id) ? { ...current, title: updated?.title ?? title } : current);
         await loadSessions({ quiet: true });
         return updated;
     }, [loadSessions]);
@@ -835,6 +949,18 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         return true;
     }, [clearLiveState, conversation?.id, routeConversationId]);
 
+    const replayRows = useMemo(() => replayVersion == null ? [] :
+        messages.filter(row => String(row.runVersion) === replayVersion), [messages, replayVersion]);
+    const projected = useMemo(() => projectReplay(replayRows, liveSteps, thoughtDurations),
+        [replayRows, liveSteps, thoughtDurations]);
+    // A live plan supersedes the stored plan, but retains its timeline position.
+    const livePlan = liveSteps.find(step => step.type === "plan");
+    const storedPlan = livePlan && replayRows.find(row => row.kind === "plan");
+    const displayMessages = useMemo(() => storedPlan ? messages.map(row => row === storedPlan
+        ? { ...row, content: JSON.stringify(livePlan.items) } : row) : messages, [storedPlan, livePlan, messages]);
+    const displaySteps = useMemo(() => storedPlan ? projected.steps.filter(step => step !== livePlan)
+        : projected.steps, [storedPlan, livePlan, projected.steps]);
+
     return {
         renameConversation,
         rewindConversation,
@@ -845,7 +971,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         sessionsLoadError,
         sessionsLoadMoreError,
         conversation,
-        messages,
+        messages: displayMessages,
         workspaceResults,
         loading,
         creating,
@@ -855,8 +981,9 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         decidingApprovalId,
         reconnecting,
         errorMessage,
-        liveSteps,
-        thoughtDurations,
+        failedSubmission,
+        liveSteps: displaySteps,
+        thoughtDurations: projected.durations,
         thinkingStartedAt:
             thinkingStartedAtRef.current ?? runStartedAtRef.current,
         deepThinking,
@@ -864,6 +991,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         loadSessions,
         loadMoreSessions,
         openConversation,
+        retryOpen: () => setOpenAttempt(value => value + 1),
         sendMessage,
         cancelTurn,
         decideApproval,

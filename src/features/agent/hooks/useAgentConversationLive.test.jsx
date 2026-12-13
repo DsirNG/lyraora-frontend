@@ -88,3 +88,15 @@ describe("provisional answer and durable replay", () => {
         expect(result.current.steps.find(s => s.type === "answer_delta").content).toBe("new");
     });
 });
+
+it("maps Python file progress to the existing invocation", () => {
+    const { result } = renderHook(useHarness);
+    const data = { tool: "run_python", invocationId: "python-23" };
+    act(() => {
+        result.current.applyEvent("7", 0, { id: 1, event: "tool_start", data });
+        result.current.applyEvent("7", 0, { id: 2, event: "tool_stage", data: {
+            ...data, stage: "input_progress", metrics: { completed: 4, total: 9 },
+        } });
+    });
+    expect(result.current.steps.at(-1)).toMatchObject({ ...data, phase: "progress", message: "codeSandbox.readingCount" });
+});

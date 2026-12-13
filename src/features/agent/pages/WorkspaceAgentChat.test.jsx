@@ -330,3 +330,48 @@ describe("WorkspaceAgentChat actual workspace outputs", () => {
         );
     });
 });
+
+describe("conversation ownership and retry", () => {
+    const file = { url: "https://cdn.example.com/first.txt", name: "first.txt", contentType: "text/plain" };
+    beforeEach(() => {
+        vi.clearAllMocks();
+        hookState.current = {
+            ...baseState,
+            messages: [
+                { id: 11, role: "user", runVersion: 1, content: "First prompt", attachments: [file] },
+                { id: 12, role: "assistant", runVersion: 1, kind: "answer", content: "Same answer" },
+                { id: 21, role: "user", runVersion: 2, content: "Later prompt" },
+                { id: 22, role: "assistant", runVersion: 2, kind: "answer", content: "Same answer" },
+            ],
+            sendMessage: vi.fn().mockResolvedValue(true),
+        };
+    });
+
+    it("regenerates from the selected answer's question and original file", () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" })[0]);
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("First prompt", { attachments: [file] });
+    });
+
+    it("restores the failed first turn and already uploaded files", async () => {
+        hookState.current.messages = [];
+        hookState.current.errorMessage = "Rejected";
+        hookState.current.failedSubmission = { id: "1", content: "Failed prompt", attachments: [file] };
+        render(<WorkspaceAgentChat />);
+        expect(await screen.findByDisplayValue("Failed prompt")).toBeInTheDocument();
+        expect(screen.getByText("first.txt")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("Failed prompt", { attachments: [expect.objectContaining(file)] });
+    });
+
+    it("retains a newer draft while retrying the failed submission", () => {
+        const { rerender } = render(<WorkspaceAgentChat />);
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "My newer draft" } });
+        hookState.current.errorMessage = "Rejected";
+        hookState.current.failedSubmission = { id: "1", content: "Failed prompt", attachments: [file] };
+        rerender(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" }).at(-1));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("Failed prompt", { attachments: [file] });
+        expect(screen.getByDisplayValue("My newer draft")).toBeInTheDocument();
+    });
+});

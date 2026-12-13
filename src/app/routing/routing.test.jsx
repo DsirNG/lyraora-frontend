@@ -61,6 +61,7 @@ describe("Public legal routes", () => {
 
 describe("Public official website route", () => {
     it("renders the DinQorAI official website on /", async () => {
+        await import("@features/home/pages/HomePage");
         renderRoute("/");
         expect(
             await screen.findByRole("heading", { level: 1 }),
