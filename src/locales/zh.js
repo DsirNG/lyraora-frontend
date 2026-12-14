@@ -521,6 +521,76 @@ export default {
             "WEB_CANCELLED": "已停止联网查询。"
         }
     },
+    agent: {
+        hotTopics: {
+            "title": "今日爆款选题",
+            "generatedAt": "生成于 {{time}}",
+            "disclaimer": "评分仅为排序参考，不是爆款概率",
+            "empty": "暂时没有可推荐的热点选题，请稍后再试或换个方向问我。",
+            "error": "热点选题暂时不可用，请稍后重试。",
+            "hot": "热度 {{value}}",
+            "angle": "发法：{{angle}}",
+            "score": "评分 {{total}}",
+            "confidence": "置信度：{{level}}",
+            "fetchedAt": "抓取于 {{time}}",
+            "save": "存选题",
+            "saved": "已保存",
+            "saveSuccess": "选题已保存",
+            "alreadySaved": "该选题已在选题库中",
+            "saveFailed": "保存选题失败，请重试",
+            "generate": "指定生成",
+            "generateFailed": "指定生成失败，请重试",
+            "original": "原帖",
+            "generatePrompt": "按这条热点帮我生成内容：{{title}}。发法参考：{{angle}}。请先问我目标平台和形式，或按我的账号方向直接给一版草稿，发布前让我确认。",
+            "platforms": {
+                "xiaohongshu": "小红书",
+                "douyin": "抖音",
+                "weibo": "微博",
+                "bilibili": "B站",
+                "toutiao": "头条"
+            },
+            "verdicts": {
+                "recommend": "推荐发",
+                "format": "借格式",
+                "caution": "慎蹭"
+            },
+            "lifecycle": {
+                "new": "新上榜",
+                "rising": "上升期",
+                "burst": "爆发期",
+                "steady": "平稳",
+                "fading": "衰退期"
+            },
+            "confidenceLevels": {
+                "high": "高",
+                "medium": "中",
+                "low": "低"
+            },
+            "viewAll": "查看全部榜单",
+            "page": {
+                "boardsTab": "全部榜单",
+                "savedTab": "我的选题（{{count}}）",
+                "savedEmpty": "还没有保存的选题，在榜单或对话卡片里点「存选题」就会出现在这里。",
+                "allPlatforms": "全部平台",
+                "allVerdicts": "全部判定",
+                "refresh": "刷新",
+                "disabled": "爆款选题功能尚未启用，启用后这里会显示五平台榜单。",
+                "delete": "删除",
+                "deleteTitle": "删除选题",
+                "deleteMessage": "确定要从选题库删除「{{title}}」吗？",
+                "deleteSuccess": "选题已删除",
+                "deleteFailed": "删除选题失败，请重试"
+            },
+            "scoreBreakdown": {
+                "heat": "热度",
+                "momentum": "势头",
+                "platformFit": "平台适配",
+                "differentiation": "差异化",
+                "emotion": "情绪共鸣",
+                "accountFit": "账号适配"
+            }
+        }
+    },
     webAccount: {
     "subscription": "套餐与积分",
     "orders": "我的订单",
@@ -615,6 +685,7 @@ export default {
     "steps": "任务步骤",
     "article": "生成的文章",
     "posts": "文章",
+    "hotTopics": "今日爆款选题",
     "publication": "发布结果",
     "series": "系列发文",
     "plans": "定时发文",
@@ -2090,6 +2161,7 @@ export default {
             writing: "写作",
             plans: "计划",
             images: "图片",
+            hotTopics: "爆款选题",
             plugins: "插件",
             currentChat: "当前对话",
             authenticator: "验证器",

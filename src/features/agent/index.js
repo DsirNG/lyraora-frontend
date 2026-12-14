@@ -32,3 +32,6 @@ export { listAgentConversationPage } from "./capabilities";
 export const AgentImagesPage = lazy(() => import("./pages/AgentImagesPage"));
 /** 让侧边栏在悬停时预热图片页的代码块，不必跨特性直接引到页面文件。 */
 export const prefetchAgentImagesPage = () => import("./pages/AgentImagesPage").catch(() => {});
+export const HotTopicsPage = lazy(() => import("./pages/HotTopicsPage"));
+/** 让侧边栏在悬停时预热爆款选题页的代码块。 */
+export const prefetchHotTopicsPage = () => import("./pages/HotTopicsPage").catch(() => {});

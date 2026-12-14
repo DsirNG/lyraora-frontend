@@ -521,6 +521,76 @@ export default {
             "WEB_CANCELLED": "Web research stopped."
         }
     },
+    agent: {
+        hotTopics: {
+            "title": "Today's trending topics",
+            "generatedAt": "Generated {{time}}",
+            "disclaimer": "Scores are only a sorting reference, not a probability of going viral",
+            "empty": "No trending topics to recommend right now. Try again later or ask about another direction.",
+            "error": "Trending topics are temporarily unavailable. Please try again later.",
+            "hot": "Heat {{value}}",
+            "angle": "Angle: {{angle}}",
+            "score": "Score {{total}}",
+            "confidence": "Confidence: {{level}}",
+            "fetchedAt": "Fetched {{time}}",
+            "save": "Save topic",
+            "saved": "Saved",
+            "saveSuccess": "Topic saved",
+            "alreadySaved": "This topic is already in your saved topics",
+            "saveFailed": "Could not save the topic. Please retry.",
+            "generate": "Generate from this",
+            "generateFailed": "Could not start generation. Please retry.",
+            "original": "Original post",
+            "generatePrompt": "Generate content for me based on this trending topic: {{title}}. Suggested angle: {{angle}}. First ask me about the target platform and format, or draft a version based on my account direction and let me confirm before publishing.",
+            "platforms": {
+                "xiaohongshu": "Xiaohongshu",
+                "douyin": "Douyin",
+                "weibo": "Weibo",
+                "bilibili": "Bilibili",
+                "toutiao": "Toutiao"
+            },
+            "verdicts": {
+                "recommend": "Recommended",
+                "format": "Borrow the format",
+                "caution": "Use with caution"
+            },
+            "lifecycle": {
+                "new": "New entry",
+                "rising": "Rising",
+                "burst": "Bursting",
+                "steady": "Steady",
+                "fading": "Fading"
+            },
+            "confidenceLevels": {
+                "high": "High",
+                "medium": "Medium",
+                "low": "Low"
+            },
+            "viewAll": "View all boards",
+            "page": {
+                "boardsTab": "All boards",
+                "savedTab": "My topics ({{count}})",
+                "savedEmpty": "No saved topics yet. Save one from the boards or a chat card and it will show up here.",
+                "allPlatforms": "All platforms",
+                "allVerdicts": "All verdicts",
+                "refresh": "Refresh",
+                "disabled": "Trending topics are not enabled yet. Once enabled, the five platform boards will appear here.",
+                "delete": "Delete",
+                "deleteTitle": "Delete topic",
+                "deleteMessage": "Remove \"{{title}}\" from your saved topics?",
+                "deleteSuccess": "Topic deleted",
+                "deleteFailed": "Could not delete the topic. Please retry."
+            },
+            "scoreBreakdown": {
+                "heat": "Heat",
+                "momentum": "Momentum",
+                "platformFit": "Platform fit",
+                "differentiation": "Differentiation",
+                "emotion": "Emotion",
+                "accountFit": "Account fit"
+            }
+        }
+    },
     webAccount: {
     "subscription": "Plans & points",
     "orders": "My orders",
@@ -615,6 +685,7 @@ export default {
     "steps": "Task steps",
     "article": "Generated article",
     "posts": "Articles",
+    "hotTopics": "Today's trending topics",
     "publication": "Publication",
     "series": "Article series",
     "plans": "Scheduled articles",
@@ -2135,6 +2206,7 @@ export default {
             writing: "Writing",
             plans: "Plans",
             images: "Images",
+            hotTopics: "Trending",
             plugins: "Plugins",
             currentChat: "Current chat",
             authenticator: "2FA",

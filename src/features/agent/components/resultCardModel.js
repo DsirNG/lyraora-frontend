@@ -12,6 +12,7 @@ export const CARD_TOOLS = {
     read_audio: "audio",
     transcribe_music: "music",
     blog_generate: "article",
+    query_hot_topics: "hotTopics",
     query_posts: "posts",
     get_blog_post: "posts",
     query_unsynced_posts: "posts",
@@ -109,9 +110,11 @@ export function resultCardModel(tool, raw) {
         result.ok === false ||
         Boolean(wrapper.error || result.error);
     let values =
-        family === "posts"
-            ? result.posts
-            : family === "plans"
+        family === "hotTopics"
+            ? result.topics
+            : family === "posts"
+              ? result.posts
+              : family === "plans"
               ? result.plans
               : family === "reminders"
                 ? result.reminders

@@ -376,6 +376,10 @@ export const appRoutes = [
                     element: <LegacyContentRedirect view="authenticator" />,
                 },
                 {
+                    path: "/workspace/hot-topics",
+                    element: <LegacyContentRedirect view="hot-topics" />,
+                },
+                {
                     path: "/workspace/agent",
                     element: <LegacyContentRedirect />,
                 },

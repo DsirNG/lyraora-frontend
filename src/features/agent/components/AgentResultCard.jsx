@@ -13,6 +13,7 @@ import WebResearchResultCard from "./WebResearchResultCard";
 import { isWebResearchTool } from "./webResearch";
 import AudioToolResultCard from "./AudioToolResultCard";
 import { isAudioTool } from "./audioTools";
+import HotTopicsCard from "./HotTopicsCard";
 import PresentationResultCard from "./PresentationResultCard";
 import { presentationTools } from "./presentation";
 
@@ -106,6 +107,14 @@ export default function AgentResultCard({
     if (presentationTools.has(tool)) return <PresentationResultCard result={result} />;
     if (isWebResearchTool(tool)) return <WebResearchResultCard tool={tool} result={result} />;
     if (isAudioTool(tool)) return <AudioToolResultCard tool={tool} result={result} />;
+    if (tool === "query_hot_topics")
+        return (
+            <HotTopicsCard
+                result={result}
+                onPrompt={onPrompt}
+                disabled={disabled}
+            />
+        );
     if (tool === "run_python") return null;
     if (
         ["image", "quiz", "files", "steps", "skill"].includes(card.family) &&
