@@ -15,7 +15,7 @@ import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { useToast } from "@shared/hooks/useToast";
 import { safeExternalUrl } from "../components/resultCardModel";
 
-const PLATFORMS = ["xiaohongshu", "douyin", "weibo", "bilibili", "toutiao"];
+const PLATFORMS = ["xiaohongshu", "douyin", "weibo", "bilibili", "toutiao", "x", "youtube", "hackernews", "github", "zhihu"];
 const VERDICTS = ["recommend", "format", "caution"];
 const BREAKDOWN_KEYS = [
     "heat",

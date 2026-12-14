@@ -9,6 +9,7 @@ import {
 import {
     Blocks,
     Flame,
+    FolderInput,
     History,
     Image,
     Loader2,
@@ -23,6 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import WorkspaceConversationSearchModal from "./WorkspaceConversationSearchModal";
 import WorkspaceAccountMenu from "./WorkspaceAccountMenu";
+import WorkspaceProjects from "./WorkspaceProjects";
 import RenameConversationModal from "./RenameConversationModal";
 
 const FLUID_SPRING = {
@@ -85,6 +87,7 @@ const SessionRow = ({
     onSelect,
     onTogglePin,
     onRename,
+    onMove,
     reduceMotion,
     t,
 }) => {
@@ -182,6 +185,16 @@ const SessionRow = ({
                 </button>
                 <button
                     type="button"
+                    onClick={() => onMove(session)}
+                    disabled={running || session.status === "awaiting_approval"}
+                    title={t(running || session.status === "awaiting_approval" ? "workspace.projects.busy" : "workspace.projects.move")}
+                    aria-label={t("workspace.projects.move")}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-surface-hover disabled:opacity-40 lg:h-6 lg:w-6"
+                >
+                    <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
                     onClick={() => onRename(session)}
                     aria-label={t("webAccount.rename")}
                     title={t("webAccount.rename")}
@@ -210,6 +223,7 @@ SessionRow.propTypes = {
     onHoverStart: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onMove: PropTypes.func,
     onRename: PropTypes.func,
     reduceMotion: PropTypes.bool,
     t: PropTypes.func.isRequired,
@@ -233,6 +247,8 @@ const WorkspaceSidebar = ({
     activeView,
     onSelectView,
     onRenameConversation,
+    projects,
+    onProjectChat,
     chatEnabled = true,
 }) => {
     const { t } = useTranslation();
@@ -241,6 +257,7 @@ const WorkspaceSidebar = ({
     const [historyOpen, setHistoryOpen] = useState(false);
     const [historyPinned, setHistoryPinned] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [moving, setMoving] = useState(null);
     const [renaming, setRenaming] = useState(null);
     const [hoveredNav, setHoveredNav] = useState(null);
     const [hoveredSessionId, setHoveredSessionId] = useState(null);
@@ -350,7 +367,7 @@ const WorkspaceSidebar = ({
                 (session) => Number(session.isPinned) === 1,
             ),
             recentSessions: sorted.filter(
-                (session) => Number(session.isPinned) !== 1,
+                (session) => !session.projectId && Number(session.isPinned) !== 1,
             ),
             hasRunningSession: sorted.some(
                 (session) => session.status === "running",
@@ -929,6 +946,15 @@ const WorkspaceSidebar = ({
                     onMouseLeave={() => setHoveredSessionId(null)}
                     className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2.5"
                 >
+                    {projects ? <WorkspaceProjects
+                        projects={projects} sessions={sessions} moving={moving} onClose={() => setMoving(null)}
+                        onNew={(id) => { onProjectChat(id); if (!historyPinned) setHistoryOpen(false); }}
+                        renderSession={(session) => <SessionRow key={session.id} session={session}
+                            active={activeView === null && String(activeConversationId) === String(session.id)}
+                            hovered={String(hoveredSessionId) === String(session.id)} onHoverStart={() => setHoveredSessionId(session.id)}
+                            onSelect={handleSelectSession} onTogglePin={onTogglePin} onRename={setRenaming}
+                            onMove={setMoving} reduceMotion={reduceMotion} t={t} />}
+                    /> : null}
                     {pinnedSessions.length > 0 ? (
                         <div className="mb-3">
                             <div className="mb-1 px-2.5 text-micro font-medium text-ink-faint">
@@ -953,6 +979,7 @@ const WorkspaceSidebar = ({
                                         }
                                         onSelect={handleSelectSession}
                                         onTogglePin={onTogglePin}
+                                        onMove={setMoving}
                                         onRename={setRenaming}
                                         reduceMotion={reduceMotion}
                                         t={t}
@@ -986,6 +1013,7 @@ const WorkspaceSidebar = ({
                                         }
                                         onSelect={handleSelectSession}
                                         onTogglePin={onTogglePin}
+                                        onMove={setMoving}
                                         onRename={setRenaming}
                                         reduceMotion={reduceMotion}
                                         t={t}
@@ -1099,6 +1127,8 @@ const WorkspaceSidebar = ({
 };
 
 WorkspaceSidebar.propTypes = {
+    projects: PropTypes.object,
+    onProjectChat: PropTypes.func,
     onRenameConversation: PropTypes.func,
     userInfo: PropTypes.shape({
         avatar: PropTypes.string,
@@ -1121,6 +1151,7 @@ WorkspaceSidebar.propTypes = {
     onNewConversation: PropTypes.func.isRequired,
     onSelectConversation: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onMove: PropTypes.func,
     onRename: PropTypes.func,
     onLoadSessions: PropTypes.func,
     onLoadMoreSessions: PropTypes.func,

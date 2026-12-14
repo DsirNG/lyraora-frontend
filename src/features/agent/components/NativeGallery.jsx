@@ -57,7 +57,7 @@ function Photo({ readPage, page, className, onOpen, behind = false }) {
         );
         observer.observe(ref.current);
         return () => observer.disconnect();
-    }, []);
+    }, [behind]);
     useEffect(() => {
         if (!visible || failed || direct) return;
         const controller = new AbortController();
@@ -82,9 +82,7 @@ function Photo({ readPage, page, className, onOpen, behind = false }) {
         visible,
         direct,
         readPage,
-        n,
-        page.assetId,
-        page.attachmentId,
+        page,
         attempt,
         failed,
     ]);
@@ -459,7 +457,11 @@ export default function NativeGallery({ gallery, originalButton }) {
     }
     return (
         <section className="my-3 w-fit max-w-full" aria-label={gallery.title}>
-            <h3 className="font-semibold">{gallery.title}</h3>
+            {typeof gallery.wechatCaption === "string" ? (
+                <p className="mb-2 text-xs font-medium text-ink-secondary">
+                    {t("gallery.wechatPreview", { count: pages.length })}
+                </p>
+            ) : <h3 className="font-semibold">{gallery.title}</h3>}
             {gallery.subtitle && (
                 <p className="text-sm text-ink-secondary">{gallery.subtitle}</p>
             )}
@@ -500,6 +502,12 @@ export default function NativeGallery({ gallery, originalButton }) {
                 </div>
             ) : (
                 reader(false)
+            )}
+            {typeof gallery.wechatCaption === "string" && (
+                <div className="my-3 max-w-md break-words">
+                    <h3 className="font-semibold">{gallery.title}</h3>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{gallery.wechatCaption}</p>
+                </div>
             )}
             <div className="flex flex-wrap items-center gap-1 text-sm">
                 <select

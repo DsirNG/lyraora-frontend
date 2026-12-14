@@ -92,6 +92,8 @@ const BlogManagePanel = () => {
     const [syncPost, setSyncPost] = useState(null);
     const [previewPostId, setPreviewPostId] = useState(null);
     const [source, setSource] = useState("local");
+    const platformRequest = useRef(0);
+    const [wechatType, setWechatType] = useState("all");
     const [platformKind, setPlatformKind] = useState("published");
     // 未认证公众号没有已发布列表（群发接口不开放），那一栏要禁用。
     const [wechatVerified, setWechatVerified] = useState(false);
@@ -200,6 +202,7 @@ const BlogManagePanel = () => {
 
     const handleSourceChange = useCallback((next) => {
         setSource(next);
+        setWechatType("all");
         // 公众号默认看草稿箱，掘金默认看已发布。
         setPlatformKind(next === "wechat_mp" ? "draft" : "published");
     }, []);
@@ -207,6 +210,7 @@ const BlogManagePanel = () => {
     const loadPlatformArticles = useCallback(
         async ({ append = false } = {}) => {
             if (source === "local") return;
+            const request = ++platformRequest.current;
             setPlatform((current) => ({
                 ...current,
                 loading: !append,
@@ -214,15 +218,25 @@ const BlogManagePanel = () => {
                 error: false,
             }));
             try {
-                const result = await blogService.getPlatformArticles({
-                    platform: source,
-                    kind: source === "csdn" ? undefined : platformKind,
-                    cursor: append ? platform.cursor : "",
-                    size: PLATFORM_PAGE_SIZE,
-                });
-                const incoming = Array.isArray(result?.records)
-                    ? result.records
-                    : [];
+                let cursor = append ? platform.cursor : "";
+                const incoming = [];
+                const filtering = source === "wechat_mp" && wechatType !== "all";
+                let hasNext = false;
+                // WeChat paginates the unfiltered list. Skip empty pages without an unbounded request loop.
+                for (let page = 0; page < 5; page++) {
+                    const result = await blogService.getPlatformArticles({
+                        platform: source,
+                        kind: source === "csdn" ? undefined : platformKind,
+                        cursor,
+                        size: PLATFORM_PAGE_SIZE,
+                    });
+                    if (request !== platformRequest.current) return;
+                    const rows = Array.isArray(result?.records) ? result.records : [];
+                    incoming.push(...rows.filter((row) => !filtering || row.articleType === wechatType || row.articleType === "mixed"));
+                    hasNext = Boolean(result?.hasMore && result.cursor && result.cursor !== cursor);
+                    cursor = result?.cursor ?? null;
+                    if (!filtering || incoming.length || !hasNext) break;
+                }
                 setPlatform((current) => ({
                     records: append
                         ? [...current.records, ...incoming]
@@ -230,10 +244,11 @@ const BlogManagePanel = () => {
                     loading: false,
                     loadingMore: false,
                     error: false,
-                    cursor: result?.cursor ?? null,
-                    hasMore: Boolean(result?.hasMore),
+                    cursor,
+                    hasMore: hasNext,
                 }));
             } catch {
+                if (request !== platformRequest.current) return;
                 setPlatform((current) => ({
                     ...current,
                     loading: false,
@@ -242,10 +257,11 @@ const BlogManagePanel = () => {
                 }));
             }
         },
-        [platform.cursor, platformKind, source],
+        [platform.cursor, platformKind, source, wechatType],
     );
 
     useEffect(() => {
+        platformRequest.current++;
         if (source === "local") return;
         setPlatform({
             records: [],
@@ -258,7 +274,7 @@ const BlogManagePanel = () => {
         loadPlatformArticles();
         // 只跟着来源与分类切换重新拉取，翻页由按钮触发。
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [source, platformKind]);
+    }, [source, platformKind, wechatType]);
 
     const hasMore = loadMode === "infinite" && posts.length < total;
     const handleLoadMore = useCallback(() => {
@@ -443,6 +459,20 @@ const BlogManagePanel = () => {
                                         !wechatVerified,
                                 }))}
                             />
+                            {source === "wechat_mp" && (
+                                <SegmentedTabs
+                                    mode="group"
+                                    layoutId="wechat-content-type"
+                                    ariaLabel={t("articleSync.contentType")}
+                                    value={wechatType}
+                                    onChange={setWechatType}
+                                    items={[
+                                        { value: "all", label: t("articleSync.allTypes") },
+                                        { value: "news", label: t("articleSync.articleType") },
+                                        { value: "newspic", label: t("articleSync.pictureType") },
+                                    ]}
+                                />
+                            )}
                             {source === "wechat_mp" && !wechatVerified ? (
                                 <span className="text-micro font-medium text-ink-faint">
                                     {t("articleSync.wechatPublishUnsupported")}

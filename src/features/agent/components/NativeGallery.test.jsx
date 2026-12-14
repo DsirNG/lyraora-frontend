@@ -34,6 +34,13 @@ beforeEach(() => {
         .mockResolvedValue(new Blob(["example"], { type: "image/png" }));
 });
 describe("native gallery", () => {
+    it("restores the WeChat carousel and exact caption from the saved message", () => {
+        const payload = { ...gallery, layout: "carousel", wechatCaption: "First episode #story" };
+        render(<NativeGallery gallery={parseArtifactPayload({ content: JSON.stringify(payload) })} />);
+        expect(screen.getByText("gallery.wechatPreview")).toBeInTheDocument();
+        expect(screen.getByText(payload.wechatCaption)).toBeInTheDocument();
+        expect(screen.getByRole("combobox")).toHaveValue("carousel");
+    });
     it("opens live and saved snapshots with no URLs", () => {
         for (const m of [
             { payload: gallery },

@@ -136,4 +136,14 @@ describe("platform article list", () => {
             }),
         ).toBeNull();
     });
+    it("labels native WeChat pictures independently of draft or published status", () => {
+        const translate = (key, options) => options ? `${key}:${options.count}` : key;
+        render(<PlatformArticleList {...base} platform="wechat_mp" t={translate} records={[
+            { ...records[0], articleType: "newspic", imageCount: 6 },
+            { ...records[1], articleType: "news" },
+        ]} />);
+        expect(screen.getByText(/articleSync.pictureType/)).toHaveTextContent("articleSync.pictureCount:6");
+        expect(screen.getByText("articleSync.articleType")).toBeInTheDocument();
+        expect(screen.getByText("已发布")).toBeInTheDocument();
+    });
 });

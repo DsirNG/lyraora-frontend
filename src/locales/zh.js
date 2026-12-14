@@ -5,6 +5,7 @@
 
 export default {
     gallery: {
+        wechatPreview: "公众号贴图预览 · {{count}} 张",
         stack: "叠放",
         carousel: "轮播",
         tiles: "宫格",
@@ -555,6 +556,8 @@ export default {
     },
     agent: {
         hotTopics: {
+            "boardPrompt": "@今日爆款选题 请结合以下插件快照和其他平台，给我一个今日选题。方向：",
+            "boardInvalid": "榜单快照已过期或格式无效，请重新预览。",
             "title": "今日爆款选题",
             "generatedAt": "生成于 {{time}}",
             "disclaimer": "评分仅为排序参考，不是爆款概率",
@@ -579,6 +582,11 @@ export default {
                 "douyin": "抖音",
                 "weibo": "微博",
                 "bilibili": "B站",
+                "x": "X",
+                "youtube": "YouTube",
+                "hackernews": "Hacker News",
+                "github": "GitHub Trending",
+                "zhihu": "知乎热榜",
                 "toutiao": "头条"
             },
             "verdicts": {
@@ -701,6 +709,8 @@ export default {
     }
 },
     agentCards: {
+        projectDocument: "项目资料",
+        pictureDraft: "同步公众号贴图草稿",
     "mail": "即时邮件",
     "mailAccepted": "邮件服务已接受",
     "mailQueued": "已提交，等待发送",
@@ -834,6 +844,9 @@ export default {
         "auto": "自动"
     },
     "statuses": {
+        "proposal": "提案",
+        "confirmed": "已确认",
+        "locked": "已锁定",
         "ACCEPTED": "邮件服务已接受",
         "QUEUED": "等待发送",
         "UNKNOWN": "结果未确认",
@@ -2190,6 +2203,30 @@ export default {
         },
     },
     workspace: {
+        projects: {
+            title: "项目",
+            create: "新建项目",
+            move: "移动对话",
+            apply: "移动",
+            remove: "移出项目，放回最近对话",
+            target: "选择目标项目",
+            name: "项目名称",
+            hint: "项目内的新对话可以检索同一项目的历史消息和已保存资料。",
+            moveHint: "整段对话会随你移动。移出后原项目不能再检索原消息，已保存的项目文档和已有回复不会随之删除。",
+            newChat: "在项目中新建对话",
+            newIn: "在「{{name}}」中新建对话",
+            current: "项目 · {{name}}",
+            outside: "改为普通对话",
+            busy: "请等对话运行或审批结束后再移动",
+            failed: "操作未完成，请核对会话状态和项目归属后重试",
+            unavailable: "项目不可用，返回普通对话",
+            moved: "对话已移动",
+            created: "项目已创建",
+            retry: "加载失败，点击重试",
+            loading: "正在加载对话…",
+            more: "显示更多",
+            empty: "暂无聊天",
+        },
         title: "工作台",
         menu: {
             dinqorai: "DinQorAI",
@@ -3932,6 +3969,15 @@ export default {
         confirm: "确认同步",
         synced: "已同步",
         failed: "同步失败，请检查平台授权后重试。",
+        contentType: "内容类型",
+        allTypes: "全部",
+        articleType: "文章",
+        pictureType: "贴图",
+        mixedType: "文章和贴图",
+        pictureCount: "· {{count}} 张",
+        noMatchYet: "已浏览的内容中没有匹配项",
+        noMatchingContent: "暂无符合条件的内容",
+        wechatFilterHint: "可切换内容类型或草稿与已发布状态。",
         kindDraft: "草稿",
         kindPublished: "已发布",
         resyncBadge: "重新同步",
@@ -5433,8 +5479,11 @@ export default {
             requestHint: "每次模型调用按固定价格结算，与 Token 用量无关；同一计费请求重试不会重复扣费。",
 
             title: "模型定价",
-            subtitle:
-                "维护各模型的 Token 或按次计费单价；未配置的模型回退服务端默认价。",
+            automatic: "自动定价",
+            unlisted: "供应商未提供",
+            onlyListed: "仅看供应商模型",
+            showUnlisted: "显示另外 {{count}} 个非供应商模型",
+            subtitle: "模型来自供应商清单。新增模型自动使用服务端默认价，可编辑为 Token 或按次计费。",
             add: "新增定价",
             createTitle: "新增模型定价",
             editTitle: "编辑模型定价",
@@ -5465,8 +5514,8 @@ export default {
             invalidPrice: "单价必须是不小于 0 的数字",
             saveFailed: "定价保存失败",
             loadFailed: "定价列表加载失败",
-            empty: "暂无自定义定价",
-            emptyHint: "新增后按模型精确匹配计费；未配置的模型使用服务端默认价",
+            empty: "供应商暂无模型",
+            emptyHint: "在模型供应商中保存模型后，这里会自动显示定价。",
         },
         miniprogramRelease: {
             title: "小程序云端发布",

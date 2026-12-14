@@ -45,7 +45,7 @@ function projectReplay(rows, steps, durations) {
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
-export const useAgentConversation = ({ conversationId, enabled = true }) => {
+export const useAgentConversation = ({ conversationId, projectId = null, enabled = true }) => {
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -93,6 +93,8 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const routeControllerRef = useRef(null);
     const turnControllerRef = useRef(null);
     const createControllerRef = useRef(null);
+    const draftProjectRef = useRef(projectId);
+    draftProjectRef.current = projectId;
     const creatingRef = useRef(false);
     const runningRef = useRef(false);
     const cancellingRef = useRef(false);
@@ -753,11 +755,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
             createControllerRef.current = controller;
             try {
                 const detail = await agentConversationService.create(text, {
+                    ...(projectId ? { projectId, requestId: crypto.randomUUID() } : {}),
                     dedupe: false,
                     _silent: true,
                     signal: controller.signal,
                 });
                 if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller) return null;
+                if (draftProjectRef.current !== projectId) return null;
+                if (projectId && detail?.conversation?.projectId !== projectId) throw new Error(t("workspace.projects.failed"));
                 const id = detail?.conversation?.id;
                 if (id) {
                     pushStep({
@@ -789,7 +794,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
             }
         },
-        [clearLiveState, isCurrent, prependSession, pushStep, t],
+        [clearLiveState, isCurrent, prependSession, projectId, pushStep, t],
     );
 
     const reset = useCallback(() => {
@@ -825,6 +830,9 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         if (isNewlyCreated && pending.routeInitialized) return undefined;
         if (isNewlyCreated) pending.routeInitialized = true;
         createControllerRef.current?.abort();
+        createControllerRef.current = null;
+        creatingRef.current = false;
+        setCreating(false);
 
         beginRunGeneration(null, { clearLive: !isNewlyCreated });
         approvalLockRef.current = false;
@@ -869,6 +877,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         applySnapshot,
         beginRunGeneration,
         conversationId,
+        projectId,
         enabled,
         openAttempt,
         openConversation,
@@ -920,6 +929,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         },
         [streamEpochRef],
     );
+
+    const moveConversation = useCallback(async (session, to) => {
+        const updated = await agentConversationService.moveProject(session.id, session.projectId ?? null, to);
+        if (String(updated?.id) !== String(session.id) || updated.projectId !== to) throw new Error(t("workspace.projects.failed"));
+        setConversation(current => String(current?.id) === String(session.id) ? { ...current, projectId: to } : current);
+        prependSession({ ...session, projectId: to });
+        await loadSessions({ quiet: true });
+    }, [loadSessions, prependSession, t]);
 
     const renameConversation = useCallback(async (id, title) => {
         const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
@@ -992,6 +1009,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         : projected.steps, [storedPlan, livePlan, projected.steps]);
 
     return {
+        moveConversation,
         renameConversation,
         forkConversation,
         sessions,

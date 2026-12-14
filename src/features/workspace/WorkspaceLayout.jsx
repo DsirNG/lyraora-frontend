@@ -37,6 +37,7 @@ import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceMobileTabBar from "./components/WorkspaceMobileTabBar";
 import WorkspaceShell from "./components/WorkspaceShell";
+import { useWorkspaceProjects } from "./hooks/useWorkspaceProjects";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
 import { useWorkspaceTheme } from "./hooks/useWorkspaceTheme";
@@ -91,10 +92,18 @@ const WorkspaceLayoutInner = () => {
     const isChatOnlyView =
         activeView === null ||
         ["writing", "documents", "memory"].includes(activeView);
+    const draftProject = !conversationId && searchParams.has("project") ? Number(searchParams.get("project")) : null;
     const agent = useAgentConversation({
+        projectId: draftProject,
         conversationId,
         enabled: chatEnabled,
     });
+
+    const selectedSession = agent.sessions?.find(item => String(item.id) === conversationId);
+    const activeProjectId = draftProject ?? (conversationId && (selectedSession ? selectedSession.projectId :
+        String(agent.conversation?.id) === conversationId ? agent.conversation.projectId : null));
+    const projects = useWorkspaceProjects(chatEnabled, activeProjectId, agent.moveConversation);
+    const activeProject = projects.items.find(item => item.id === activeProjectId);
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -231,6 +240,11 @@ const WorkspaceLayoutInner = () => {
         [catalogPlugins, mcpServers, skills, t],
     );
 
+    const handleProjectChat = (id) => {
+        agent.reset();
+        navigate(`/app?project=${id}`);
+    };
+
     const handleNewConversation = useCallback(() => {
         agent.reset();
         navigate("/app", { replace: true });
@@ -320,6 +334,8 @@ const WorkspaceLayoutInner = () => {
                         sessionsLoadError={agent.sessionsLoadError}
                         sessionsLoadMoreError={agent.sessionsLoadMoreError}
                         activeConversationId={conversationId}
+                        projects={projects}
+                        onProjectChat={handleProjectChat}
                         onNewConversation={handleNewConversation}
                         onSelectConversation={handleSelectConversation}
                         onTogglePin={handleTogglePin}
@@ -359,7 +375,17 @@ const WorkspaceLayoutInner = () => {
                         }
                         aria-hidden={!isChatOnlyView}
                     >
-                        <Outlet context={{ ...agent, plugins }} />
+                        {activeProject ? (
+                            <div className="flex shrink-0 items-center justify-center gap-2 border-b border-border-subtle px-4 py-2 text-caption text-ink-secondary">
+                                <span className="truncate">{t("workspace.projects.current", { name: activeProject.name })}</span>
+                                <button type="button" className="shrink-0 text-brand-fg" onClick={() => conversationId ? handleProjectChat(activeProject.id) : handleNewConversation()}>
+                                    {t(conversationId ? "workspace.projects.newChat" : "workspace.projects.outside")}
+                                </button>
+                            </div>
+                        ) : null}
+                        {draftProject !== null && !activeProject ? (
+                            projects.loading ? <LoadingSpinner /> : <button type="button" className="m-auto text-caption text-brand-fg" onClick={handleNewConversation}>{t("workspace.projects.unavailable")}</button>
+                        ) : <Outlet key={draftProject ?? "chat"} context={{ ...agent, plugins }} />}
                     </div>
                 ) : null}
                 {secondaryView ? (

@@ -51,14 +51,21 @@ describe("cross-client result contract", () => {
     });
     it("covers the complete tool card contract in standalone frontend CI", () => {
         const names =
-            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact generate_document convert_document read_skill read_audio transcribe_music blog_generate plan_tasks image_generate image_edit image_resend query_hot_topics query_posts get_blog_post query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft update_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post`.split(
+            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact generate_document convert_document read_skill read_audio transcribe_music blog_generate plan_tasks image_generate image_edit image_resend query_hot_topics query_posts get_blog_post query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft update_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post sync_wechat_pictures write_project_document review_project_document`.split(
                 " ",
             );
         expect(Object.keys(CARD_TOOLS).sort()).toEqual(names.sort());
         expect(CARD_TOOLS.query_hot_topics).toBe("hotTopics");
+        expect(CARD_TOOLS.sync_wechat_pictures).toBe("pictureDraft");
         expect(CARD_TOOLS.publish_post).toBe("publication");
         expect(CARD_TOOLS.transcribe_music).toBe("music");
         expect(CARD_TOOLS.read_audio).toBe("audio");
+    });
+
+    it("shows the exact project path, version and review status on receipts", () => {
+        const receipt = resultCardModel("review_project_document", { result: { path: "story/clue", version: 2, state: "locked" } });
+        expect(receipt.family).toBe("projectDocument");
+        expect(receipt.rows[0]).toMatchObject({ title: "story/clue · v2", status: "locked" });
     });
 
     it("unwraps runtime mutation outcomes and exposes the created draft", () => {

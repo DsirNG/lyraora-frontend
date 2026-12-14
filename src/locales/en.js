@@ -5,6 +5,7 @@
 
 export default {
     gallery: {
+        wechatPreview: "WeChat picture preview · {{count}} images",
         stack: "Stack",
         carousel: "Carousel",
         tiles: "Grid",
@@ -555,6 +556,8 @@ export default {
     },
     agent: {
         hotTopics: {
+            "boardPrompt": "@今日爆款选题 Suggest one topic for today using this snapshot and other sources. Focus:",
+            "boardInvalid": "Invalid or expired chart snapshot. Preview it again.",
             "title": "Today's trending topics",
             "generatedAt": "Generated {{time}}",
             "disclaimer": "Scores are only a sorting reference, not a probability of going viral",
@@ -579,6 +582,11 @@ export default {
                 "douyin": "Douyin",
                 "weibo": "Weibo",
                 "bilibili": "Bilibili",
+                "x": "X",
+                "youtube": "YouTube",
+                "hackernews": "Hacker News",
+                "github": "GitHub Trending",
+                "zhihu": "Zhihu Trending",
                 "toutiao": "Toutiao"
             },
             "verdicts": {
@@ -701,6 +709,8 @@ export default {
     }
 },
     agentCards: {
+        projectDocument: "Project document",
+        pictureDraft: "Save WeChat picture draft",
     "mail": "Immediate email",
     "mailAccepted": "Accepted by mail service",
     "mailQueued": "Queued for sending",
@@ -834,6 +844,9 @@ export default {
         "auto": "Auto"
     },
     "statuses": {
+        "proposal": "Proposal",
+        "confirmed": "Confirmed",
+        "locked": "Locked",
         "ACCEPTED": "Accepted by mail service",
         "QUEUED": "Queued",
         "UNKNOWN": "Outcome unconfirmed",
@@ -2235,6 +2248,30 @@ export default {
         },
     },
     workspace: {
+        projects: {
+            title: "Projects",
+            create: "Create project",
+            move: "Move chat",
+            apply: "Move",
+            remove: "Remove from project and return to recent chats",
+            target: "Choose a destination",
+            name: "Project name",
+            hint: "New chats can look up messages and saved documents in this project.",
+            moveHint: "The entire chat moves. Its original messages will no longer be searchable from the previous project. Saved project documents and existing replies stay where they are.",
+            newChat: "New project chat",
+            newIn: "New chat in {{name}}",
+            current: "Project · {{name}}",
+            outside: "Switch to regular chat",
+            busy: "Wait for the run or approval to finish before moving this chat",
+            failed: "Could not complete the action. Check the chat status and project, then retry.",
+            unavailable: "Project unavailable. Return to regular chat",
+            moved: "Chat moved",
+            created: "Project created",
+            retry: "Could not load. Retry",
+            loading: "Loading chats…",
+            more: "Show more",
+            empty: "No chats yet",
+        },
         title: "Workspace",
         menu: {
             dinqorai: "DinQorAI",
@@ -4030,6 +4067,15 @@ export default {
         confirm: "Confirm sync",
         synced: "Synced",
         failed: "Sync failed. Check platform authorization and retry.",
+        contentType: "Content type",
+        allTypes: "All",
+        articleType: "Articles",
+        pictureType: "Picture posts",
+        mixedType: "Articles and pictures",
+        pictureCount: "· {{count}} images",
+        noMatchYet: "No matches on the pages checked so far",
+        noMatchingContent: "No matching content",
+        wechatFilterHint: "Try a different content type or publication status.",
         kindDraft: "Draft",
         kindPublished: "Published",
         resyncBadge: "Resync",
@@ -5537,8 +5583,11 @@ export default {
             requestHint: "A fixed price per model call, independent of token usage. Retrying the same billing request does not charge twice.",
 
             title: "Model Pricing",
-            subtitle:
-                "Manage per-model token or per-request billing rates; models without an entry fall back to the server default.",
+            automatic: "Automatic",
+            unlisted: "Not listed by providers",
+            onlyListed: "Show provider models only",
+            showUnlisted: "Include unlisted models ({{count}})",
+            subtitle: "New provider models automatically use server defaults. Edit a model to set token or per-request rates.",
             add: "Add Pricing",
             createTitle: "Add Model Pricing",
             editTitle: "Edit Model Pricing",
@@ -5569,9 +5618,8 @@ export default {
             invalidPrice: "Rates must be numbers greater than or equal to 0",
             saveFailed: "Failed to save pricing",
             loadFailed: "Failed to load pricing list",
-            empty: "No custom pricing yet",
-            emptyHint:
-                "Once added, billing matches by exact model name; others use the server default",
+            empty: "No provider models",
+            emptyHint: "Save models in Model Providers to see their prices here.",
         },
         miniprogramRelease: {
             title: "Mini Program Release",

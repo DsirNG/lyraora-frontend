@@ -18,6 +18,7 @@ export const CARD_TOOLS = {
     query_unsynced_posts: "posts",
     create_blog_draft: "posts",
     update_blog_draft: "posts",
+    sync_wechat_pictures: "pictureDraft",
     publish_post: "publication",
     query_plan_series: "series",
     create_plan_series: "series",
@@ -31,6 +32,8 @@ export const CARD_TOOLS = {
     send_email: "mail",
     email_reminder: "reminders",
     update_email_reminder: "reminders",
+    write_project_document: "projectDocument",
+    review_project_document: "projectDocument",
     query_knowledge: "knowledge",
     create_knowledge: "knowledge",
     start_knowledge_quiz: "knowledge",
@@ -142,6 +145,7 @@ export function resultCardModel(tool, raw) {
             );
             const actions = [];
             const status =
+                (family === "projectDocument" ? row.state : "") ||
                 row.status ||
                 (["plans", "reminders"].includes(family)
                     ? {
@@ -207,6 +211,7 @@ export function resultCardModel(tool, raw) {
                 id: id || text(row.memoryKey),
                 platform: text(row.platform || result.platform),
                 title: text(
+                    (family === "projectDocument" && row.path ? `${row.path} · v${row.version}` : "") ||
                     row.title ||
                         row.topic ||
                         row.subject ||

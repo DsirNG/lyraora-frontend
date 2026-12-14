@@ -1110,3 +1110,20 @@ describe("durable turn identity", () => {
         }
     });
 });
+
+it("discards a slow project draft response after switching folders before the first send", async () => {
+    const { useAgentConversation } = await import("./useAgentConversation.js");
+    let resolve;
+    agentConversationService.create.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    const { result, rerender } = renderHook(projectId => useAgentConversation({ conversationId: null, projectId }), { initialProps: 11 });
+    let pending;
+    act(() => { pending = result.current.createConversation("first"); });
+    expect(agentConversationService.create).toHaveBeenCalledWith("first", expect.objectContaining({ projectId: 11, requestId: expect.any(String) }));
+    rerender(12);
+    await act(async () => {
+        resolve({conversation:{id:8,projectId:11},messages:[]});
+        expect(await pending).toBeNull();
+    });
+    expect(result.current.liveSteps).toEqual([]);
+    expect(agentConversationService.sendMessageStream).not.toHaveBeenCalled();
+});
