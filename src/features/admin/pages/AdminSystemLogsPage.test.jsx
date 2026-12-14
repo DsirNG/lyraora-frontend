@@ -33,6 +33,8 @@ describe("AdminSystemLogsPage", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockGetSystemLogs.mockResolvedValue({
+            source: "admin",
+            sampled: true,
             records: [
                 {
                     id: 101,
@@ -90,5 +92,20 @@ describe("AdminSystemLogsPage", () => {
                 expect.anything(),
             );
         });
+    });
+
+    it("separates read-only historical records and never clears them", async () => {
+        const { unmount } = render(<AdminSystemLogsPage />);
+        await screen.findByText("/api/auth/sms/send");
+        expect(screen.getByText("admin.systemLogs.clearBtn")).toBeInTheDocument();
+        fireEvent.click(screen.getByText("admin.systemLogs.showArchive"));
+        await waitFor(() => expect(mockGetSystemLogs).toHaveBeenLastCalledWith(
+            expect.objectContaining({ source: "legacy", page: 1 }), expect.anything(),
+        ));
+        expect(screen.queryByText("admin.systemLogs.clearBtn")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText("admin.systemLogs.backToLive"));
+        await screen.findByText("admin.systemLogs.clearBtn");
+        expect(mockClearSystemLogs).not.toHaveBeenCalled();
+        unmount();
     });
 });

@@ -5284,6 +5284,10 @@ export default {
         systemLogs: {
             title: "系统日志",
             subtitle: "自动采集全站 4xx / 5xx 异常与 1.5s+ 慢请求（保留最近 7 天 / 3000 条）",
+            showArchive: "查看历史日志",
+            backToLive: "返回当前日志",
+            sampleSubtitle: "管理端仅保留脱敏的异常与慢请求样本，每分钟最多 8 条，最多保存 7 天或 3,000 条。",
+            archiveSubtitle: "原业务库中的历史记录，仅供查阅。清空当前日志不会影响这些记录。",
             summaryTotal: "总记录",
             summary5xx: "5xx 服务端错误",
             summary4xx: "4xx 客户端异常",
@@ -5315,8 +5319,8 @@ export default {
             copy: "复制",
             copied: "已复制",
             traceCopied: "已复制 Trace ID",
-            clearConfirmTitle: "清空全部系统日志",
-            clearConfirmMessage: "确定要删除当前已采集的所有系统日志吗？此操作不可撤销。",
+            clearConfirmTitle: "清空当前日志样本",
+            clearConfirmMessage: "删除管理端已采集的所有运行日志样本？历史日志不受影响。此操作不可撤销。",
             clearConfirmBtn: "确认清空",
             range: {
                 1: "最近 1 小时",

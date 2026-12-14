@@ -79,6 +79,8 @@ const AdminSystemLogsPage = () => {
     const { t } = useTranslation();
     const toast = useToast();
 
+    const [archive, setArchive] = useState(false);
+    const [isolated, setIsolated] = useState(false);
     const [hours, setHours] = useState(24);
     const [service, setService] = useState("all");
     const [statusGroup, setStatusGroup] = useState("all");
@@ -120,6 +122,7 @@ const AdminSystemLogsPage = () => {
             const data = await adminService.getSystemLogs(
                 {
                     page,
+                    source: archive ? "legacy" : undefined,
                     size: pageSize,
                     hours,
                     service: service === "all" ? undefined : service,
@@ -129,6 +132,7 @@ const AdminSystemLogsPage = () => {
                 { _silent: true, signal: controller.signal },
             );
             if (controller.signal.aborted) return;
+            if (!archive) setIsolated(data?.source === "admin" && data?.sampled === true);
             setRecords(Array.isArray(data?.records) ? data.records : []);
             setTotal(Number(data?.total) || 0);
             setSummary({
@@ -143,23 +147,34 @@ const AdminSystemLogsPage = () => {
         } finally {
             if (!controller.signal.aborted) setLoading(false);
         }
-    }, [page, pageSize, hours, service, statusGroup, debouncedKeyword, toast, t]);
+    }, [archive, page, pageSize, hours, service, statusGroup, debouncedKeyword, toast, t]);
 
     useEffect(() => {
         loadLogs();
         return () => requestRef.current?.abort();
     }, [loadLogs]);
 
+    const switchSource = () => {
+        requestRef.current?.abort();
+        setClearOpen(false);
+        setSelectedLog(null);
+        setRecords([]);
+        setTotal(0);
+        setSummary({ total: 0, errorCount: 0, warnCount: 0, slowCount: 0 });
+        setPage(1);
+        setArchive((previous) => !previous);
+    };
+
     const handleClearLogs = async () => {
-        if (clearing) return;
+        if (clearing || archive || !isolated) return;
         try {
             setClearing(true);
-            await adminService.clearSystemLogs();
+            await adminService.clearSystemLogs({ source: "admin" });
             toast.success(t("admin.systemLogs.cleared"));
             setClearOpen(false);
             setSelectedLog(null);
-            setPage(1);
-            await loadLogs();
+            if (page === 1) await loadLogs();
+            else setPage(1);
         } catch {
             // HTTP layer displays error toast
         } finally {
@@ -334,7 +349,9 @@ const AdminSystemLogsPage = () => {
         <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
             <OperationsHeader
                 title={t("admin.systemLogs.title")}
-                description={t("admin.systemLogs.subtitle")}
+                description={t(archive
+                    ? "admin.systemLogs.archiveSubtitle"
+                    : isolated ? "admin.systemLogs.sampleSubtitle" : "admin.systemLogs.subtitle")}
                 reload={loadLogs}
                 loading={loading}
                 subbar={
@@ -422,6 +439,7 @@ const AdminSystemLogsPage = () => {
                                 />
                                 <input
                                     value={keyword}
+                                    maxLength={80}
                                     onChange={(e) => setKeyword(e.target.value)}
                                     placeholder={t(
                                         "admin.systemLogs.keywordPlaceholder",
@@ -432,16 +450,26 @@ const AdminSystemLogsPage = () => {
                                     )}
                                 />
                             </div>
-                            <div className="ml-auto">
+                            <div className="ml-auto flex flex-wrap items-center gap-2">
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    icon={Trash2}
-                                    disabled={summary.total === 0}
-                                    onClick={() => setClearOpen(true)}
+                                    disabled={clearing}
+                                    onClick={switchSource}
                                 >
-                                    {t("admin.systemLogs.clearBtn")}
+                                    {t(archive ? "admin.systemLogs.backToLive" : "admin.systemLogs.showArchive")}
                                 </Button>
+                                {!archive && isolated && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        icon={Trash2}
+                                        disabled={loading || summary.total === 0}
+                                        onClick={() => setClearOpen(true)}
+                                    >
+                                        {t("admin.systemLogs.clearBtn")}
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </div>

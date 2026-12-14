@@ -5384,6 +5384,10 @@ export default {
         systemLogs: {
             title: "System Logs",
             subtitle: "Captures gateway 4xx / 5xx errors and 1.5s+ slow requests (7-day / 3,000-row retention)",
+            showArchive: "View archive",
+            backToLive: "Back to current logs",
+            sampleSubtitle: "Redacted error and slow request samples. Up to 8 per minute, retained for 7 days or 3,000 entries.",
+            archiveSubtitle: "Read-only history from the original business database. Clearing current logs does not affect this archive.",
             summaryTotal: "Total Logs",
             summary5xx: "5xx Server Errors",
             summary4xx: "4xx Client Errors",
@@ -5415,8 +5419,8 @@ export default {
             copy: "Copy",
             copied: "Copied",
             traceCopied: "Trace ID copied",
-            clearConfirmTitle: "Clear all system logs",
-            clearConfirmMessage: "Delete all collected system logs? This action cannot be undone.",
+            clearConfirmTitle: "Clear current log samples",
+            clearConfirmMessage: "Delete all operational samples stored by the admin service? Archived logs will not be affected. This cannot be undone.",
             clearConfirmBtn: "Clear all",
             range: {
                 1: "Last 1 hour",
