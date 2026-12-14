@@ -27,10 +27,10 @@ const PROCESS_RESULT_TOOLS = new Set([
     "query_plan_series",
     "query_plans",
     "query_email_reminders",
-    "query_knowledge",
 ]);
 
 const isProcessResult = (tool, family, rows) => {
+    if (family === "projectDocument" || family === "knowledge") return true;
     if (PROCESS_RESULT_TOOLS.has(tool)) {
         return !rows.some((row) => row.actions.length > 0);
     }
@@ -184,6 +184,51 @@ export default function AgentResultCard({
             setBusy(null);
         }
     };
+    const renderActions = (row) =>
+        row.actions.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+                {row.actions.map((action) => (
+                    <Button
+                        key={action.key}
+                        variant="outline"
+                        size="sm"
+                        disabled={
+                            (!isReadOnlyAction(action) &&
+                                disabled) ||
+                            busy !== null ||
+                            (action.kind === "prompt" &&
+                                !onPrompt)
+                        }
+                        loading={
+                            busy ===
+                            `${action.key}:${action.id}`
+                        }
+                        onClick={() => perform(action, row)}
+                    >
+                        {label(`actions.${action.key}`)}
+                    </Button>
+                ))}
+            </div>
+        ) : null;
+    const detailModal = (
+        <Modal
+            isOpen={detail !== null}
+            onClose={() => setDetail(null)}
+            title={card.family === "tool" && tool ? `${label(card.family)} · ${tool}` : label(card.family)}
+            width={640}
+        >
+            {["knowledge", "article"].includes(detail?.kind) ? (
+                <>
+                    <div className="text-title">{detail.title}</div>
+                    <AgentMarkdown content={detail.content || ""} />
+                </>
+            ) : (
+                <pre className="whitespace-pre-wrap break-words text-caption text-ink-secondary">
+                    {JSON.stringify(detail, null, 2)}
+                </pre>
+            )}
+        </Modal>
+    );
     const visibleRows = card.rows.filter((row) =>
         hasVisibleRowContent(row, card.family),
     );
@@ -241,7 +286,9 @@ export default function AgentResultCard({
                     <span
                         className={`shrink-0 text-micro ${card.failed ? "text-danger" : "text-ink-faint"}`}
                     >
-                        {statusText}
+                        {card.family === "projectDocument" && !card.failed && visibleRows[0]?.status
+                            ? label(`statuses.${visibleRows[0].status}`)
+                            : statusText}
                     </span>
                     <Chevron
                         className="h-3.5 w-3.5 shrink-0 text-ink-faint transition-colors group-hover:text-ink-secondary"
@@ -343,11 +390,13 @@ export default function AgentResultCard({
                                                     {cardFieldValue(field, t)}
                                                 </div>
                                             ))}
+                                        {renderActions(row)}
                                     </div>
                                 ))}
                             </div>
                         ) : null}
-                        {visibleRows.length === 0 ? (
+                        {error ? <div role="alert">{label("decisionFailed")}</div> : null}
+                        {visibleRows.length === 0 && !["knowledge", "projectDocument"].includes(card.family) ? (
                             <pre className="mt-1.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-control bg-surface-muted/60 p-2.5 font-mono text-micro text-ink-secondary">
                                 {JSON.stringify(
                                     sanitizeDetailPayload(result),
@@ -358,6 +407,7 @@ export default function AgentResultCard({
                         ) : null}
                     </div>
                 ) : null}
+                {detailModal}
             </section>
         );
     }
@@ -475,31 +525,7 @@ export default function AgentResultCard({
                                     ))}
                                 </ol>
                             ) : null}
-                            {row.actions.length > 0 ? (
-                                <div className="mt-2 flex flex-wrap gap-2">
-                                    {row.actions.map((action) => (
-                                        <Button
-                                            key={action.key}
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={
-                                                (!isReadOnlyAction(action) &&
-                                                    disabled) ||
-                                                busy !== null ||
-                                                (action.kind === "prompt" &&
-                                                    !onPrompt)
-                                            }
-                                            loading={
-                                                busy ===
-                                                `${action.key}:${action.id}`
-                                            }
-                                            onClick={() => perform(action, row)}
-                                        >
-                                            {label(`actions.${action.key}`)}
-                                        </Button>
-                                    ))}
-                                </div>
-                            ) : null}
+                            {renderActions(row)}
                         </div>
                     ))}
                 </div>
@@ -521,23 +547,7 @@ export default function AgentResultCard({
                     </Button>
                 </div>
             ) : null}
-            <Modal
-                isOpen={detail !== null}
-                onClose={() => setDetail(null)}
-                title={card.family === "tool" && tool ? `${label(card.family)} · ${tool}` : label(card.family)}
-                width={640}
-            >
-                {["knowledge", "article"].includes(detail?.kind) ? (
-                    <>
-                        <div className="text-title">{detail.title}</div>
-                        <AgentMarkdown content={detail.content || ""} />
-                    </>
-                ) : (
-                    <pre className="whitespace-pre-wrap break-words text-caption text-ink-secondary">
-                        {JSON.stringify(detail, null, 2)}
-                    </pre>
-                )}
-            </Modal>
+            {detailModal}
         </section>
     );
 }
