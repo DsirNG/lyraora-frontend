@@ -260,7 +260,11 @@ LoginPage checks public SMS readiness and mounts the feature-owned SmsLoginForm 
 
 ## 管理端独立发布
 
-- `npm run build` → `dist`：原兼容站点，迁移前继续使用。
-- `npm run build:admin` → `dist-admin`：独立管理站，配置 `VITE_API_BASE_URL`（管理网关）和 `VITE_WORKSPACE_ORIGIN`（返回工作台）。复用 `RequireAdmin` 及原后台路由，不初始化 C 端通知、对话预取或主站域名跳转。独立域名需要重新登录。
+- `npm run build` → `dist`：原兼容站点，仅供回滚，不用于常规 Pages 发布。
+- `npm run build:admin` → `dist-admin`：独立管理站，配置 `VITE_ADMIN_API_ORIGIN`（管理网关）、`VITE_ADMIN_ORIGIN`（固定管理站）和 `VITE_WORKSPACE_ORIGIN`（返回工作台）。预览域名重定向至正式管理入口，不扩大 CORS。复用 `RequireAdmin` 及原后台路由，不初始化 C 端通知、对话预取或主站域名跳转。独立域名需要重新登录。
 - `npm run build:client` → `dist-client`：只发布用户站。`VITE_ADMIN_ORIGIN` 指定管理入口，未配置则 `/admin/*` 返回 404 页面，不带原查询参数跨域跳转。
 - 三个构建由同一个仓库维护，独立生成和发布。不要把后端服务密钥写入任何 `VITE_*` 变量。先验证管理站和网关，再切用户站。
+
+## 管理端同源 API（2026-12-15）
+
+`build:admin` 将 `VITE_ADMIN_ORIGIN` 作为浏览器 API 基址，`VITE_ADMIN_API_ORIGIN` 仅作为管理站 Pages Worker 固定上游，不可配置为用户 API 或管理站自己。`dist-admin` 必须同时发布 `_worker.js` 和 `_routes.json`，不要套用用户站 `functions/`。发布前执行 `node --test scripts/admin-edge.test.mjs`。仅 `/api/auth/*` 和 `/api/admin/*` 可转发，跨站请求不放行，预览站只允许无凭据的公开短信配置 GET。用户站构建、支付和聊天不经过该代理。管理站仍使用 Bearer 和原有 Core 身份服务，不支持 Cookie 身份；独立身份上线时必须一起切换会话契约。

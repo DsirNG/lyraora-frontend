@@ -15,6 +15,15 @@ export default defineConfig(options => {
         if (origin.protocol !== "https:" || origin.href !== `${origin.origin}/`) {
             throw new Error("VITE_ADMIN_ORIGIN must be a bare HTTPS origin");
         }
+        // Do not bootstrap user auth on direct visits to old admin bookmarks.
+        config.plugins.push({
+            name: "client-admin-entry",
+            transformIndexHtml() {
+                const site = JSON.stringify(origin.origin);
+                return [{ tag: "script", injectTo: "head-prepend", children:
+                    `if (/^\\/admin(?:\\/|$)/i.test(location.pathname) && location.origin !== ${site}) location.replace(${site} + "/admin");` }];
+            },
+        });
     }
     return config;
 });

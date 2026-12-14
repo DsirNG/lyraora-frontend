@@ -3,7 +3,7 @@ import { access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const frontendRoot = resolve(import.meta.dirname, "..");
-const distDir = resolve(frontendRoot, "dist");
+const distDir = resolve(frontendRoot, "dist-client");
 const envFilePath = resolve(frontendRoot, ".deploy.pages.env");
 
 function parseEnvFile(content) {
@@ -150,16 +150,17 @@ async function main() {
         return;
     }
 
+    if (!mergedEnv.VITE_ADMIN_ORIGIN) throw new Error("Set VITE_ADMIN_ORIGIN for the client release");
     if (!skipBuild) {
         console.log("1/2 Building production frontend bundle...");
         const pnpmCmd = process.env.npm_execpath ? process.execPath : "pnpm";
         const pnpmArgs = process.env.npm_execpath
-            ? [process.env.npm_execpath, "build"]
-            : ["build"];
+            ? [process.env.npm_execpath, "build:client"]
+            : ["build:client"];
         await runCommand(pnpmCmd, pnpmArgs, { env: mergedEnv });
     }
 
-    console.log(`2/2 Deploying dist to Cloudflare Pages project '${projectName}' (${branch})...`);
+    console.log(`2/2 Deploying dist-client to Cloudflare Pages project '${projectName}' (${branch})...`);
     await runCommand(
         wrangler.cmd,
         [
