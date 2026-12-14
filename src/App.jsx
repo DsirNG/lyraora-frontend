@@ -8,7 +8,7 @@
 import { RouterProvider } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { useEffect } from "react";
-import { createRouter, prefetchCoreRoutes } from "./app/routing";
+import { createRouter, prefetchCoreRoutes } from "@app/routing";
 import { ToastProvider } from "@app/providers/ToastProvider";
 import { ToastContainer } from "@shared/ui/feedback/Toast";
 import { useToast } from "@shared/hooks/useToast";
@@ -22,6 +22,7 @@ import DomainRedirectModal from "@app/bootstrap/DomainRedirectModal";
 // createBrowserRouter registers browser listeners; keep one instance even when
 // React StrictMode re-runs component initialization in development.
 const router = createRouter();
+const Notifications = import.meta.env.ADMIN_BUILD ? ({ children }) => children : NotificationProvider;
 
 /**
  * 全局 Toast 桥接
@@ -51,7 +52,7 @@ function App() {
     const updateRequired = useAppUpdate();
 
     useEffect(() => {
-        prefetchAgentConfig();
+        if (!import.meta.env.ADMIN_BUILD) prefetchAgentConfig();
         const idle = window.requestIdleCallback || (cb => setTimeout(cb, 1500));
         idle(prefetchCoreRoutes);
     }, []);
@@ -63,14 +64,14 @@ function App() {
                     <ToastBridge />
                     {/* 认证会话状态由 Provider 持有：挂载校验 + 周期复检 + 事件同步 */}
                     <AuthSessionProvider>
-                        <NotificationProvider>
+                        <Notifications>
                             {/* 关闭 startTransition：点击后立即切换路由，懒加载期间直接显示骨架屏，而非停留在旧页面 */}
                             <RouterProvider router={router} useTransitions={false} />
-                        </NotificationProvider>
+                        </Notifications>
                     </AuthSessionProvider>
                     <ToastContainer />
                     <AppUpdateModal isOpen={updateRequired} />
-                    <DomainRedirectModal />
+                    {!import.meta.env.ADMIN_BUILD && <DomainRedirectModal />}
                 </ToastProvider>
             </ErrorBoundary>
         </HelmetProvider>

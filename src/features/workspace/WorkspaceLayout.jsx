@@ -23,6 +23,7 @@ import {
     prefetchAgentConfig,
     useAgentConversation,
     AgentImagesPage,
+    HotTopicsPage,
 } from "@features/agent";
 import {
     BlogManagePage,
@@ -59,6 +60,7 @@ const WorkspaceLayoutInner = () => {
         "articles",
         "plans",
         "publish",
+        "hot-topics",
     ].includes(requestedView)
         ? requestedView
         : null;
@@ -284,6 +286,10 @@ const WorkspaceLayoutInner = () => {
             ) : (
                 <BlogPlansPage />
             )}
+        </Suspense>
+    ) : activeView === "hot-topics" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <HotTopicsPage />
         </Suspense>
     ) : activeView === "images" ? (
         <Suspense fallback={<PageSkeleton variant="cards" />}>

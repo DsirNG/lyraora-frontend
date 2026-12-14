@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [react(), versionManifestPlugin],
         define: {
+            "import.meta.env.ADMIN_BUILD": "false",
             "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
         },
         test: {

@@ -257,3 +257,10 @@ LoginPage checks public SMS readiness and mounts the feature-owned SmsLoginForm 
 管理端公共配置入口为 `/admin/services?view=config&owner=shared`，提供存储中心连接及 OSS、邮件共享页导航。存储使用方可成组选择全局连接或本地连接；OSS 与邮件页提供公共配置来源选择，切回全局会一次清除本组本地覆盖。所有值通过现有 adminService 保存，保留版本冲突、加密、审计与只写密钥机制。
 
 存储与云凭证页面保留规范化 API 错误，并通过共享 Toast 显示失败原因；页面直接链接全局存储连接和 Agent 存储管理配置。useAdminResource 以 errorDetail 保留原始规范化错误，仍兼容原 error 布尔契约。
+
+## 管理端独立发布
+
+- `npm run build` → `dist`：原兼容站点，迁移前继续使用。
+- `npm run build:admin` → `dist-admin`：独立管理站，配置 `VITE_API_BASE_URL`（管理网关）和 `VITE_WORKSPACE_ORIGIN`（返回工作台）。复用 `RequireAdmin` 及原后台路由，不初始化 C 端通知、对话预取或主站域名跳转。独立域名需要重新登录。
+- `npm run build:client` → `dist-client`：只发布用户站。`VITE_ADMIN_ORIGIN` 指定管理入口，未配置则 `/admin/*` 返回 404 页面，不带原查询参数跨域跳转。
+- 三个构建由同一个仓库维护，独立生成和发布。不要把后端服务密钥写入任何 `VITE_*` 变量。先验证管理站和网关，再切用户站。
