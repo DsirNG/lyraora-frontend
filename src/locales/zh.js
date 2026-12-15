@@ -1541,6 +1541,7 @@ export default {
             planTitle: "任务计划",
             planPending: "待办",
             planInProgress: "进行中",
+            planPaused: "已暂停",
             planDone: "已完成",
             planDropped: "已放弃",
             reflectionTitle: "审核",

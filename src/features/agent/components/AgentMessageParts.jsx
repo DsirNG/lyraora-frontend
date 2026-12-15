@@ -8,6 +8,7 @@ import {
     CircleDot,
     Image as ImageIcon,
     ListChecks,
+    PauseCircle,
     Sparkles,
 } from "lucide-react";
 import QuizCardStack from "./QuizCardStack";
@@ -25,28 +26,39 @@ const PLAN_STATUS = {
         tone: "text-success-fg",
         label: "planDone",
         strike: true,
+        badge: false,
     },
     IN_PROGRESS: {
         Icon: CircleDot,
         tone: "text-warning-fg",
         label: "planInProgress",
         strike: false,
+        badge: false,
+    },
+    PAUSED: {
+        Icon: PauseCircle,
+        tone: "text-ink-secondary",
+        label: "planPaused",
+        strike: false,
+        badge: true,
     },
     DROPPED: {
         Icon: Ban,
         tone: "text-ink-faint",
         label: "planDropped",
         strike: true,
+        badge: false,
     },
     PENDING: {
         Icon: Circle,
         tone: "text-ink-faint",
         label: "planPending",
         strike: false,
+        badge: false,
     },
 };
 
-export const PlanCard = ({ items = [] }) => {
+export const PlanCard = ({ items = [], active = false }) => {
     const { t } = useTranslation();
     if (items.length === 0) return null;
 
@@ -61,8 +73,12 @@ export const PlanCard = ({ items = [] }) => {
             </div>
             <ol className="mt-1.5 flex flex-col gap-1">
                 {items.map((item, index) => {
+                    const effectiveStatus =
+                        item?.status === "IN_PROGRESS" && !active
+                            ? "PAUSED"
+                            : item?.status;
                     const status =
-                        PLAN_STATUS[item?.status] || PLAN_STATUS.PENDING;
+                        PLAN_STATUS[effectiveStatus] || PLAN_STATUS.PENDING;
                     const { Icon } = status;
                     return (
                         <li
@@ -83,7 +99,13 @@ export const PlanCard = ({ items = [] }) => {
                                 >
                                     {item?.title}
                                 </span>
-                                <span className="sr-only">{` (${t(`blog.agentChat.${status.label}`)})`}</span>
+                                {status.badge ? (
+                                    <span className="ml-1.5 inline-flex items-center rounded bg-surface-muted px-1.5 py-0.5 text-[11px] leading-4 text-ink-secondary">
+                                        {t(`blog.agentChat.${status.label}`)}
+                                    </span>
+                                ) : (
+                                    <span className="sr-only">{` (${t(`blog.agentChat.${status.label}`)})`}</span>
+                                )}
                                 {item?.note ? (
                                     <span className="text-ink-faint">{` — ${item.note}`}</span>
                                 ) : null}

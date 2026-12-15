@@ -121,6 +121,9 @@ const AgentConversationTimeline = memo(
                 <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
                     {(() => {
                         const presentationIds = new Set();
+                        const turnActive = Boolean(isActive || creating || running);
+                        const hasLivePlan = steps.some((entry) => entry.type === "plan");
+                        const latestPlanId = [...timeline].reverse().find((entry) => entry?.kind === "plan")?.id;
                         return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
                         if (message.imageGroup !== undefined) return message.imageGroup ? <ImageToolResult key={message.id} group={message.imageGroup} /> : null;
                         if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
@@ -216,6 +219,7 @@ const AgentConversationTimeline = memo(
                                 <PlanCard
                                     key={message.id}
                                     items={parseToolPayload(message.content)}
+                                    active={turnActive && !hasLivePlan && message.id === latestPlanId}
                                 />
                             );
                         if (
@@ -290,6 +294,7 @@ const AgentConversationTimeline = memo(
                                 <PlanCard
                                     key={`live-${index}`}
                                     items={step.items}
+                                    active={Boolean(isActive || creating || running)}
                                 />
                             );
                         if (step.type === "reflection") return <SelfCheckCard key={`live-${index}`} content={step.content} round={step.round} />;

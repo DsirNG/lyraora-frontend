@@ -1560,6 +1560,7 @@ export default {
             planTitle: "Task plan",
             planPending: "Pending",
             planInProgress: "In progress",
+            planPaused: "Paused",
             planDone: "Done",
             planDropped: "Dropped",
             reflectionTitle: "Review",
