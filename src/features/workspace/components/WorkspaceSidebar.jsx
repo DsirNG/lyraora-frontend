@@ -8,6 +8,7 @@ import {
 } from "framer-motion";
 import {
     Blocks,
+    Flame,
     History,
     Image,
     Loader2,
@@ -286,6 +287,11 @@ const WorkspaceSidebar = ({
                 .then((mod) => mod.prefetchAgentImagesPage?.())
                 .catch(() => {});
         }
+        if (view === "hot-topics") {
+            import("@features/agent")
+                .then((mod) => mod.prefetchHotTopicsPage?.())
+                .catch(() => {});
+        }
     };
 
     const isViewActive = (view) =>
@@ -322,6 +328,7 @@ const WorkspaceSidebar = ({
 
     const staticUtilityItems = useMemo(
         () => [
+            { view: "hot-topics", icon: Flame, label: t("workspace.menu.hotTopics") },
             { view: "images", icon: Image, label: t("workspace.menu.images") },
             { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
         ],
@@ -1223,6 +1230,7 @@ WorkspaceSidebar.propTypes = {
     activeView: PropTypes.oneOf([
         "articles",
         "plans",
+        "hot-topics",
         "images",
         "plugins",
         "authenticator",
