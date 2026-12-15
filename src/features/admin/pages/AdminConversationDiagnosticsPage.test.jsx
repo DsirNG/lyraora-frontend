@@ -80,6 +80,7 @@ it("exports all pages using captured upper IDs and never returns a partial expor
     expect(bundle.invocations).toHaveLength(1);
     expect(bundle.events).toHaveLength(1);
     expect(bundle.truncated).toBe(true);
+    expect(load.mock.calls.every(([params]) => params.pageOnly === 1)).toBe(true);
     expect(load.mock.calls.map(([params]) => params.untilId)).toEqual([20, 20, 30, 40]);
     load.mockRejectedValueOnce(new Error("Network error"));
     await expect(exportConversationDiagnostics("275", snapshot, new AbortController().signal)).rejects.toThrow("Network error");
