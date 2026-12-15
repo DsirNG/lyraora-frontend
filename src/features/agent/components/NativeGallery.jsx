@@ -38,12 +38,13 @@ function Photo({
     className,
     onOpen,
     behind = false,
+    eager = false,
     onNaturalSize,
 }) {
     const { t } = useTranslation();
     const ref = useRef(null);
     const [visible, setVisible] = useState(
-        typeof IntersectionObserver === "undefined",
+        eager || typeof IntersectionObserver === "undefined",
     );
     const [src, setSrc] = useState("");
     const [attempt, setAttempt] = useState(0);
@@ -61,7 +62,7 @@ function Photo({
         setImgLoaded(false);
     }, [activeSrc]);
     useEffect(() => {
-        if (typeof IntersectionObserver === "undefined") return;
+        if (eager || typeof IntersectionObserver === "undefined") return;
         const observer = new IntersectionObserver(
             ([entry]) => {
                 setVisible(entry.isIntersecting);
@@ -71,7 +72,7 @@ function Photo({
         );
         observer.observe(ref.current);
         return () => observer.disconnect();
-    }, [behind]);
+    }, [behind, eager]);
     useEffect(() => {
         if (!visible || failed || direct) return;
         const controller = new AbortController();
@@ -310,7 +311,12 @@ export default function NativeGallery({ gallery, originalButton }) {
             const slot = `${conversationId}:${id}:${page.position}:${page.assetId}:${page.attachmentId}`;
             const cache = originals.current;
             signal?.throwIfAborted();
-            if (!refresh && cache.has(slot)) return cache.get(slot);
+            if (!refresh && cache.has(slot)) {
+                const hit = cache.get(slot);
+                cache.delete(slot);
+                cache.set(slot, hit);
+                return hit;
+            }
             cache.delete(slot);
             let job = pending.current.get(slot);
             if (!job) {
@@ -346,9 +352,9 @@ export default function NativeGallery({ gallery, originalButton }) {
             signal?.throwIfAborted();
             cache.set(slot, blob);
             while (
-                cache.size > 3 ||
+                cache.size > 24 ||
                 [...cache.values()].reduce((n, b) => n + b.size, 0) >
-                    16 * 1024 * 1024
+                    64 * 1024 * 1024
             )
                 cache.delete(cache.keys().next().value);
             return blob;
@@ -711,6 +717,7 @@ export default function NativeGallery({ gallery, originalButton }) {
                             dismiss={close}
                         >
                             <Photo
+                                eager
                                 readPage={readPage}
                                 page={pages[index]}
                                 className="gallery-frame gallery-expanded size-full [&_button]:pointer-events-auto"

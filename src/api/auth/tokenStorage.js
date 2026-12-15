@@ -27,5 +27,8 @@ export const tokenStorage = {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(REFRESH_TOKEN_KEY);
         localStorage.removeItem(USER_INFO_KEY);
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+            window.dispatchEvent(new CustomEvent("auth:cleared"));
+        }
     },
 };

@@ -5,6 +5,11 @@
 import { delete as del, get, post, put, postStream, getStream, upload } from "@api";
 import i18n from "@/locales";
 import { getReplyLanguage } from "@shared/preferences/agentLanguage";
+import {
+    attachmentCacheKey,
+    readCachedBinary,
+    writeCachedBinary,
+} from "./agentMediaCache";
 
 const BASE = "/api/agent/conversations";
 
@@ -63,9 +68,23 @@ export const agentConversationService = {
             config: { _silent: true, timeout: 90_000, ...config },
         }),
     /** Read owner-checked file bytes through the API, independent of OSS browser CORS. */
-    readAttachment: (id, config) => get(`${BASE}/attachments/${id}/content`, undefined, {
-        responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, ...config,
-    }),
+    readAttachment: async (id, config) => {
+        const keyInfo = !config?._bypassCache ? attachmentCacheKey(id) : null;
+        if (keyInfo) {
+            const cached = await readCachedBinary(keyInfo);
+            config?.signal?.throwIfAborted?.();
+            if (cached?.bytes) return cached.bytes;
+        }
+        const bytes = await get(`${BASE}/attachments/${id}/content`, undefined, {
+            responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, ...config,
+        });
+        if (keyInfo && bytes instanceof ArrayBuffer && bytes.byteLength > 0) {
+            // Clone before returning because callers like zipReader transfer (detach) the ArrayBuffer.
+            const copy = bytes.slice(0);
+            void writeCachedBinary(keyInfo, copy);
+        }
+        return bytes;
+    },
     /** Convert owner-checked Word bytes to a PDF; keep the original download endpoint separate. */
     previewAttachment: (id, config) => post(`${BASE}/attachments/${id}/preview`, undefined, {
         responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, _skipRetry: true, ...config,
