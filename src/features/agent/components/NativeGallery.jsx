@@ -1,4 +1,5 @@
 import { GallerySources } from "./gallerySources";
+import { safeImage } from "./conversationImages";
 import { useContext } from "react";
 import { mediaDownloadUrl } from "@shared/utils/mediaDownloadUrl";
 import { createPortal } from "react-dom";
@@ -11,18 +12,33 @@ import {
     useCallback,
 } from "react";
 import { useTranslation } from "react-i18next";
-import {
-    Download,
-    Loader2,
-    Maximize2,
-    Minimize2,
-    X,
-} from "lucide-react";
+import { Download, Loader2, Maximize2, Minimize2, X } from "lucide-react";
 import { getOriginalMedia } from "@api";
 import { galleryOriginal } from "../services/galleryOriginal";
 import ArchiveButton from "./ArchiveButton";
 import { Action, Stage } from "./GalleryControls";
 import UnifiedImageDeck, { ImageLoadingPlaceholder } from "./UnifiedImageDeck";
+
+function findDirectPageSource(sources, page) {
+    if (!page) return null;
+    const matched = sources.find(
+        (item) =>
+            (page.assetId != null &&
+                item.assetId != null &&
+                String(item.assetId) === String(page.assetId)) ||
+            (page.attachmentId != null &&
+                item.attachmentId != null &&
+                String(item.attachmentId) === String(page.attachmentId)),
+    );
+    if (matched) return matched;
+    if (safeImage(page.url)) {
+        return {
+            url: page.url,
+            publicUrl: safeImage(page.publicUrl) ? page.publicUrl : undefined,
+        };
+    }
+    return null;
+}
 
 function Photo({
     readPage,
@@ -42,9 +58,7 @@ function Photo({
     const [attempt, setAttempt] = useState(0);
     const [failed, setFailed] = useState(false);
     const n = page.position;
-    const source = useContext(GallerySources).find(
-        (item) => page.assetId && String(item.assetId) === String(page.assetId),
-    );
+    const source = findDirectPageSource(useContext(GallerySources), page);
     const direct = !attempt && (source?.url || source?.publicUrl);
 
     const [dimensions, setDimensions] = useState(null);
@@ -85,14 +99,7 @@ function Photo({
             controller.abort();
             if (url) URL.revokeObjectURL(url);
         };
-    }, [
-        visible,
-        direct,
-        readPage,
-        page,
-        attempt,
-        failed,
-    ]);
+    }, [visible, direct, readPage, page, attempt, failed]);
     return (
         <div
             ref={ref}
@@ -138,7 +145,11 @@ function Photo({
                     <img
                         src={activeSrc}
                         draggable={false}
-                        alt={behind ? "" : page.caption || t("gallery.page", { n })}
+                        alt={
+                            behind
+                                ? ""
+                                : page.caption || t("gallery.page", { n })
+                        }
                         className={
                             behind
                                 ? "size-full object-cover"
@@ -147,10 +158,8 @@ function Photo({
                         style={{ maxHeight: "inherit" }}
                         onLoad={(event) => {
                             setImgLoaded(true);
-                            const {
-                                naturalWidth,
-                                naturalHeight,
-                            } = event.currentTarget;
+                            const { naturalWidth, naturalHeight } =
+                                event.currentTarget;
                             if (naturalWidth > 0 && naturalHeight > 0) {
                                 onNaturalSize?.(page.position, {
                                     width: naturalWidth,
@@ -159,7 +168,8 @@ function Photo({
                             }
                             const { width, height } =
                                 event.currentTarget.getBoundingClientRect();
-                            if (width && height) setDimensions({ width, height });
+                            if (width && height)
+                                setDimensions({ width, height });
                         }}
                         onError={() => {
                             setImgLoaded(false);
@@ -239,7 +249,8 @@ export default function NativeGallery({ gallery, originalButton }) {
     }
     useLayoutEffect(() => {
         if (!expanded) return;
-        if (document.activeElement===document.body) dialog.current?.focus({preventScroll:true});
+        if (document.activeElement === document.body)
+            dialog.current?.focus({ preventScroll: true });
         const bar = strip.current,
             selected = bar?.children[index];
         if (selected)
@@ -339,14 +350,21 @@ export default function NativeGallery({ gallery, originalButton }) {
         [id, conversationId],
     );
     const sources = useContext(GallerySources);
+    useEffect(() => {
+        if (grid) return;
+        for (const neighbor of [pages[index + 1], pages[index - 1]]) {
+            const directSource = findDirectPageSource(sources, neighbor);
+            const preloadUrl = directSource?.url || directSource?.publicUrl;
+            if (preloadUrl) {
+                const img = new Image();
+                img.src = preloadUrl;
+            }
+        }
+    }, [grid, index, pages, sources]);
     const files = pages.map((page) => ({
         title: page.caption || gallery.title,
         readOriginal: async (signal) => {
-            const source = sources.find(
-                (item) =>
-                    page.assetId &&
-                    String(item.assetId) === String(page.assetId),
-            );
+            const source = findDirectPageSource(sources, page);
             const url = mediaDownloadUrl(source?.publicUrl || source?.url);
             if (url?.startsWith(window.location.origin + "/media-original/")) {
                 try {
@@ -393,11 +411,7 @@ export default function NativeGallery({ gallery, originalButton }) {
         .filter((n) => n < pages.length)
         .map((n) => {
             const behindPage = pages[(index + n) % pages.length];
-            const directSource = sources.find(
-                (item) =>
-                    behindPage.assetId &&
-                    String(item.assetId) === String(behindPage.assetId),
-            );
+            const directSource = findDirectPageSource(sources, behindPage);
             const directUrl = directSource?.url || directSource?.publicUrl;
             return {
                 key: behindPage.position,
@@ -438,7 +452,9 @@ export default function NativeGallery({ gallery, originalButton }) {
                 <p className="mb-2 text-xs font-medium text-ink-secondary">
                     {t("gallery.wechatPreview", { count: pages.length })}
                 </p>
-            ) : <h3 className="font-semibold">{gallery.title}</h3>}
+            ) : (
+                <h3 className="font-semibold">{gallery.title}</h3>
+            )}
             {gallery.subtitle && (
                 <p className="text-sm text-ink-secondary">{gallery.subtitle}</p>
             )}
@@ -498,7 +514,9 @@ export default function NativeGallery({ gallery, originalButton }) {
             {typeof gallery.wechatCaption === "string" && (
                 <div className="my-3 max-w-md break-words">
                     <h3 className="font-semibold">{gallery.title}</h3>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{gallery.wechatCaption}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+                        {gallery.wechatCaption}
+                    </p>
                 </div>
             )}
             {downloadFailed && <p role="alert">{t("gallery.failed")}</p>}

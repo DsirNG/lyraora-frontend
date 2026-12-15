@@ -16,7 +16,9 @@ export function sameImage(a, b) {
         !!a &&
         !!b &&
         (a.url === b.url ||
-            (a.assetId != null && String(a.assetId) === String(b.assetId)))
+            (a.assetId != null && String(a.assetId) === String(b.assetId)) ||
+            (a.attachmentId != null &&
+                String(a.attachmentId) === String(b.attachmentId)))
     );
 }
 
@@ -24,27 +26,43 @@ export function sameImage(a, b) {
 export function conversationImages(timeline, steps) {
     const images = [],
         byUrl = new Map(),
-        byAsset = new Map();
+        byAsset = new Map(),
+        byAttachment = new Map();
     function add(item, source) {
         if (!safeImage(item?.url) || item.status === "failed") return;
-        const id = item.assetId == null ? null : String(item.assetId);
+        const resolvedAssetId = item.assetId ?? item.mediaAssetId;
+        const id = resolvedAssetId == null ? null : String(resolvedAssetId);
+        const attId =
+            item.attachmentId == null ? null : String(item.attachmentId);
         let image =
             byUrl.get(item.url) ||
             byUrl.get(item.publicUrl) ||
-            (id && byAsset.get(id));
+            (id && byAsset.get(id)) ||
+            (attId && byAttachment.get(attId));
         if (!image) {
             image = {
                 url: item.url,
-                publicUrl: safeImage(item.publicUrl) ? item.publicUrl : undefined,
+                publicUrl: safeImage(item.publicUrl)
+                    ? item.publicUrl
+                    : undefined,
                 title: item.title || item.name || item.path,
-                assetId: item.assetId,
+                assetId: resolvedAssetId,
+                ...(item.attachmentId != null
+                    ? { attachmentId: item.attachmentId }
+                    : {}),
                 source,
             };
             images.push(image);
+        } else {
+            if (image.assetId == null && resolvedAssetId != null)
+                image.assetId = resolvedAssetId;
+            if (image.attachmentId == null && item.attachmentId != null)
+                image.attachmentId = item.attachmentId;
         }
         byUrl.set(item.url, image);
         if (safeImage(item.publicUrl)) byUrl.set(item.publicUrl, image);
         if (id) byAsset.set(id, image);
+        if (attId) byAttachment.set(attId, image);
         return image;
     }
     let group, run;
@@ -60,7 +78,12 @@ export function conversationImages(timeline, steps) {
             group = null;
         if (row.runVersion != null) run = row.runVersion;
         for (const file of row.attachments || [])
-            if (file.contentType?.startsWith("image/")) add(file);
+            if (file.contentType?.startsWith("image/"))
+                add({
+                    ...file,
+                    assetId: file.assetId ?? file.mediaAssetId,
+                    attachmentId: file.attachmentId ?? file.id,
+                });
         if (kind === "artifact") {
             const source = `gallery-file-${images.length}`;
             for (const file of parseArtifactPayload(row)?.files || [])

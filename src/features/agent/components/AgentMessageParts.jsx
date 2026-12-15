@@ -16,6 +16,8 @@ import { parseQuizPayload } from "./quizPayload";
 import NativeGallery from "./NativeGallery";
 import ArtifactCard from "./ArtifactCard";
 import { parseArtifactPayload } from "./artifactPayload";
+import { safeImage } from "./conversationImages";
+import { agentConversationService } from "../services/agentConversationService";
 import AgentActivityDuration from "./AgentActivityDuration";
 
 export { default as ImageToolResult } from "./ImageToolResult";
@@ -242,6 +244,73 @@ export const QuizMessage = ({
     ) : null;
 };
 
+const RASTER_IMAGE_MIME = /^image\/(png|jpe?g|webp|gif|avif|bmp)$/i;
+const RASTER_IMAGE_PATH = /\.(png|jpe?g|webp|gif|avif|bmp)$/i;
+
+const isStoredRasterImage = (file) => {
+    if (!file || (typeof file.content === "string" && file.content.trim())) {
+        return false;
+    }
+    const attachmentId = Number(file.attachmentId);
+    const hasRef =
+        (Number.isSafeInteger(attachmentId) && attachmentId > 0) ||
+        safeImage(file.url);
+    if (!hasRef) return false;
+    return (
+        RASTER_IMAGE_MIME.test(String(file.contentType || "")) ||
+        RASTER_IMAGE_PATH.test(String(file.path || ""))
+    );
+};
+
+const renderImageArtifactGallery = (payload, imageFiles) => {
+    const firstId = Number(imageFiles[0]?.attachmentId) || 0;
+    const galleryId = payload.id || `artifact-images-${firstId}`;
+    return (
+        <NativeGallery
+            key={galleryId}
+            gallery={{
+                id: galleryId,
+                conversationId: "attachment",
+                layout: "stack",
+                title: payload.name?.trim() || imageFiles[0]?.path || "",
+                subtitle: payload.summary?.trim() || "",
+                items: imageFiles.map((file, idx) => {
+                    const attachmentId = Number(file.attachmentId);
+                    const assetId = Number(file.assetId);
+                    return {
+                        position: idx + 1,
+                        caption: file.path,
+                        ...(Number.isSafeInteger(attachmentId) &&
+                        attachmentId > 0
+                            ? {
+                                  attachmentId,
+                                  readBlob: async (signal) => {
+                                      const bytes =
+                                          await agentConversationService.readAttachment(
+                                              attachmentId,
+                                              {
+                                                  signal,
+                                                  timeout: 120_000,
+                                                  _skipRetry: true,
+                                              },
+                                          );
+                                      return new Blob([bytes], {
+                                          type: file.contentType || "image/png",
+                                      });
+                                  },
+                              }
+                            : {}),
+                        ...(Number.isSafeInteger(assetId) && assetId > 0
+                            ? { assetId }
+                            : {}),
+                        ...(safeImage(file.url) ? { url: file.url } : {}),
+                    };
+                }),
+            }}
+        />
+    );
+};
+
 /** 交付卡消息：正文是 JSON，解析失败就不渲染，绝不把裸 JSON 糊在对话里。 */
 export const ArtifactMessage = ({ message }) => {
     const payload = useMemo(() => parseArtifactPayload(message), [message]);
@@ -260,21 +329,27 @@ export const ArtifactMessage = ({ message }) => {
                     {archives.map((file) => (
                         <ZipArtifact key={file.attachmentId} file={file} />
                     ))}
-                    {rest.length > 0 && (
-                        <ArtifactCard
-                            payload={{
-                                ...payload,
-                                entry: rest.some(
-                                    (file) => file.path === payload.entry,
-                                )
-                                    ? payload.entry
-                                    : rest[0].path,
-                                files: rest,
-                            }}
-                        />
-                    )}
+                    {rest.length > 0 &&
+                        (rest.every(isStoredRasterImage) ? (
+                            renderImageArtifactGallery(payload, rest)
+                        ) : (
+                            <ArtifactCard
+                                payload={{
+                                    ...payload,
+                                    entry: rest.some(
+                                        (file) => file.path === payload.entry,
+                                    )
+                                        ? payload.entry
+                                        : rest[0].path,
+                                    files: rest,
+                                }}
+                            />
+                        ))}
                 </>
             );
+        if (rest.length > 0 && rest.every(isStoredRasterImage)) {
+            return renderImageArtifactGallery(payload, rest);
+        }
     }
     return payload ? <ArtifactCard payload={payload} /> : null;
 };
