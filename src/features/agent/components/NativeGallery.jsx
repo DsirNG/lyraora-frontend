@@ -12,12 +12,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
-    ChevronLeft,
-    ChevronRight,
     Download,
-    Image as ImageIcon,
     Loader2,
-    LayoutGrid,
     Maximize2,
     Minimize2,
     X,
@@ -26,11 +22,7 @@ import { getOriginalMedia } from "@api";
 import { galleryOriginal } from "../services/galleryOriginal";
 import ArchiveButton from "./ArchiveButton";
 import { Action, Stage } from "./GalleryControls";
-import { STACK_MAX_HEIGHT, fitBoundedImageBox } from "./imageBox";
-
-const modes = ["stack", "carousel", "grid", "scroll", "compare"];
-const overlay =
-    "absolute z-10 bg-black/55 text-white backdrop-blur hover:bg-black/75";
+import UnifiedImageDeck, { ImageLoadingPlaceholder } from "./UnifiedImageDeck";
 
 function Photo({
     readPage,
@@ -139,16 +131,9 @@ function Photo({
             ) : !visible && dimensions ? null : activeSrc && visible ? (
                 <>
                     {!behind && !imgLoaded ? (
-                        <div className="gallery-loading absolute inset-0 grid place-items-center bg-surface-muted text-ink-faint animate-pulse">
-                            <div className="flex flex-col items-center gap-1.5">
-                                <ImageIcon size={24} aria-hidden="true" />
-                                <Loader2
-                                    size={16}
-                                    aria-label={t("gallery.page", { n })}
-                                    className="animate-spin"
-                                />
-                            </div>
-                        </div>
+                        <ImageLoadingPlaceholder
+                            label={t("gallery.page", { n })}
+                        />
                     ) : null}
                     <img
                         src={activeSrc}
@@ -185,15 +170,10 @@ function Photo({
                         onClick={onOpen}
                     />
                 </>
+            ) : !behind ? (
+                <ImageLoadingPlaceholder label={t("gallery.page", { n })} />
             ) : (
-                <div className="gallery-loading grid place-items-center bg-surface-muted text-ink-muted">
-                    {!behind && (
-                        <Loader2
-                            aria-label={t("gallery.page", { n })}
-                            className="animate-spin"
-                        />
-                    )}
-                </div>
+                <div className="gallery-loading size-full bg-surface-muted" />
             )}
         </div>
     );
@@ -203,9 +183,7 @@ export default function NativeGallery({ gallery, originalButton }) {
     const { t } = useTranslation();
     const key = `gallery:${gallery.conversationId}:${gallery.id}`;
     const pages = gallery.items;
-    const [mode, setMode] = useState(
-        modes.includes(gallery.layout) ? gallery.layout : "stack",
-    );
+    const [grid, setGrid] = useState(gallery.layout === "grid");
     const [index, setIndex] = useState(() => {
         try {
             const saved = Number(localStorage.getItem(key));
@@ -276,8 +254,7 @@ export default function NativeGallery({ gallery, originalButton }) {
             const cell = list.current.children[readingPosition.current];
             if (cell) list.current.scrollTop = cell.offsetTop;
         }
-    }, [expanded, mode]);
-    const start = useRef(null);
+    }, [expanded, grid]);
     const missing = pages
         .filter((page) => page.missing)
         .map((page) => page.position);
@@ -405,155 +382,56 @@ export default function NativeGallery({ gallery, originalButton }) {
             setSaving(false);
         }
     }
-    function reader(full) {
-        const pair = !full && mode === "compare";
-        const step = pair ? 2 : 1;
-        const i = pair ? index - (index % 2) : index;
-        const currentPage = pages[i];
-        const currentSize = currentPage
-            ? naturalSizes[currentPage.position] ||
-              (currentPage.width && currentPage.height
-                  ? { width: currentPage.width, height: currentPage.height }
-                  : null)
-            : null;
-        const stackBox = fitBoundedImageBox(
-            currentSize?.width,
-            currentSize?.height,
-        );
-        return (
-            <div
-                tabIndex={0}
-                className={`relative isolate touch-pan-y touch-pinch-zoom ${
-                    full
-                        ? "size-full"
-                        : mode === "stack"
-                          ? "group my-3 w-fit max-w-full pb-3 pr-3"
-                          : "my-3 w-fit max-w-[min(92%,420px)]"
-                }`}
-                onKeyDown={(e) => {
-                    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        e.preventDefault();
-                        select(i + (e.key === "ArrowLeft" ? -step : step));
-                    }
-                }}
-                onTouchStart={(e) => {
-                    start.current =
-                        e.touches.length === 1 ? e.touches[0] : null;
-                }}
-                onTouchEnd={(e) => {
-                    const a = start.current,
-                        b = e.changedTouches[0];
-                    start.current = null;
-                    if (!a || !b) return;
-                    const d = b.clientX - a.clientX;
-                    if (
-                        Math.abs(d) >
-                        Math.max(45, Math.abs(b.clientY - a.clientY) * 1.5)
-                    )
-                        select(i + (d < 0 ? step : -step));
-                }}
+    const currentPage = pages[index];
+    const currentSize = currentPage
+        ? naturalSizes[currentPage.position] ||
+          (currentPage.width && currentPage.height
+              ? { width: currentPage.width, height: currentPage.height }
+              : null)
+        : null;
+    const behindCards = [2, 1]
+        .filter((n) => n < pages.length)
+        .map((n) => {
+            const behindPage = pages[(index + n) % pages.length];
+            const directSource = sources.find(
+                (item) =>
+                    behindPage.assetId &&
+                    String(item.assetId) === String(behindPage.assetId),
+            );
+            const directUrl = directSource?.url || directSource?.publicUrl;
+            return {
+                key: behindPage.position,
+                content: directUrl ? (
+                    <img
+                        alt=""
+                        src={directUrl}
+                        className="size-full object-cover opacity-80"
+                    />
+                ) : (
+                    <div className="size-full bg-surface-muted" />
+                ),
+            };
+        });
+    const footerActions = (
+        <div className="flex flex-wrap items-center gap-1 text-sm">
+            <Action
+                label={t("gallery.download")}
+                disabled={saving}
+                onClick={download}
             >
-                {!full &&
-                    mode === "stack" &&
-                    [2, 1].map(
-                        (n) =>
-                            n < pages.length && (
-                                <Photo
-                                    behind
-                                    key={pages[(i + n) % pages.length].position}
-                                    readPage={readPage}
-                                    page={pages[(i + n) % pages.length]}
-                                    className={`pointer-events-none absolute inset-0 bottom-3 right-3 -z-10 overflow-hidden rounded-2xl border border-border/80 bg-surface-muted shadow-sm transition-transform motion-reduce:transition-none ${
-                                        n === 1
-                                            ? "translate-x-1.5 translate-y-1.5 opacity-90 group-hover:translate-x-2 group-hover:translate-y-2"
-                                            : "translate-x-3 translate-y-3 opacity-75 group-hover:translate-x-4 group-hover:translate-y-4"
-                                    }`}
-                                />
-                            ),
-                    )}
-                <div
-                    className={
-                        pair
-                            ? "grid grid-cols-2 items-center gap-1"
-                            : full
-                              ? "size-full"
-                              : mode === "stack"
-                                ? "relative transition-[width,height] duration-150"
-                                : "w-fit max-w-full"
-                    }
-                    style={
-                        !full && mode === "stack"
-                            ? {
-                                  width: `min(82vw, ${stackBox.width}px)`,
-                                  aspectRatio: stackBox.ratio,
-                                  maxHeight: `min(58dvh, ${STACK_MAX_HEIGHT}px)`,
-                              }
-                            : undefined
-                    }
-                >
-                    {pages.slice(i, i + step).map((page) => (
-                        <Photo
-                            key={page.position}
-                            readPage={readPage}
-                            page={page}
-                            onNaturalSize={
-                                !full && mode === "stack"
-                                    ? handleNaturalSize
-                                    : undefined
-                            }
-                            onOpen={
-                                full ? undefined : () => open(page.position - 1)
-                            }
-                            className={`gallery-frame relative flex max-w-full items-center justify-center overflow-hidden bg-surface-muted motion-safe:animate-[galleryEnter_220ms_ease-out] ${
-                                full
-                                    ? "gallery-expanded size-full"
-                                    : mode === "stack"
-                                      ? "size-full cursor-zoom-in rounded-2xl border border-border/70 shadow-md"
-                                      : "max-h-[min(56dvh,420px)] max-w-[min(86vw,420px)] cursor-zoom-in rounded-2xl border border-border/70 shadow"
-                            }`}
-                        />
-                    ))}
-                </div>
-                <Action
-                    label={t("gallery.grid")}
-                    className={`${overlay} left-2 top-2 whitespace-nowrap text-xs`}
-                    onClick={() => {
-                        if (full) close();
-                        setMode("grid");
-                    }}
-                >
-                    <LayoutGrid size={16} />
-                    <span aria-live="polite" className="tabular-nums">
-                        {i + 1}
-                        {pair && pages[i + 1] ? `–${i + 2}` : ""}/{pages.length}
-                    </span>
-                </Action>
-                {!full && preview && (
-                    <Action
-                        label={t("gallery.full")}
-                        className={`${overlay} right-2 top-2`}
-                        onClick={() => open(i)}
-                    >
-                        <Maximize2 size={17} />
-                    </Action>
+                {saving ? (
+                    <>
+                        <Loader2 size={17} className="animate-spin" />
+                        {t("gallery.reading")}
+                    </>
+                ) : (
+                    <Download size={17} />
                 )}
-                {[
-                    [-1, ChevronLeft, "prev"],
-                    [1, ChevronRight, "next"],
-                ].map(([d, Icon, label]) => (
-                    <Action
-                        key={label}
-                        label={t(`gallery.${label}`)}
-                        disabled={!pages[i + d * step]}
-                        className={`${overlay} top-1/2 -translate-y-1/2 ${d < 0 ? "left-1" : "right-1"}`}
-                        onClick={() => select(i + d * step)}
-                    >
-                        <Icon size={18} />
-                    </Action>
-                ))}
-            </div>
-        );
-    }
+            </Action>
+            {originalButton ??
+                (!missing.length && <ArchiveButton images={files} />)}
+        </div>
+    );
     return (
         <section className="my-3 w-fit max-w-full" aria-label={gallery.title}>
             {typeof gallery.wechatCaption === "string" ? (
@@ -569,75 +447,60 @@ export default function NativeGallery({ gallery, originalButton }) {
                     {t("gallery.missing", { pages: missing.join(", ") })}
                 </p>
             )}
-            {mode === "grid" || mode === "scroll" ? (
-                <div
-                    ref={list}
-                    onScroll={(e) => {
-                        if (mode !== "scroll") return;
-                        const box = e.currentTarget;
-                        const active = Array.from(box.children).find(
-                            (cell) =>
-                                cell.offsetTop + cell.offsetHeight >
-                                box.scrollTop + box.clientHeight * 0.35,
-                        );
-                        if (active && Number(active.dataset.page) !== index + 1)
-                            select(Number(active.dataset.page) - 1);
-                    }}
-                    className={
-                        mode === "grid"
-                            ? "relative grid max-h-[65dvh] grid-cols-3 items-start gap-1 overflow-y-auto"
-                            : "relative max-h-[75dvh] max-w-xl overflow-y-auto"
-                    }
-                >
-                    {pages.map((page) => (
+            <UnifiedImageDeck
+                count={pages.length}
+                index={index}
+                grid={grid}
+                onToggleGrid={setGrid}
+                canPrev={index > 0}
+                canNext={index < pages.length - 1}
+                onPrev={() => select(index - 1)}
+                onNext={() => select(index + 1)}
+                onExpand={preview ? () => open(index) : undefined}
+                expandLabel={t("gallery.full")}
+                naturalSize={currentSize}
+                behindCards={behindCards}
+                frontCard={
+                    currentPage ? (
                         <Photo
-                            key={page.position}
+                            key={currentPage.position}
+                            eager
                             readPage={readPage}
-                            page={page}
-                            className="relative cursor-zoom-in overflow-hidden"
-                            onOpen={() => open(page.position - 1)}
+                            page={currentPage}
+                            onNaturalSize={handleNaturalSize}
+                            onOpen={() => open(currentPage.position - 1)}
+                            className="gallery-frame relative flex size-full cursor-zoom-in items-center justify-center overflow-hidden bg-surface-muted motion-safe:animate-[galleryEnter_220ms_ease-out]"
                         />
-                    ))}
-                </div>
-            ) : (
-                reader(false)
-            )}
+                    ) : null
+                }
+                gridHeaderActions={
+                    originalButton ??
+                    (!missing.length ? <ArchiveButton images={files} /> : null)
+                }
+                gridContent={
+                    <div
+                        ref={list}
+                        className="relative grid min-h-0 flex-1 auto-rows-max grid-cols-3 items-start content-start gap-1.5 overflow-y-auto overscroll-contain p-1"
+                    >
+                        {pages.map((page) => (
+                            <Photo
+                                key={page.position}
+                                readPage={readPage}
+                                page={page}
+                                className="relative aspect-square cursor-zoom-in overflow-hidden rounded-xl bg-surface-muted"
+                                onOpen={() => open(page.position - 1)}
+                            />
+                        ))}
+                    </div>
+                }
+                footer={footerActions}
+            />
             {typeof gallery.wechatCaption === "string" && (
                 <div className="my-3 max-w-md break-words">
                     <h3 className="font-semibold">{gallery.title}</h3>
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{gallery.wechatCaption}</p>
                 </div>
             )}
-            <div className="flex flex-wrap items-center gap-1 text-sm">
-                <select
-                    className="rounded-lg bg-surface-muted p-1.5"
-                    aria-label={t("gallery.layout")}
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value)}
-                >
-                    {modes.map((m) => (
-                        <option key={m} value={m}>
-                            {t(`gallery.${m === "grid" ? "tiles" : m}`)}
-                        </option>
-                    ))}
-                </select>
-                <Action
-                    label={t("gallery.download")}
-                    disabled={saving}
-                    onClick={download}
-                >
-                    {saving ? (
-                        <>
-                            <Loader2 size={17} className="animate-spin" />
-                            {t("gallery.reading")}
-                        </>
-                    ) : (
-                        <Download size={17} />
-                    )}
-                </Action>
-                {originalButton ??
-                    (!missing.length && <ArchiveButton images={files} />)}
-            </div>
             {downloadFailed && <p role="alert">{t("gallery.failed")}</p>}
             {expanded &&
                 createPortal(

@@ -34,12 +34,12 @@ beforeEach(() => {
         .mockResolvedValue(new Blob(["example"], { type: "image/png" }));
 });
 describe("native gallery", () => {
-    it("restores the WeChat carousel and exact caption from the saved message", () => {
+    it("restores the WeChat preview and exact caption from the saved message in the unified deck", () => {
         const payload = { ...gallery, layout: "carousel", wechatCaption: "First episode #story" };
         render(<NativeGallery gallery={parseArtifactPayload({ content: JSON.stringify(payload) })} />);
         expect(screen.getByText("gallery.wechatPreview")).toBeInTheDocument();
         expect(screen.getByText(payload.wechatCaption)).toBeInTheDocument();
-        expect(screen.getByRole("combobox")).toHaveValue("carousel");
+        expect(screen.queryByRole("combobox")).toBeNull();
     });
     it("opens live and saved snapshots with no URLs", () => {
         for (const m of [
@@ -49,7 +49,7 @@ describe("native gallery", () => {
             expect(parseArtifactPayload(m)?.id).toBe(gallery.id);
         expect(parseArtifactPayload({ ...gallery, id: "invalid" })).toBeNull();
     });
-    it("switches modes and restores last page without cropping", async () => {
+    it("navigates pages, toggles unified grid view, and restores last page without cropping", async () => {
         const view = render(<NativeGallery gallery={gallery} />);
         expect(await screen.findByAltText("one")).toHaveClass(
             "h-auto",
@@ -57,12 +57,10 @@ describe("native gallery", () => {
         );
         fireEvent.click(screen.getByLabelText("gallery.next"));
         expect(await screen.findByAltText("two")).toBeInTheDocument();
-        for (const mode of ["grid", "scroll", "carousel", "compare", "stack"]) {
-            fireEvent.change(screen.getByRole("combobox"), {
-                target: { value: mode },
-            });
-            expect(screen.getByRole("combobox")).toHaveValue(mode);
-        }
+        fireEvent.click(screen.getByLabelText("gallery.grid"));
+        expect(screen.getByLabelText("gallery.fold")).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText("gallery.fold"));
+        expect(screen.getByLabelText("gallery.grid")).toBeInTheDocument();
         view.unmount();
         render(<NativeGallery gallery={gallery} />);
         expect(await screen.findByAltText("two")).toBeInTheDocument();
@@ -71,7 +69,7 @@ describe("native gallery", () => {
         galleryOriginal.mockRejectedValue(new Error("unavailable"));
         render(<NativeGallery gallery={{ ...gallery, layout: "carousel" }} />);
         await waitFor(() =>
-            expect(screen.getByRole("status")).toBeInTheDocument(),
+            expect(screen.getByText("gallery.unavailable")).toBeInTheDocument(),
         );
         expect(galleryOriginal).toHaveBeenCalledTimes(2);
     });

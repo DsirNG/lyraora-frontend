@@ -4,18 +4,13 @@ import { useTranslation } from "react-i18next";
 import {
     ChevronLeft,
     ChevronRight,
-    Image as ImageIcon,
-    LayoutGrid,
-    Loader2,
-    Maximize2,
-    Layers,
     Minus,
     Plus,
 } from "lucide-react";
 import "./gallery.css";
 import PresentationPreview from "./PresentationPreview";
 import { sameImage } from "./conversationImages";
-import { STACK_MAX_HEIGHT, fitBoundedImageBox } from "./imageBox";
+import UnifiedImageDeck, { ImageLoadingPlaceholder } from "./UnifiedImageDeck";
 
 export function Action({ label, children, onClick, disabled, className = "" }) {
     return (
@@ -100,6 +95,7 @@ export function Stage({
     select,
     large = false,
     zoomable = true,
+    showArrows = true,
     children,
     allowWheel,
     dismiss,
@@ -269,14 +265,9 @@ export function Stage({
                             ) : (
                                 <>
                                     {!isLoaded && !isFailed ? (
-                                        <div
-                                            role="status"
-                                            aria-label={t("gallery.reading")}
-                                            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-muted text-ink-faint animate-pulse"
-                                        >
-                                            <ImageIcon size={28} aria-hidden="true" />
-                                            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                                        </div>
+                                        <ImageLoadingPlaceholder
+                                            label={t("gallery.reading")}
+                                        />
                                     ) : null}
                                     <img
                                         ref={imgRef}
@@ -301,7 +292,7 @@ export function Stage({
                             ))}
                     </div>
                 </div>
-                {images.length > 1 && (
+                {showArrows && images.length > 1 && (
                     <>
                         <Action
                             className={`${overlay} left-2`}
@@ -362,10 +353,6 @@ export function ImageStack({ group, preview }) {
         (current?.width && current?.height
             ? { width: current.width, height: current.height }
             : null);
-    const stackBox = fitBoundedImageBox(
-        currentSize?.width,
-        currentSize?.height,
-    );
     const handleNaturalSize = useCallback((url, size) => {
         if (!url || !size?.width || !size?.height) return;
         setNaturalSizes((prev) =>
@@ -384,91 +371,57 @@ export function ImageStack({ group, preview }) {
         setLocal(item);
         if (open || preview.image) preview.openImage(item);
     }
+    const behindCards = [2, 1]
+        .filter((n) => images.length > n)
+        .map((n) => ({
+            key: `behind-${n}`,
+            content: (
+                <img
+                    alt=""
+                    src={images[(index + n) % images.length].url}
+                    className="size-full object-cover opacity-80"
+                />
+            ),
+        }));
     return (
         <div id={source} className="w-fit max-w-full rounded-2xl">
-            {grid ? (
-                <div className="flex max-h-[min(420px,50vh)] w-[min(86vw,520px)] flex-col rounded-2xl border border-border p-1">
-                    <div className="flex shrink-0 items-center justify-between px-2 text-sm">
-                        <Action
-                            label={t("gallery.fold")}
-                            onClick={() => setGrid(false)}
-                        >
-                            <Layers size={16} />
-                            {images.length}
-                        </Action>
-                        <ArchiveButton images={images} />
-                        <Action
-                            label={t("blog.preview")}
-                            onClick={() => select(current, true)}
-                        >
-                            <Maximize2 size={16} />
-                        </Action>
+            <UnifiedImageDeck
+                count={images.length}
+                index={index}
+                grid={grid}
+                onToggleGrid={setGrid}
+                canPrev={index > 0}
+                canNext={index < images.length - 1}
+                onPrev={() => {
+                    if (index > 0) select(images[index - 1], false);
+                }}
+                onNext={() => {
+                    if (index < images.length - 1) select(images[index + 1], false);
+                }}
+                onExpand={() => select(current, true)}
+                expandLabel={t("blog.preview")}
+                naturalSize={currentSize}
+                behindCards={behindCards}
+                frontCard={
+                    <div className="size-full cursor-zoom-in">
+                        <Stage
+                            images={images}
+                            index={index}
+                            select={select}
+                            showArrows={false}
+                            onNaturalSize={handleNaturalSize}
+                        />
                     </div>
+                }
+                gridHeaderActions={<ArchiveButton images={images} />}
+                gridContent={
                     <Thumbs
                         images={images}
                         current={current}
                         select={(item) => select(item, true)}
                     />
-                </div>
-            ) : (
-                <div className="group relative my-3 w-fit max-w-full pb-3 pr-3">
-                    {[2, 1].map(
-                        (n) =>
-                            images.length > n && (
-                                <div
-                                    key={n}
-                                    aria-hidden="true"
-                                    className={`pointer-events-none absolute inset-0 bottom-3 right-3 overflow-hidden rounded-2xl border border-border/80 bg-surface-muted shadow-sm transition-transform motion-reduce:transition-none ${
-                                        n === 1
-                                            ? "translate-x-1.5 translate-y-1.5 opacity-90 group-hover:translate-x-2 group-hover:translate-y-2"
-                                            : "translate-x-3 translate-y-3 opacity-75 group-hover:translate-x-4 group-hover:translate-y-4"
-                                    }`}
-                                >
-                                    <img
-                                        alt=""
-                                        src={
-                                            images[(index + n) % images.length]
-                                                .url
-                                        }
-                                        className="size-full object-cover opacity-80"
-                                    />
-                                </div>
-                            ),
-                    )}
-                    <div
-                        className="relative flex cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-surface-muted shadow-md transition-[width,height] duration-150"
-                        style={{
-                            width: `min(82vw, ${stackBox.width}px)`,
-                            aspectRatio: stackBox.ratio,
-                            maxHeight: `min(58dvh, ${STACK_MAX_HEIGHT}px)`,
-                        }}
-                    >
-                        <Stage
-                            images={images}
-                            index={index}
-                            select={select}
-                            onNaturalSize={handleNaturalSize}
-                        />
-                        <Action
-                            className="absolute left-3 top-3 whitespace-nowrap bg-black/60 px-3 text-xs text-white backdrop-blur hover:bg-black/80"
-                            label={t("gallery.grid")}
-                            onClick={() => setGrid(true)}
-                        >
-                            <LayoutGrid size={15} />
-                            <span className="tabular-nums">
-                                {index + 1} / {images.length}
-                            </span>
-                        </Action>
-                        <Action
-                            className="absolute right-3 top-3 bg-black/60 text-white backdrop-blur hover:bg-black/80"
-                            label={t("blog.preview")}
-                            onClick={() => select(current, true)}
-                        >
-                            <Maximize2 size={16} />
-                        </Action>
-                    </div>
-                </div>
-            )}
+                }
+            />
             {failed.map((n, i) => (
                 <div key={i}>
                     {t("blog.agentChat.batchImageFailed", { index: n + 1 })}
