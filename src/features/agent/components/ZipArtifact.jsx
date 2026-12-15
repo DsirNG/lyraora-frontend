@@ -21,10 +21,10 @@ function size(n) {
         ? `${(n / 1048576).toFixed(2)} MB`
         : `${Math.ceil(n / 1024)} KB`;
 }
-export default function ZipArtifact({ file }) {
+export default function ZipArtifact({ file, inPanel = false, onOriginalReady }) {
     const { t } = useTranslation();
     const root = useRef(null);
-    const [visible, setVisible] = useState(false);
+    const [visible, setVisible] = useState(inPanel);
     const [archive, setArchive] = useState(null);
     const [failed, setFailed] = useState(false);
     const [attempt, retry] = useState(0);
@@ -90,6 +90,15 @@ export default function ZipArtifact({ file }) {
             setError(true);
         }
     }
+    useEffect(() => {
+        if (!archive?.original || !onOriginalReady) return undefined;
+        const url = URL.createObjectURL(archive.original);
+        onOriginalReady(url);
+        return () => {
+            onOriginalReady(null);
+            URL.revokeObjectURL(url);
+        };
+    }, [archive, onOriginalReady]);
     const originalButton = archive && (
         <button
             type="button"
@@ -104,14 +113,16 @@ export default function ZipArtifact({ file }) {
         <div ref={root} className="my-2 min-w-0 max-w-full">
             {failed ? (
                 <>
-                    <ArtifactCard
-                        payload={{
-                            kind: "document",
-                            name,
-                            entry: name,
-                            files: [file],
-                        }}
-                    />
+                    {!inPanel ? (
+                        <ArtifactCard
+                            payload={{
+                                kind: "document",
+                                name,
+                                entry: name,
+                                files: [file],
+                            }}
+                        />
+                    ) : null}
                     <p role="status" className="text-sm text-ink-muted">
                         {t("gallery.zipError")}{" "}
                         <button
