@@ -1,7 +1,9 @@
+import AdminLoginPage from "./AdminLoginPage";
+import AuthSessionContext from "../context/authSessionContextValue";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import LoginPage from "./LoginPage";
 
 const toastMock = vi.hoisted(() => ({
@@ -10,6 +12,8 @@ const toastMock = vi.hoisted(() => ({
     warning: vi.fn(),
     info: vi.fn(),
 }));
+
+vi.mock("@api", () => ({ isRequestCancelled: () => false }));
 
 vi.mock("@shared/hooks/useToast", () => ({
     useToast: () => toastMock,
@@ -232,5 +236,53 @@ describe("LoginPage dual-column layout", () => {
         expect(
             await screen.findByAltText("auth.login.qrAlt"),
         ).toHaveAttribute("src", "data:image/png;base64,recovered");
+    });
+});
+
+function Landing() {
+    const { pathname, search, hash } = useLocation();
+    return <div>{pathname}{search}{hash}</div>;
+}
+
+function mountAdmin(pathname, sessionStatus = "authenticated") {
+    const from = { pathname, search: "?page=2", hash: "#row" };
+    render(
+        <AuthSessionContext.Provider value={{ sessionStatus, userInfo: { role: "ADMIN" } }}>
+            <MemoryRouter initialEntries={[{ pathname: "/login", state: { from } }]}>
+                <Routes>
+                    <Route path="/login" element={<AdminLoginPage />} />
+                    <Route path="*" element={<Landing />} />
+                </Routes>
+            </MemoryRouter>
+        </AuthSessionContext.Provider>,
+    );
+}
+
+describe("management sign-in", () => {
+    it("restores the admin page including filters and anchor", () => {
+        mountAdmin("/admin/users");
+        expect(screen.getByText("/admin/users?page=2#row")).toBeInTheDocument();
+    });
+    it.each(["/app", "/administrator", "/admin/../app", undefined])("uses the admin home for %s", path => {
+        mountAdmin(path);
+        expect(screen.getByText("/admin")).toBeInTheDocument();
+    });
+    it("keeps alternative methods, prevents repeat submits and allows retry", async () => {
+        const { authService } = await import("../services/authService");
+        mountAdmin("/admin/logs", "anonymous");
+        expect(await screen.findByText("auth.login.adminTitle")).toBeInTheDocument();
+        expect(screen.getByText("auth.login.tabPhone")).toBeInTheDocument();
+        expect(screen.getByText("auth.login.tabEmail")).toBeInTheDocument();
+        expect(screen.queryByText("auth.login.forgotPassword")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("checkbox"));
+        const button = screen.getByRole("button", { name: "auth.login.login" });
+        authService.login.mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce({});
+        fireEvent.submit(button.form);
+        fireEvent.submit(button.form);
+        await waitFor(() => expect(button).toBeEnabled());
+        expect(authService.login).toHaveBeenCalledTimes(1);
+        expect(toastMock.error).toHaveBeenCalledWith("denied");
+        fireEvent.submit(button.form);
+        expect(await screen.findByText("/admin/logs?page=2#row")).toBeInTheDocument();
     });
 });

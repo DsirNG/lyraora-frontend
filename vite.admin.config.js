@@ -42,10 +42,12 @@ export default defineConfig(options => {
                 worker + "\nexport default adminEdge(" + JSON.stringify(site.origin) + "," + JSON.stringify(api.origin) + ");\n" });
             this.emitFile({ type: "asset", fileName: "_routes.json", source:
                 JSON.stringify({ version: 1, include: ["/api/*"], exclude: [] }) });
-            for (const fileName of ["favicon.ico", "theme-bootstrap.js", "_redirects", "_headers", "logo-512.png"]) {
+            for (const fileName of ["favicon.ico", "theme-bootstrap.js", "logo-512.png"]) {
                 this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`./public/${fileName}`, import.meta.url)) });
             }
-            this.emitFile({ type: "asset", fileName: "robots.txt", source: "User-agent: *\nDisallow: /\n" });
+            for (const fileName of ["_headers", "_redirects", "robots.txt"]) {
+                this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`./public-admin/${fileName}`, import.meta.url)) });
+            }
         },
     });
     config.define["import.meta.env.ADMIN_BUILD"] = "true";

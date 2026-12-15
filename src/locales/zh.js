@@ -2156,6 +2156,8 @@ export default {
             identityGateway: "DinQorAI 工作空间",
             brandTagline: "让灵感，自然成篇。",
             register: "注册",
+            adminTitle: "管理端登录",
+            adminHint: "仅限已有管理员账号登录",
             welcomeBack: "欢迎回来",
             registerTitle: "创建账号",
             loginSubtitle: "登录账号，继续使用你的工作空间。",

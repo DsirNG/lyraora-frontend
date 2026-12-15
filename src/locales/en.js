@@ -2201,6 +2201,8 @@ export default {
             identityGateway: "DinQorAI workspace",
             brandTagline: "Give your ideas room to grow.",
             register: "Sign Up",
+            adminTitle: "Admin sign-in",
+            adminHint: "Existing administrator accounts only",
             welcomeBack: "Welcome back",
             registerTitle: "Create your account",
             loginSubtitle: "Sign in to continue to your workspace.",

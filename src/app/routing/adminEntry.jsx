@@ -4,7 +4,7 @@ import { RouteErrorPage } from "@app/update";
 import { LazyPage } from "./RouteElements";
 import { adminRoute } from "./adminRoute";
 
-const Login = lazy(() => import("@features/auth/pages/LoginPage"));
+const Login = lazy(() => import("@features/auth/pages/AdminLoginPage"));
 const Legal = lazy(() => import("@features/auth/pages/LegalDocumentPage"));
 const NotFound = lazy(() => import("@app/errors/NotFoundPage"));
 

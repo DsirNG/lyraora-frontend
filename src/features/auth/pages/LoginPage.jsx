@@ -1,3 +1,4 @@
+import { isRequestCancelled } from "@api";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -77,17 +78,18 @@ const QrSkeletonMatrix = ({ pulse = false }) => (
  * - Right pane: focused single-mode flow (default Phone SMS) with explicit agreement checkbox
  *   shared across Phone / Email Code / Password and sleek bottom quick-switch triggers
  */
-const LoginPage = () => {
+const LoginPage = ({ adminTarget }) => {
+    const management = Boolean(adminTarget);
+    const submitting = useRef(false);
     const navigate = useNavigate();
     const location = useLocation();
     const toast = useToast();
     const { t } = useTranslation();
     const reduceMotion = useReducedMotion();
-    const fromPath = location.state?.from?.pathname || "/";
-    const fromSearch = location.state?.from?.search || "";
+    const destination = adminTarget || `${location.state?.from?.pathname || "/"}${location.state?.from?.search || ""}`;
 
     const [smsConfig, setSmsConfig] = useState(null);
-    const [authMethod, setAuthMethod] = useState("phone");
+    const [authMethod, setAuthMethod] = useState(management ? "password" : "phone");
     const [consent, setConsent] = useState(false);
     const [pendingPhoneBind, setPendingPhoneBind] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -161,7 +163,7 @@ const LoginPage = () => {
                         );
                         if (token?.accessToken) {
                             toast.success(t("auth.login.authSuccess"));
-                            navigate(`${fromPath}${fromSearch}`, {
+                            navigate(destination, {
                                 replace: true,
                             });
                         }
@@ -173,7 +175,7 @@ const LoginPage = () => {
         } catch {
             setQrState({ ticket: "", image: "", status: "error" });
         }
-    }, [fromPath, fromSearch, navigate, stopQrPolling, t, toast]);
+    }, [destination, navigate, stopQrPolling, t, toast]);
 
     useEffect(() => {
         void startQrLogin();
@@ -309,6 +311,8 @@ const LoginPage = () => {
             toast.warning(t("auth.sms.consentRequired"));
             return;
         }
+        if (submitting.current) return;
+        submitting.current = true;
         const loginType = authMethod === "email" ? "code" : "password";
         setLoading(true);
         try {
@@ -324,10 +328,11 @@ const LoginPage = () => {
                 return;
             }
             toast.success(t("auth.login.authSuccess"));
-            navigate(`${fromPath}${fromSearch}`, { replace: true });
+            navigate(destination, { replace: true });
         } catch (err) {
-            toast.error(err.message || t("auth.login.authFailed"));
+            if (!isRequestCancelled(err)) toast.error(err.message || t("auth.login.authFailed"));
         } finally {
+            submitting.current = false;
             setLoading(false);
         }
     };
@@ -372,7 +377,7 @@ const LoginPage = () => {
         ? t("auth.phoneBind.title")
         : showResetPassword
           ? t("auth.login.resetPasswordTitle")
-          : t("auth.login.welcomeBack");
+          : t(management ? "auth.login.adminTitle" : "auth.login.welcomeBack");
 
     const subtitleText = pendingPhoneBind
         ? t("auth.phoneBind.description")
@@ -428,7 +433,7 @@ const LoginPage = () => {
             <header className={styles.topBar}>
                 <Link to="/" aria-label="DinQorAI" className={styles.brand}>
                     <img
-                        src="/assets/workspace/workspace-logo.png"
+                        src={management ? "/logo-512.png" : "/assets/workspace/workspace-logo.png"}
                         alt=""
                         className="h-8 w-8 rounded-lg object-contain"
                     />
@@ -541,7 +546,7 @@ const LoginPage = () => {
                                     <span>
                                         {qrState.status === "CONFIRMED"
                                             ? t("auth.login.qrConfirmed")
-                                            : t("auth.login.qrAutoBindHint")}
+                                            : t(management ? "auth.login.adminHint" : "auth.login.qrAutoBindHint")}
                                     </span>
                                 </div>
 
@@ -606,7 +611,7 @@ const LoginPage = () => {
                                                 t("auth.login.authSuccess"),
                                             );
                                             navigate(
-                                                `${fromPath}${fromSearch}`,
+                                                destination,
                                                 { replace: true },
                                             );
                                         }}
@@ -785,7 +790,7 @@ const LoginPage = () => {
                                                                 ),
                                                             );
                                                             navigate(
-                                                                `${fromPath}${fromSearch}`,
+                                                                destination,
                                                                 {
                                                                     replace: true,
                                                                 },
@@ -934,7 +939,7 @@ const LoginPage = () => {
                                                         )}
 
                                                         <div className="flex h-5 items-center justify-end">
-                                                            {!isEmailCodeFlow ? (
+                                                            {!management && !isEmailCodeFlow ? (
                                                                 <button
                                                                     type="button"
                                                                     onClick={
