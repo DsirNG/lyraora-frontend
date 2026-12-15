@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import {
     ChevronLeft,
     ChevronRight,
+    Image as ImageIcon,
     LayoutGrid,
+    Loader2,
     Maximize2,
     Layers,
     Minus,
@@ -103,12 +105,23 @@ export function Stage({
 }) {
     const { t } = useTranslation();
     const [scale, setScale] = useState(1);
+    const [loadedUrl, setLoadedUrl] = useState("");
+    const [failedUrl, setFailedUrl] = useState("");
+    const imgRef = useRef(null);
     const pinch = useRef(null);
     const drag = useRef(null);
     const wheel = useRef(0);
     const item = images[index];
     const previous = images[index - 1]?.url;
     const next = images[index + 1]?.url;
+    const isLoaded = Boolean(item?.url && loadedUrl === item.url);
+    const isFailed = Boolean(item?.url && failedUrl === item.url);
+    useEffect(() => {
+        const el = imgRef.current;
+        if (el && item?.url && el.complete && el.naturalWidth > 0) {
+            setLoadedUrl(item.url);
+        }
+    }, [item?.url]);
     useEffect(() => {
         if (!large) return;
         for (const src of [previous, next])
@@ -135,7 +148,7 @@ export function Stage({
     return (
         <>
             <div
-                className={`relative min-h-0 overflow-hidden rounded-2xl ${large ? "flex-1 bg-surface-muted" : "max-w-full"}`}
+                className={`relative min-h-0 overflow-hidden rounded-2xl ${large ? "flex-1 bg-surface-muted" : "size-full bg-surface-muted"}`}
                 onWheel={(e) => {
                     if (
                         large &&
@@ -161,7 +174,7 @@ export function Stage({
                 }}
             >
                 <div
-                    className={`${large ? "absolute inset-0" : "relative"} select-none ${scale === 1 ? (large ? "touch-none overflow-hidden" : "touch-pan-y overflow-hidden") : "touch-none overflow-auto"}`}
+                    className={`${large ? "absolute inset-0" : "relative size-full"} select-none ${scale === 1 ? (large ? "touch-none overflow-hidden" : "touch-pan-y overflow-hidden") : "touch-none overflow-auto"}`}
                     onTouchStart={(e) => {
                         if (large && zoomable && e.touches.length === 2) {
                             drag.current = null;
@@ -238,7 +251,7 @@ export function Stage({
                                   }
                                 : undefined
                         }
-                        className="pointer-events-none motion-safe:animate-[galleryEnter_220ms_ease-out]"
+                        className={`pointer-events-none motion-safe:animate-[galleryEnter_220ms_ease-out] ${large ? "" : "relative flex size-full items-center justify-center"}`}
                     >
                         {children ??
                             (large ? (
@@ -248,11 +261,26 @@ export function Stage({
                                     className="size-full"
                                 />
                             ) : (
-                                <img
-                                    src={item.url}
-                                    alt={item.title || t("blog.preview")}
-                                    className="block h-auto max-h-[min(66dvh,560px)] w-auto max-w-full"
-                                />
+                                <>
+                                    {!isLoaded && !isFailed ? (
+                                        <div
+                                            role="status"
+                                            aria-label={t("gallery.reading")}
+                                            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-muted text-ink-faint animate-pulse"
+                                        >
+                                            <ImageIcon size={28} aria-hidden="true" />
+                                            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                                        </div>
+                                    ) : null}
+                                    <img
+                                        ref={imgRef}
+                                        src={item.url}
+                                        alt={item.title || t("blog.preview")}
+                                        onLoad={() => setLoadedUrl(item.url)}
+                                        onError={() => setFailedUrl(item.url)}
+                                        className={`block h-auto max-h-full w-auto max-w-full object-contain transition-opacity duration-200 ${isLoaded ? "opacity-100" : "opacity-0"}`}
+                                    />
+                                </>
                             ))}
                     </div>
                 </div>
@@ -348,29 +376,41 @@ export function ImageStack({ group, preview }) {
                     />
                 </div>
             ) : (
-                <div className="group relative my-3 ml-2 w-fit max-w-[min(94%,520px)]">
+                <div className="group relative my-3 w-[min(82vw,360px)] max-w-[360px] pb-3 pr-3">
                     {[2, 1].map(
                         (n) =>
                             images.length > n && (
-                                <img
+                                <div
                                     key={n}
-                                    alt=""
-                                    src={
-                                        images[(index + n) % images.length].url
-                                    }
-                                    className={`absolute inset-0 size-full rounded-2xl object-cover shadow-md transition-transform motion-reduce:transition-none ${n === 1 ? "rotate-3 group-hover:rotate-6" : "-rotate-3 group-hover:-rotate-6"}`}
-                                />
+                                    aria-hidden="true"
+                                    className={`pointer-events-none absolute inset-0 bottom-3 right-3 overflow-hidden rounded-2xl border border-border/80 bg-surface-muted shadow-sm transition-transform motion-reduce:transition-none ${
+                                        n === 1
+                                            ? "translate-x-1.5 translate-y-1.5 opacity-90 group-hover:translate-x-2 group-hover:translate-y-2"
+                                            : "translate-x-3 translate-y-3 opacity-75 group-hover:translate-x-4 group-hover:translate-y-4"
+                                    }`}
+                                >
+                                    <img
+                                        alt=""
+                                        src={
+                                            images[(index + n) % images.length]
+                                                .url
+                                        }
+                                        className="size-full object-cover opacity-80"
+                                    />
+                                </div>
                             ),
                     )}
-                    <div className="relative flex w-fit max-w-full cursor-zoom-in rounded-2xl shadow-md">
+                    <div className="relative flex aspect-square max-h-[min(56dvh,360px)] w-full max-w-[360px] cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-surface-muted shadow-md">
                         <Stage images={images} index={index} select={select} />
                         <Action
-                            className="absolute left-3 top-3 bg-black/60 px-3 text-xs text-white backdrop-blur hover:bg-black/80"
+                            className="absolute left-3 top-3 whitespace-nowrap bg-black/60 px-3 text-xs text-white backdrop-blur hover:bg-black/80"
                             label={t("gallery.grid")}
                             onClick={() => setGrid(true)}
                         >
                             <LayoutGrid size={15} />
-                            {index + 1} / {images.length}
+                            <span className="tabular-nums">
+                                {index + 1} / {images.length}
+                            </span>
                         </Action>
                         <Action
                             className="absolute right-3 top-3 bg-black/60 text-white backdrop-blur hover:bg-black/80"

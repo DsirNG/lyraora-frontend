@@ -15,6 +15,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Download,
+    Image as ImageIcon,
     Loader2,
     LayoutGrid,
     Maximize2,
@@ -46,6 +47,11 @@ function Photo({ readPage, page, className, onOpen, behind = false }) {
     const direct = !attempt && (source?.url || source?.publicUrl);
 
     const [dimensions, setDimensions] = useState(null);
+    const [imgLoaded, setImgLoaded] = useState(false);
+    const activeSrc = direct || src;
+    useEffect(() => {
+        setImgLoaded(false);
+    }, [activeSrc]);
     useEffect(() => {
         if (typeof IntersectionObserver === "undefined") return;
         const observer = new IntersectionObserver(
@@ -121,29 +127,45 @@ function Photo({ readPage, page, className, onOpen, behind = false }) {
                         </button>
                     </div>
                 )
-            ) : !visible && dimensions ? null : (direct || src) && visible ? (
-                <img
-                    src={direct || src}
-                    draggable={false}
-                    alt={behind ? "" : page.caption || t("gallery.page", { n })}
-                    className={
-                        behind
-                            ? "size-full object-cover"
-                            : "block h-auto w-auto max-w-full"
-                    }
-                    style={{ maxHeight: "inherit" }}
-                    onLoad={(event) => {
-                        const { width, height } =
-                            event.currentTarget.getBoundingClientRect();
-                        if (width && height) setDimensions({ width, height });
-                    }}
-                    onError={() => {
-                        setSrc("");
-                        if (!attempt) setAttempt(1);
-                        else setFailed(true);
-                    }}
-                    onClick={onOpen}
-                />
+            ) : !visible && dimensions ? null : activeSrc && visible ? (
+                <>
+                    {!behind && !imgLoaded ? (
+                        <div className="gallery-loading absolute inset-0 grid place-items-center bg-surface-muted text-ink-faint animate-pulse">
+                            <div className="flex flex-col items-center gap-1.5">
+                                <ImageIcon size={24} aria-hidden="true" />
+                                <Loader2
+                                    size={16}
+                                    aria-label={t("gallery.page", { n })}
+                                    className="animate-spin"
+                                />
+                            </div>
+                        </div>
+                    ) : null}
+                    <img
+                        src={activeSrc}
+                        draggable={false}
+                        alt={behind ? "" : page.caption || t("gallery.page", { n })}
+                        className={
+                            behind
+                                ? "size-full object-cover"
+                                : `block h-auto max-h-full w-auto max-w-full object-contain transition-opacity duration-200 ${imgLoaded ? "opacity-100" : "opacity-0"}`
+                        }
+                        style={{ maxHeight: "inherit" }}
+                        onLoad={(event) => {
+                            setImgLoaded(true);
+                            const { width, height } =
+                                event.currentTarget.getBoundingClientRect();
+                            if (width && height) setDimensions({ width, height });
+                        }}
+                        onError={() => {
+                            setImgLoaded(false);
+                            setSrc("");
+                            if (!attempt) setAttempt(1);
+                            else setFailed(true);
+                        }}
+                        onClick={onOpen}
+                    />
+                </>
             ) : (
                 <div className="gallery-loading grid place-items-center bg-surface-muted text-ink-muted">
                     {!behind && (
@@ -356,7 +378,13 @@ export default function NativeGallery({ gallery, originalButton }) {
         return (
             <div
                 tabIndex={0}
-                className={`relative isolate touch-pan-y touch-pinch-zoom ${full ? "size-full" : "my-3 ml-2 w-fit max-w-[95%]"}`}
+                className={`relative isolate touch-pan-y touch-pinch-zoom ${
+                    full
+                        ? "size-full"
+                        : mode === "stack"
+                          ? "group my-3 w-[min(82vw,360px)] max-w-[360px] pb-3 pr-3"
+                          : "my-3 w-fit max-w-[min(92%,420px)]"
+                }`}
                 onKeyDown={(e) => {
                     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                         e.preventDefault();
@@ -390,7 +418,11 @@ export default function NativeGallery({ gallery, originalButton }) {
                                     key={pages[(i + n) % pages.length].position}
                                     readPage={readPage}
                                     page={pages[(i + n) % pages.length]}
-                                    className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl shadow-md ${n === 1 ? "rotate-2" : "-rotate-2"}`}
+                                    className={`pointer-events-none absolute inset-0 bottom-3 right-3 -z-10 overflow-hidden rounded-2xl border border-border/80 bg-surface-muted shadow-sm transition-transform motion-reduce:transition-none ${
+                                        n === 1
+                                            ? "translate-x-1.5 translate-y-1.5 opacity-90 group-hover:translate-x-2 group-hover:translate-y-2"
+                                            : "translate-x-3 translate-y-3 opacity-75 group-hover:translate-x-4 group-hover:translate-y-4"
+                                    }`}
                                 />
                             ),
                     )}
@@ -400,7 +432,9 @@ export default function NativeGallery({ gallery, originalButton }) {
                             ? "grid grid-cols-2 items-center gap-1"
                             : full
                               ? "size-full"
-                              : "w-fit max-w-full"
+                              : mode === "stack"
+                                ? "relative aspect-square max-h-[min(56dvh,360px)] w-full max-w-[360px]"
+                                : "w-fit max-w-full"
                     }
                 >
                     {pages.slice(i, i + step).map((page) => (
@@ -411,20 +445,26 @@ export default function NativeGallery({ gallery, originalButton }) {
                             onOpen={
                                 full ? undefined : () => open(page.position - 1)
                             }
-                            className={`gallery-frame max-w-full overflow-hidden motion-safe:animate-[galleryEnter_220ms_ease-out] ${full ? "gallery-expanded size-full" : "w-fit max-h-[min(70dvh,600px)] cursor-zoom-in rounded-2xl shadow"}`}
+                            className={`gallery-frame relative flex max-w-full items-center justify-center overflow-hidden bg-surface-muted motion-safe:animate-[galleryEnter_220ms_ease-out] ${
+                                full
+                                    ? "gallery-expanded size-full"
+                                    : mode === "stack"
+                                      ? "size-full cursor-zoom-in rounded-2xl border border-border/70 shadow-md"
+                                      : "max-h-[min(56dvh,420px)] max-w-[min(86vw,420px)] cursor-zoom-in rounded-2xl border border-border/70 shadow"
+                            }`}
                         />
                     ))}
                 </div>
                 <Action
                     label={t("gallery.grid")}
-                    className={`${overlay} left-2 top-2 text-xs`}
+                    className={`${overlay} left-2 top-2 whitespace-nowrap text-xs`}
                     onClick={() => {
                         if (full) close();
                         setMode("grid");
                     }}
                 >
                     <LayoutGrid size={16} />
-                    <span aria-live="polite">
+                    <span aria-live="polite" className="tabular-nums">
                         {i + 1}
                         {pair && pages[i + 1] ? `–${i + 2}` : ""}/{pages.length}
                     </span>
