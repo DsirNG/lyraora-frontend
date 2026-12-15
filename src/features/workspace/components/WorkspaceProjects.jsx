@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+    BookOpen,
     ChevronDown,
     ChevronRight,
     Folder,
@@ -152,6 +153,7 @@ export default function WorkspaceProjects({
     moving,
     onClose,
     onNew,
+    onOpenKnowledge,
     renderSession,
 }) {
     const { t } = useTranslation();
@@ -215,6 +217,26 @@ export default function WorkspaceProjects({
                                 <Folder size={15} className="shrink-0" />
                                 <span className="truncate">{p.name}</span>
                             </button>
+                            {onOpenKnowledge ? (
+                                <button
+                                    type="button"
+                                    className={iconButton}
+                                    title={t("workspace.projects.kb.openIn", {
+                                        name: p.name,
+                                    })}
+                                    aria-label={t("workspace.projects.kb.openIn", {
+                                        name: p.name,
+                                    })}
+                                    onClick={() =>
+                                        onOpenKnowledge({
+                                            projectId: p.id,
+                                            projectName: p.name,
+                                        })
+                                    }
+                                >
+                                    <BookOpen size={14} />
+                                </button>
+                            ) : null}
                             <button
                                 type="button"
                                 className={iconButton}

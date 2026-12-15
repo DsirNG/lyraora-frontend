@@ -12,6 +12,7 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
+import { BookOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
@@ -24,6 +25,7 @@ import {
     useAgentConversation,
     AgentImagesPage,
     HotTopicsPage,
+    ProjectKnowledgePanel,
 } from "@features/agent";
 import {
     BlogManagePage,
@@ -34,6 +36,7 @@ import {
 import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
+import Drawer from "@shared/ui/overlays/Drawer";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceMobileTabBar from "./components/WorkspaceMobileTabBar";
 import WorkspaceShell from "./components/WorkspaceShell";
@@ -104,6 +107,30 @@ const WorkspaceLayoutInner = () => {
         String(agent.conversation?.id) === conversationId ? agent.conversation.projectId : null));
     const projects = useWorkspaceProjects(chatEnabled, activeProjectId, agent.moveConversation);
     const activeProject = projects.items.find(item => item.id === activeProjectId);
+    const [projectKnowledge, setProjectKnowledge] = useState(null);
+
+    const openProjectKnowledge = useCallback(
+        (target = {}) => {
+            const targetProjectId = target?.projectId ?? activeProject?.id;
+            if (!targetProjectId) return;
+            const targetProjectName =
+                target?.projectName ??
+                projects.items.find((item) => item.id === targetProjectId)?.name ??
+                activeProject?.name ??
+                "";
+            setProjectKnowledge({
+                projectId: targetProjectId,
+                projectName: targetProjectName,
+                path: target?.path || null,
+                version: target?.version || null,
+            });
+        },
+        [activeProject?.id, activeProject?.name, projects.items],
+    );
+
+    const closeProjectKnowledge = useCallback(() => {
+        setProjectKnowledge(null);
+    }, []);
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -336,6 +363,7 @@ const WorkspaceLayoutInner = () => {
                         activeConversationId={conversationId}
                         projects={projects}
                         onProjectChat={handleProjectChat}
+                        onOpenProjectKnowledge={openProjectKnowledge}
                         onNewConversation={handleNewConversation}
                         onSelectConversation={handleSelectConversation}
                         onTogglePin={handleTogglePin}
@@ -378,6 +406,21 @@ const WorkspaceLayoutInner = () => {
                         {activeProject ? (
                             <div className="flex shrink-0 items-center justify-center gap-2 border-b border-border-subtle px-4 py-2 text-caption text-ink-secondary">
                                 <span className="truncate">{t("workspace.projects.current", { name: activeProject.name })}</span>
+                                <button
+                                    type="button"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 font-medium text-accent transition-colors hover:bg-surface-hover"
+                                    onClick={() =>
+                                        projectKnowledge?.projectId === activeProject.id && !projectKnowledge?.path
+                                            ? closeProjectKnowledge()
+                                            : openProjectKnowledge({
+                                                  projectId: activeProject.id,
+                                                  projectName: activeProject.name,
+                                              })
+                                    }
+                                >
+                                    <BookOpen size={13} />
+                                    <span>{t("workspace.projects.kb.open")}</span>
+                                </button>
                                 <button type="button" className="shrink-0 text-brand-fg" onClick={() => conversationId ? handleProjectChat(activeProject.id) : handleNewConversation()}>
                                     {t(conversationId ? "workspace.projects.newChat" : "workspace.projects.outside")}
                                 </button>
@@ -385,7 +428,19 @@ const WorkspaceLayoutInner = () => {
                         ) : null}
                         {draftProject !== null && !activeProject ? (
                             projects.loading ? <LoadingSpinner /> : <button type="button" className="m-auto text-caption text-brand-fg" onClick={handleNewConversation}>{t("workspace.projects.unavailable")}</button>
-                        ) : <Outlet key={draftProject ?? "chat"} context={{ ...agent, plugins }} />}
+                        ) : (
+                            <Outlet
+                                key={draftProject ?? "chat"}
+                                context={{
+                                    ...agent,
+                                    plugins,
+                                    activeProject,
+                                    projectKnowledge,
+                                    openProjectKnowledge,
+                                    closeProjectKnowledge,
+                                }}
+                            />
+                        )}
                     </div>
                 ) : null}
                 {secondaryView ? (
@@ -394,6 +449,31 @@ const WorkspaceLayoutInner = () => {
                     </div>
                 ) : null}
             </WorkspaceShell>
+
+            <Drawer
+                isOpen={Boolean(!isChatOnlyView && projectKnowledge)}
+                onClose={closeProjectKnowledge}
+                side="right"
+                width="max-w-4xl"
+                bodyScrollable={false}
+                hideCloseButton
+            >
+                {!isChatOnlyView && projectKnowledge ? (
+                    <ProjectKnowledgePanel
+                        key={`drawer-pkb-${projectKnowledge.projectId}`}
+                        projectId={projectKnowledge.projectId}
+                        projectName={projectKnowledge.projectName}
+                        initialPath={projectKnowledge.path}
+                        initialVersion={projectKnowledge.version}
+                        conversationId={conversationId}
+                        onClose={closeProjectKnowledge}
+                        onOpenConversation={(cid) => {
+                            closeProjectKnowledge();
+                            navigate(`/app/${cid}`);
+                        }}
+                    />
+                ) : null}
+            </Drawer>
 
             <ProfileModal
                 open={settingsOpen}

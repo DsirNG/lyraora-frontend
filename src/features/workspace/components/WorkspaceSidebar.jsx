@@ -249,6 +249,7 @@ const WorkspaceSidebar = ({
     onRenameConversation,
     projects,
     onProjectChat,
+    onOpenProjectKnowledge,
     chatEnabled = true,
 }) => {
     const { t } = useTranslation();
@@ -949,6 +950,7 @@ const WorkspaceSidebar = ({
                     {projects ? <WorkspaceProjects
                         projects={projects} sessions={sessions} moving={moving} onClose={() => setMoving(null)}
                         onNew={(id) => { onProjectChat(id); if (!historyPinned) setHistoryOpen(false); }}
+                        onOpenKnowledge={onOpenProjectKnowledge ? (target) => { onOpenProjectKnowledge(target); if (!historyPinned) setHistoryOpen(false); } : undefined}
                         renderSession={(session) => <SessionRow key={session.id} session={session}
                             active={activeView === null && String(activeConversationId) === String(session.id)}
                             hovered={String(hoveredSessionId) === String(session.id)} onHoverStart={() => setHoveredSessionId(session.id)}

@@ -29,6 +29,33 @@ export const agentConversationService = {
     projects: (page, signal) => get("/api/agent/projects", undefined, { params: { page }, signal, dedupe: false, _silent: true }),
     createProject: (name) => post("/api/agent/projects", { name }, { dedupe: false, _silent: true }),
     moveProject: (id, from, to) => put(`${BASE}/${id}/project`, { from, to }, { dedupe: false, _silent: true, _skipRetry: true }),
+    getProjectKnowledge: (projectId, config = {}) =>
+        get(`/api/agent/projects/${projectId}/knowledge`, undefined, {
+            dedupe: false,
+            _silent: true,
+            ...config,
+        }),
+    getProjectDocument: (projectId, path, version, config = {}) =>
+        get(`/api/agent/projects/${projectId}/documents`, undefined, {
+            params: version ? { path, version } : { path },
+            dedupe: false,
+            _silent: true,
+            ...config,
+        }),
+    saveProjectDocument: (projectId, payload, config = {}) =>
+        put(`/api/agent/projects/${projectId}/documents`, payload, {
+            dedupe: false,
+            _silent: true,
+            _skipRetry: true,
+            ...config,
+        }),
+    reviewProjectDocument: (projectId, payload, config = {}) =>
+        post(`/api/agent/projects/${projectId}/documents/review`, payload, {
+            dedupe: false,
+            _silent: true,
+            _skipRetry: true,
+            ...config,
+        }),
     /** 上传一个待随消息发送的图片或文档。 */
     uploadAttachment: (file, onProgress, config) =>
         upload(`${BASE}/attachments`, file, {

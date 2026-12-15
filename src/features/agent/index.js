@@ -10,6 +10,7 @@ export { default as AdminMcpServersPanel } from "./components/AdminMcpServersPan
 export { default as PluginGallery } from "./components/PluginGallery";
 export { default as PluginDetail } from "./components/PluginDetail";
 export { default as PluginIcon } from "./components/PluginIcon";
+export { default as ProjectKnowledgePanel } from "./components/ProjectKnowledgePanel";
 export { adminMcpService } from "./services/agentMcpService";
 export {
     getAgentConfig,

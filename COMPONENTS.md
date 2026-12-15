@@ -186,6 +186,7 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
   mode while retaining the user mode reading width.
 
 - `AgentDocumentPreviewPanel`（agent 内部）：聊天文档附件复用右侧预览尺寸；按附件 ID 从已鉴权 API 读取字节并创建本地 Blob；DOCX 懒加载 docx-preview 转 HTML，在 sandbox iframe 内隔离样式和链接；普通 PDF 内嵌预览、文本以纯文本呈现，旧版 DOC 提供原件下载；下载始终保留原件，转换失败可重试，关闭释放 Blob URL，提供下载、关闭与 Escape；切换附件取消旧请求，切换会话清空。图片预览上下文同时协调文档，避免预览面板叠加。
+- `ProjectKnowledgePanel`（`src/features/agent/components/ProjectKnowledgePanel.jsx`，经 `@features/agent` 导出）：项目知识库可视化目录树与文档审阅面板。在聊天页作为右侧可拖拽分栏展示，非聊天子视图回退右侧 `Drawer`；从侧边栏项目行、聊天顶部当前项目条和对话内 `projectDocument` 结果卡片三处打开。按 `/` 折叠渲染文档树、历史附件与图集，支持 Markdown 正文预览、历史版本切换、新建/编辑提案、一键确认/锁定/解除锁定，并自动解析文档表格与正文中的本人素材 ID（`assetId`）展示关联素材缩略图与大图预览。
 
 
 ## 管理台内部设置表单

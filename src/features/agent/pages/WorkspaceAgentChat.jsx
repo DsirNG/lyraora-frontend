@@ -41,6 +41,8 @@ import { normalizePresentationId } from "../components/presentation";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
+import ProjectKnowledgePanel from "../components/ProjectKnowledgePanel";
+import { ProjectKnowledgeOpenerContext } from "../components/projectKnowledgeTree";
 import { conversationImages } from "../components/conversationImages";
 import { GalleryEntry, AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
@@ -86,11 +88,27 @@ const clampSidePanelWidth = (pct, containerWidth) => {
 };
 
 const WorkspaceAgentChatContent = () => {
-    const { image, file, artifact: previewArtifact, post: previewPost, openPost } = useAgentImagePreview();
+    const { image, file, artifact: previewArtifact, post: previewPost, openPost, openFile, openImage, openArtifact } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
-    const { plugins = [] } = agent;
+    const {
+        plugins = [],
+        projectKnowledge = null,
+        openProjectKnowledge,
+        closeProjectKnowledge,
+    } = agent;
+    const handleOpenProjectKnowledgeFromChat = useCallback(
+        (target) => {
+            if (!openProjectKnowledge) return;
+            openImage(null);
+            openFile(null);
+            openArtifact(null);
+            openPost(null);
+            openProjectKnowledge(target);
+        },
+        [openArtifact, openFile, openImage, openPost, openProjectKnowledge],
+    );
     const { conversationId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedBlogTaskId = searchParams.get("blogTaskId");
@@ -584,12 +602,21 @@ const WorkspaceAgentChatContent = () => {
     const hasPresentationPanel = Boolean(
         normalizePresentationId(searchParams.get("presentation")),
     );
+    const hasProjectKnowledgePanel = Boolean(
+        projectKnowledge &&
+            !image &&
+            !file &&
+            !previewArtifact &&
+            !previewPost &&
+            !hasPresentationPanel,
+    );
     const hasArticlePanel = Boolean(
         blogTaskId &&
             !image &&
             !file &&
             !previewArtifact &&
             !previewPost &&
+            !hasProjectKnowledgePanel &&
             !searchParams.has("presentation"),
     );
     const hasSidePanel = Boolean(
@@ -598,6 +625,7 @@ const WorkspaceAgentChatContent = () => {
             file ||
             image ||
             hasPresentationPanel ||
+            hasProjectKnowledgePanel ||
             hasArticlePanel,
     );
 
@@ -729,6 +757,7 @@ const WorkspaceAgentChatContent = () => {
                 confirmText={t("blog.agentChat.editConfirmSend")}
             />
             {/* Main Chat Content Area */}
+            <ProjectKnowledgeOpenerContext.Provider value={openProjectKnowledge ? handleOpenProjectKnowledgeFromChat : null}>
             <GallerySources.Provider value={gallery.images}><main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
                 {workspaceView === "chat" && gallery.images.length > 0 && <GalleryEntry images={gallery.images} />}
                 {workspaceView !== "chat" ? (
@@ -987,7 +1016,37 @@ const WorkspaceAgentChatContent = () => {
                 <AgentPresentationDialog />
             )}
             <AnimatePresence>
-                {hasArticlePanel ? (
+                {hasProjectKnowledgePanel ? (
+                    <motion.aside
+                        key={`pkb-${projectKnowledge.projectId}`}
+                        initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                        aria-label={t("workspace.projects.kb.panelTitle")}
+                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
+                    >
+                        <ProjectKnowledgePanel
+                            projectId={projectKnowledge.projectId}
+                            projectName={projectKnowledge.projectName}
+                            initialPath={projectKnowledge.path}
+                            initialVersion={projectKnowledge.version}
+                            conversationId={conversationId}
+                            refreshToken={visibleWorkspaceResults.length}
+                            onClose={closeProjectKnowledge}
+                            onPreviewFile={openFile}
+                            onOpenConversation={(cid) => navigate(`/app/${cid}`)}
+                            onInsertAssetRef={(tag) => {
+                                setInput((prev) =>
+                                    prev ? `${prev.trimEnd()} ${tag}` : tag,
+                                );
+                                requestAnimationFrame(() =>
+                                    textareaRef.current?.focus(),
+                                );
+                            }}
+                        />
+                    </motion.aside>
+                ) : hasArticlePanel ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
@@ -1280,13 +1339,18 @@ const WorkspaceAgentChatContent = () => {
                     ) : null}
                 </div>
             </Modal>
+            </ProjectKnowledgeOpenerContext.Provider>
         </div>
     );
 };
 
 const WorkspaceAgentChat = () => {
     const { conversationId } = useParams();
-    return <AgentImagePreviewProvider key={conversationId}><WorkspaceAgentChatContent /></AgentImagePreviewProvider>;
+    return (
+        <AgentImagePreviewProvider key={conversationId}>
+            <WorkspaceAgentChatContent />
+        </AgentImagePreviewProvider>
+    );
 };
 
 export default WorkspaceAgentChat;
