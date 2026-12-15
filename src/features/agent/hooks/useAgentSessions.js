@@ -5,8 +5,19 @@ import {
 } from "../services/agentConversationService";
 import { isAbortError } from "../utils/conversationState";
 
-const SESSIONS_POLL_INTERVAL_MS = 5000;
+export const SESSIONS_POLL_INTERVAL_MS = 25000;
 const SESSIONS_PAGE_SIZE = 30;
+
+const sortSessions = (list) =>
+    [...list].sort((a, b) => {
+        const pinDiff =
+            Number(Boolean(b?.isPinned)) - Number(Boolean(a?.isPinned));
+        if (pinDiff !== 0) return pinDiff;
+        const timeDiff =
+            Date.parse(b?.updatedAt || "") - Date.parse(a?.updatedAt || "");
+        if (Number.isFinite(timeDiff) && timeDiff !== 0) return timeDiff;
+        return Number(b?.id || 0) - Number(a?.id || 0);
+    });
 
 const mergeFirstPage = (current, firstPage) => {
     const firstPageIds = new Set(firstPage.map((item) => String(item.id)));
@@ -33,7 +44,10 @@ const appendUniqueSessions = (current, nextPage) => {
  * 会话列表的生命周期与当前会话流式状态无关：列表可以在离开当前会话后继续刷新，
  * 也负责已读、置顶和列表中的乐观状态。把它独立出来，避免主对话 Hook 同时管理两套状态机。
  */
-export const useAgentSessions = ({ enabled = true } = {}) => {
+export const useAgentSessions = ({
+    enabled = true,
+    activeRunningId = null,
+} = {}) => {
     const [sessions, setSessions] = useState([]);
     const [sessionsLoading, setSessionsLoading] = useState(enabled);
     const [sessionsHasMore, setSessionsHasMore] = useState(false);
@@ -78,7 +92,10 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
                 setSessionsLoadError(false);
             }
         } catch (error) {
-            if (!isAbortError(error) && requestId === sessionsRequestRef.current) {
+            if (
+                !isAbortError(error) &&
+                requestId === sessionsRequestRef.current
+            ) {
                 if (!quiet) setSessionsLoadError(true);
             }
         } finally {
@@ -109,13 +126,18 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
             });
             const result = normalizeAgentConversationPage(response);
             if (requestId !== sessionsRequestRef.current) return false;
-            setSessions((current) => appendUniqueSessions(current, result.items));
+            setSessions((current) =>
+                appendUniqueSessions(current, result.items),
+            );
             sessionsPageRef.current = result.page || page;
             sessionsHasMoreRef.current = result.hasMore;
             setSessionsHasMore(result.hasMore);
             return true;
         } catch (error) {
-            if (!isAbortError(error) && requestId === sessionsRequestRef.current)
+            if (
+                !isAbortError(error) &&
+                requestId === sessionsRequestRef.current
+            )
                 setSessionsLoadMoreError(true);
             return false;
         } finally {
@@ -198,17 +220,34 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
     const markSessionRunning = useCallback((id) => {
         const key = String(id);
         setSessions((current) =>
-            current.map((session) =>
-                String(session.id) === key
-                    ? {
-                          ...session,
-                          status: "running",
-                          unread: false,
-                          updatedAt: new Date().toISOString(),
-                      }
-                    : session,
+            sortSessions(
+                current.map((session) =>
+                    String(session.id) === key
+                        ? {
+                              ...session,
+                              status: "running",
+                              unread: false,
+                              updatedAt: new Date().toISOString(),
+                          }
+                        : session,
+                ),
             ),
         );
+    }, []);
+
+    /** 用详情接口已拿到的会话快照同步列表项，避免当前会话收口、改名或移项目后再全量刷一次列表。 */
+    const syncSession = useCallback((snapshot) => {
+        if (snapshot?.id == null) return;
+        const key = String(snapshot.id);
+        setSessions((current) => {
+            let matched = false;
+            const updated = current.map((session) => {
+                if (String(session.id) !== key) return session;
+                matched = true;
+                return { ...session, ...snapshot };
+            });
+            return matched ? sortSessions(updated) : current;
+        });
     }, []);
 
     useEffect(() => {
@@ -228,12 +267,18 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
         };
     }, [enabled, loadSessions]);
 
-    // 有会话在执行时轮询列表：离开该会话后仍能看到转圈变蓝点；全部收口后自动停。
-    const hasRunningSession = enabled && sessions.some(
-        (session) => session.status === "running",
-    );
+    // 仅当存在「后台」执行中的会话时才低频轮询列表：当前正在前台接收 SSE 流的会话由自身的流和收口快照直接同步。
+    const activeRunningKey =
+        activeRunningId == null ? "" : String(activeRunningId);
+    const hasBackgroundRunningSession =
+        enabled &&
+        sessions.some(
+            (session) =>
+                session.status === "running" &&
+                String(session.id) !== activeRunningKey,
+        );
     useEffect(() => {
-        if (!hasRunningSession) return undefined;
+        if (!hasBackgroundRunningSession) return undefined;
         const refresh = () => {
             if (document.visibilityState !== "hidden")
                 loadSessions({ quiet: true });
@@ -244,7 +289,7 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
             window.clearInterval(timer);
             document.removeEventListener("visibilitychange", refresh);
         };
-    }, [hasRunningSession, loadSessions]);
+    }, [hasBackgroundRunningSession, loadSessions]);
 
     return {
         sessions,
@@ -259,5 +304,6 @@ export const useAgentSessions = ({ enabled = true } = {}) => {
         markConversationRead,
         setConversationPinned,
         markSessionRunning,
+        syncSession,
     };
 };

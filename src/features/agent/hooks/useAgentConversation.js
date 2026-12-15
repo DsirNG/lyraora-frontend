@@ -13,7 +13,10 @@ import {
 } from "../utils/conversationState";
 import { useAgentConversationLive } from "./useAgentConversationLive";
 import { useAgentSessions } from "./useAgentSessions";
-import { isReplayedCard, restoreResultMessages } from "../components/resultCardModel";
+import {
+    isReplayedCard,
+    restoreResultMessages,
+} from "../components/resultCardModel";
 
 const MAX_RECONNECT_DELAY_MS = 5000;
 
@@ -21,14 +24,17 @@ const MAX_RECONNECT_DELAY_MS = 5000;
 // Match durable reasoning rows one occurrence at a time, never across turns.
 function projectReplay(rows, steps, durations) {
     if (!rows.length || !steps.length) return { steps, durations };
-    const reasoning = rows.filter(row => row.kind === "thought" || row.kind === "reflection");
-    const answered = rows.some(row => row.kind === "answer");
+    const reasoning = rows.filter(
+        (row) => row.kind === "thought" || row.kind === "reflection",
+    );
+    const answered = rows.some((row) => row.kind === "answer");
     let matched = 0;
     let thought = 0;
     const visibleDurations = [];
-    const visible = steps.filter(step => {
+    const visible = steps.filter((step) => {
         if (step.type === "thought" || step.type === "reflection") {
-            const duration = step.type === "thought" ? durations[thought++] : null;
+            const duration =
+                step.type === "thought" ? durations[thought++] : null;
             const row = reasoning[matched];
             if (row?.kind === step.type && row.content === step.content) {
                 matched++;
@@ -37,7 +43,8 @@ function projectReplay(rows, steps, durations) {
             if (step.type === "thought") visibleDurations.push(duration);
             return true;
         }
-        if (step.type === "answer" || step.type === "answer_delta") return !answered;
+        if (step.type === "answer" || step.type === "answer_delta")
+            return !answered;
         return !isReplayedCard(rows, step);
     });
     return { steps: visible, durations: visibleDurations };
@@ -45,7 +52,11 @@ function projectReplay(rows, steps, durations) {
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
-export const useAgentConversation = ({ conversationId, projectId = null, enabled = true }) => {
+export const useAgentConversation = ({
+    conversationId,
+    projectId = null,
+    enabled = true,
+}) => {
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -54,6 +65,7 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
     // UI language changes must not recreate route loaders or abort an active stream.
     const t = useCallback((...args) => translateRef.current(...args), []);
     const routeConversationId = asId(conversationId);
+    const [running, setRunning] = useState(false);
     const {
         sessions,
         sessionsLoading,
@@ -67,14 +79,19 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         markConversationRead,
         setConversationPinned,
         markSessionRunning,
-    } = useAgentSessions({ enabled });
+        syncSession,
+    } = useAgentSessions({
+        enabled,
+        activeRunningId: running ? routeConversationId : null,
+    });
     const [conversation, setConversation] = useState(null);
     const [messages, setMessages] = useState([]);
     const [workspaceResults, setWorkspaceResults] = useState([]);
     const [openAttempt, setOpenAttempt] = useState(0);
-    const [loading, setLoading] = useState(Boolean(enabled && routeConversationId));
+    const [loading, setLoading] = useState(
+        Boolean(enabled && routeConversationId),
+    );
     const [creating, setCreating] = useState(false);
-    const [running, setRunning] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [approvals, setApprovals] = useState([]);
     const [decidingApprovalId, setDecidingApprovalId] = useState(null);
@@ -159,13 +176,19 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             const nextRunVersion = snapshot
                 ? normalizeRunVersion(snapshot.runVersion)
                 : null;
-            if (snapshot?.id != null && asId(snapshot.id) !== asId(id)) return null;
-            if (snapshot?.runVersion != null && Number(nextRunVersion) < Number(runVersionRef.current)) return null;
+            if (snapshot?.id != null && asId(snapshot.id) !== asId(id))
+                return null;
+            if (
+                snapshot?.runVersion != null &&
+                Number(nextRunVersion) < Number(runVersionRef.current)
+            )
+                return null;
             const runChanged =
                 runVersionRef.current !== null &&
                 nextRunVersion !== null &&
                 runVersionRef.current !== nextRunVersion;
-            const runStartNeedsSync = runVersionRef.current === null || runChanged;
+            const runStartNeedsSync =
+                runVersionRef.current === null || runChanged;
             if (runChanged) {
                 cancelRequestRef.current += 1;
                 beginRunGeneration(nextRunVersion);
@@ -184,16 +207,44 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             }
 
             setConversation(snapshot);
-            setReplayVersion(Number(nextRunVersion) > 0 ? nextRunVersion : null);
+            syncSession(
+                snapshot &&
+                    isCurrent(snapshot.id) &&
+                    snapshot.status !== "running"
+                    ? { ...snapshot, unread: false }
+                    : snapshot,
+            );
+            setReplayVersion(
+                Number(nextRunVersion) > 0 ? nextRunVersion : null,
+            );
             // Only retire the local echo when this exact turn has a durable user row.
-            if (snapshot?.status === "running" && Number(nextRunVersion) > 0 &&
-                detail.messages?.some(row => row.role === "user" && String(row.runVersion) === nextRunVersion)) {
-                setLiveSteps(current => current.filter(step => step.type !== "user"));
+            if (
+                snapshot?.status === "running" &&
+                Number(nextRunVersion) > 0 &&
+                detail.messages?.some(
+                    (row) =>
+                        row.role === "user" &&
+                        String(row.runVersion) === nextRunVersion,
+                )
+            ) {
+                setLiveSteps((current) =>
+                    current.filter((step) => step.type !== "user"),
+                );
             }
             if (snapshot?.status === "awaiting_approval") {
                 clearBufferedDeltas();
-                setLiveSteps(current => current.filter(step =>
-                    !["user", "tool", "tool_delta", "answer_delta", "approval"].includes(step.type)));
+                setLiveSteps((current) =>
+                    current.filter(
+                        (step) =>
+                            ![
+                                "user",
+                                "tool",
+                                "tool_delta",
+                                "answer_delta",
+                                "approval",
+                            ].includes(step.type),
+                    ),
+                );
             }
             setWorkspaceResults(
                 Array.isArray(detail.workspaceResults)
@@ -202,7 +253,14 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             );
             setMessages(
                 collapsePlanUpdates(
-                    restorePlanMessage(restoreResultMessages(detail.messages, detail.workspaceResults, snapshot?.id), snapshot),
+                    restorePlanMessage(
+                        restoreResultMessages(
+                            detail.messages,
+                            detail.workspaceResults,
+                            snapshot?.id,
+                        ),
+                        snapshot,
+                    ),
                 ),
             );
             const status = snapshot?.status;
@@ -228,7 +286,8 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             ) {
                 setErrorMessage(null);
             }
-            if (clearLive && !runChanged) clearLiveState({ preserveImagePreviews: status === "failed" });
+            if (clearLive && !runChanged)
+                clearLiveState({ preserveImagePreviews: status === "failed" });
             return { runChanged, runVersion: nextRunVersion, status };
         },
         [
@@ -239,6 +298,7 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             runStartedAtRef,
             runVersionRef,
             thinkingStartedAtRef,
+            syncSession,
             t,
             updateCancelling,
             updateRunning,
@@ -257,7 +317,8 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 const result = applySnapshot(id, detail, {
                     clearLive: detail?.conversation?.status !== "running",
                 });
-                if (result?.status === "ready") setErrorMessage(fallbackMessage);
+                if (result?.status === "ready")
+                    setErrorMessage(fallbackMessage);
                 if (result?.status === "running") return detail;
                 setReconnecting(false);
             } catch (error) {
@@ -268,12 +329,21 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                     clearLiveState();
                     updateRunning(false);
                     updateCancelling(false);
-                    setConversation(current => current ? { ...current, status: "ready" } : current);
+                    setConversation((current) =>
+                        current ? { ...current, status: "ready" } : current,
+                    );
                 }
                 setReconnecting(false);
             }
         },
-        [applySnapshot, clearLiveState, isCurrent, runVersionRef, updateCancelling, updateRunning],
+        [
+            applySnapshot,
+            clearLiveState,
+            isCurrent,
+            runVersionRef,
+            updateCancelling,
+            updateRunning,
+        ],
     );
 
     const loadApprovals = useCallback(
@@ -323,8 +393,13 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 _silent: true,
                 ...config,
             });
-            if (config.signal?.aborted || epoch !== streamEpochRef.current || request !== refreshRequestRef.current ||
-                (runningRef.current && runVersionRef.current == null)) return null;
+            if (
+                config.signal?.aborted ||
+                epoch !== streamEpochRef.current ||
+                request !== refreshRequestRef.current ||
+                (runningRef.current && runVersionRef.current == null)
+            )
+                return null;
             applySnapshot(id, detail, {
                 clearLive: detail?.conversation?.status !== "running",
             });
@@ -339,11 +414,19 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             let detail = initialDetail;
             let reconnectAttempt = 0;
             let epoch = streamEpochRef.current;
-            const current = () => !signal.aborted && isCurrent(id) && streamEpochRef.current === epoch;
-            const read = () => agentConversationService.get(id, { _silent: true, dedupe: false, signal });
+            const current = () =>
+                !signal.aborted &&
+                isCurrent(id) &&
+                streamEpochRef.current === epoch;
+            const read = () =>
+                agentConversationService.get(id, {
+                    _silent: true,
+                    dedupe: false,
+                    signal,
+                });
             while (current()) {
                 try {
-                    detail = detail || await read();
+                    detail = detail || (await read());
                     if (!current()) return;
                     const result = applySnapshot(id, detail);
                     if (!result) {
@@ -358,8 +441,14 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                         reconnectAttempt++;
                         setReconnecting(true);
                     } else if (result.status !== "running") {
-                        if (result.status === "ready" || result.status === "failed") {
-                            clearLiveState({ preserveImagePreviews: result.status === "failed" });
+                        if (
+                            result.status === "ready" ||
+                            result.status === "failed"
+                        ) {
+                            clearLiveState({
+                                preserveImagePreviews:
+                                    result.status === "failed",
+                            });
                         }
                         setReconnecting(false);
                         return detail.conversation;
@@ -369,13 +458,20 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                         epoch = streamEpoch;
                         try {
                             await agentConversationService.subscribeEvents(
-                                id, cursorRef.current || undefined,
-                                payload => {
-                                    if (!current() || streamEpoch !== epoch) return;
-                                    if (reconnectAttempt > 0) setReconnecting(false);
+                                id,
+                                cursorRef.current || undefined,
+                                (payload) => {
+                                    if (!current() || streamEpoch !== epoch)
+                                        return;
+                                    if (reconnectAttempt > 0)
+                                        setReconnecting(false);
                                     applyEvent(id, streamEpoch, payload, true);
                                 },
-                                { _silent: true, signal, params: { runVersion: result.runVersion } },
+                                {
+                                    _silent: true,
+                                    signal,
+                                    params: { runVersion: result.runVersion },
+                                },
                             );
                         } finally {
                             if (current()) epoch = ++streamEpochRef.current;
@@ -383,8 +479,12 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                         if (!current()) return;
                         detail = await read();
                         if (!current()) return;
-                        if (detail?.conversation?.status !== "running" ||
-                            normalizeRunVersion(detail.conversation.runVersion) !== result.runVersion) {
+                        if (
+                            detail?.conversation?.status !== "running" ||
+                            normalizeRunVersion(
+                                detail.conversation.runVersion,
+                            ) !== result.runVersion
+                        ) {
                             reconnectAttempt = 0;
                             continue;
                         }
@@ -393,8 +493,16 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 } catch (error) {
                     if (!current() || isAbortError(error)) return;
                     // /events returns 409 if a different run won between GET and subscribe.
-                    if (error?.status && error.status < 500 && error.status !== 409) {
-                        const active = await refreshAfterClientError(id, signal, error.message || t("blog.agentChat.loadFailed"));
+                    if (
+                        error?.status &&
+                        error.status < 500 &&
+                        error.status !== 409
+                    ) {
+                        const active = await refreshAfterClientError(
+                            id,
+                            signal,
+                            error.message || t("blog.agentChat.loadFailed"),
+                        );
                         if (!active || !current()) return;
                     }
                     detail = null;
@@ -438,14 +546,21 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 if (!snapshotResult || signal.aborted || !isCurrent(id)) return;
                 setLoading(false);
                 if (detail?.conversation?.status === "running") {
-                    await recoverConversation(id, signal, detail);
-                    if (!signal.aborted && isCurrent(id)) await loadSessions();
+                    const settled = await recoverConversation(
+                        id,
+                        signal,
+                        detail,
+                    );
+                    if (!settled && !signal.aborted && isCurrent(id))
+                        await loadSessions({ quiet: true });
                 } else {
                     clearLiveState();
                 }
             } catch (error) {
                 if (!signal.aborted && !isAbortError(error) && isCurrent(id)) {
-                    setConversation(current => current ?? { id, status: "load_failed" });
+                    setConversation(
+                        (current) => current ?? { id, status: "load_failed" },
+                    );
                     setErrorMessage(
                         error.message || t("blog.agentChat.loadFailed"),
                     );
@@ -479,7 +594,13 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         ) => {
             const id = activeIdRef.current;
             const text = content?.trim();
-            if (!id || !text || runningRef.current || creatingRef.current || approvalLockRef.current)
+            if (
+                !id ||
+                !text ||
+                runningRef.current ||
+                creatingRef.current ||
+                approvalLockRef.current
+            )
                 return false;
 
             turnControllerRef.current?.abort();
@@ -491,7 +612,9 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             beginRunGeneration(null, { clearLive: !firstSubmission });
             const clientTurnId = crypto.randomUUID();
             let acknowledge;
-            const accepted = new Promise(resolve => { acknowledge = resolve; });
+            const accepted = new Promise((resolve) => {
+                acknowledge = resolve;
+            });
             clientTurnRef.current = { clientTurnId, accepted };
             cancelRequestRef.current += 1;
             updateCancelling(false);
@@ -509,16 +632,24 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             };
             const recoverSubmission = async (failure) => {
                 const acceptedVersion = await accepted;
-                const recovered = await recoverConversation(id, controller.signal);
+                const recovered = await recoverConversation(
+                    id,
+                    controller.signal,
+                );
                 if (controller.signal.aborted || !isCurrent(id)) return false;
-                const unconfirmed = !acceptedVersion && recovered && (recovered.clientTurnId
-                    ? recovered.clientTurnId !== clientTurnId
-                    : recovered.runVersion != null && Number(recovered.runVersion) <= Number(previousVersion));
+                const unconfirmed =
+                    !acceptedVersion &&
+                    recovered &&
+                    (recovered.clientTurnId
+                        ? recovered.clientTurnId !== clientTurnId
+                        : recovered.runVersion != null &&
+                          Number(recovered.runVersion) <=
+                              Number(previousVersion));
                 if (unconfirmed) {
                     rememberDraft();
                     setErrorMessage(failure || t("blog.agentChat.sendFailed"));
                 }
-                await loadSessions();
+                if (!recovered) await loadSessions({ quiet: true });
                 return !unconfirmed;
             };
             let edited = false;
@@ -538,23 +669,62 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                         text,
                         attachments,
                         (payload) => {
-                            if (payload.event === "accepted" || payload.event === "started") {
-                                if (edit && !edited && isCurrent(id) && streamEpochRef.current === streamEpoch) {
+                            if (
+                                payload.event === "accepted" ||
+                                payload.event === "started"
+                            ) {
+                                if (
+                                    edit &&
+                                    !edited &&
+                                    isCurrent(id) &&
+                                    streamEpochRef.current === streamEpoch
+                                ) {
                                     edited = true;
-                                    setMessages(current => {
-                                        const index = current.findIndex(m => Number(m.id) === edit.messageId);
-                                        return index < 0 ? current : current.slice(0, index);
+                                    setMessages((current) => {
+                                        const index = current.findIndex(
+                                            (m) =>
+                                                Number(m.id) === edit.messageId,
+                                        );
+                                        return index < 0
+                                            ? current
+                                            : current.slice(0, index);
                                     });
-                                    setWorkspaceResults(current => current.filter(item => item.runVersion < edit.anchorVersion));
-                                    pushStep({ type: "user", content: text, attachments });
+                                    setWorkspaceResults((current) =>
+                                        current.filter(
+                                            (item) =>
+                                                item.runVersion <
+                                                edit.anchorVersion,
+                                        ),
+                                    );
+                                    pushStep({
+                                        type: "user",
+                                        content: text,
+                                        attachments,
+                                    });
                                     onEditAccepted?.();
                                 }
-                                const version = Number(payload.data?.runVersion);
-                                if (Number.isSafeInteger(version) && version > 0) acknowledge(version);
+                                const version = Number(
+                                    payload.data?.runVersion,
+                                );
+                                if (
+                                    Number.isSafeInteger(version) &&
+                                    version > 0
+                                )
+                                    acknowledge(version);
                             }
                             applyEvent(id, streamEpoch, payload);
                         },
-                        { _silent: true, signal: controller.signal, clientTurnId, ...(edit && { edit: { messageId: edit.messageId, version: edit.version } }) },
+                        {
+                            _silent: true,
+                            signal: controller.signal,
+                            clientTurnId,
+                            ...(edit && {
+                                edit: {
+                                    messageId: edit.messageId,
+                                    version: edit.version,
+                                },
+                            }),
+                        },
                         deepThinkingOverride ?? deepThinkingRef.current,
                     );
                 } finally {
@@ -583,7 +753,11 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                     );
                     if (active && !controller.signal.aborted && isCurrent(id)) {
                         clearLiveState();
-                        await recoverConversation(id, controller.signal, active);
+                        await recoverConversation(
+                            id,
+                            controller.signal,
+                            active,
+                        );
                     }
                     return false;
                 }
@@ -620,11 +794,18 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         try {
             const version = Number(runVersionRef.current);
             const pending = clientTurnRef.current;
-            const target = version > 0 ? { runVersion: version } : { clientTurnId: pending?.clientTurnId };
-            if (!target.runVersion && !target.clientTurnId) throw new Error(t("blog.agentChat.stopFailed"));
-            const stop = (identity) => agentConversationService.cancel(id, identity, {
-                _silent: true, dedupe: false, _skipRetry: true,
-            });
+            const target =
+                version > 0
+                    ? { runVersion: version }
+                    : { clientTurnId: pending?.clientTurnId };
+            if (!target.runVersion && !target.clientTurnId)
+                throw new Error(t("blog.agentChat.stopFailed"));
+            const stop = (identity) =>
+                agentConversationService.cancel(id, identity, {
+                    _silent: true,
+                    dedupe: false,
+                    _skipRetry: true,
+                });
             let cancelledConversation;
             try {
                 cancelledConversation = await stop(target);
@@ -633,9 +814,16 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 // after that exact stream acknowledges, never against a new snapshot.
                 if (error?.status !== 409 || !target.clientTurnId) throw error;
                 const acceptedVersion = await pending.accepted;
-                if (!isCurrent(id) || cancelRequestRef.current !== cancelRequest) return;
+                if (
+                    !isCurrent(id) ||
+                    cancelRequestRef.current !== cancelRequest
+                )
+                    return;
                 if (!acceptedVersion) throw error;
-                cancelledConversation = await stop({ ...target, runVersion: acceptedVersion });
+                cancelledConversation = await stop({
+                    ...target,
+                    runVersion: acceptedVersion,
+                });
             }
             if (!isCurrent(id) || cancelRequestRef.current !== cancelRequest)
                 return;
@@ -700,14 +888,25 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                     _silent: true,
                     dedupe: false,
                 });
-                if (route !== routeControllerRef.current || route?.signal.aborted || !isCurrent(id)) return null;
-                if (!applySnapshot(id, detail, { clearLive: detail?.conversation?.status !== "running" })) return null;
+                if (
+                    route !== routeControllerRef.current ||
+                    route?.signal.aborted ||
+                    !isCurrent(id)
+                )
+                    return null;
+                if (
+                    !applySnapshot(id, detail, {
+                        clearLive: detail?.conversation?.status !== "running",
+                    })
+                )
+                    return null;
                 // The resumed subscription now owns this run, even if the original
                 // POST stream has not closed yet.
                 turnControllerRef.current?.abort();
                 streamEpochRef.current++;
                 if (
-                    route === routeControllerRef.current && isCurrent(id) &&
+                    route === routeControllerRef.current &&
+                    isCurrent(id) &&
                     detail?.conversation?.status === "running" &&
                     routeControllerRef.current &&
                     !routeControllerRef.current.signal.aborted
@@ -719,7 +918,6 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                         detail,
                     );
                 }
-                void loadSessions();
                 return decision;
             } finally {
                 if (route === routeControllerRef.current) {
@@ -731,7 +929,6 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         [
             isCurrent,
             applySnapshot,
-            loadSessions,
             recoverConversation,
             streamEpochRef,
             updateRunning,
@@ -755,14 +952,22 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
             createControllerRef.current = controller;
             try {
                 const detail = await agentConversationService.create(text, {
-                    ...(projectId ? { projectId, requestId: crypto.randomUUID() } : {}),
+                    ...(projectId
+                        ? { projectId, requestId: crypto.randomUUID() }
+                        : {}),
                     dedupe: false,
                     _silent: true,
                     signal: controller.signal,
                 });
-                if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller) return null;
+                if (
+                    controller.signal.aborted ||
+                    !isCurrent(sourceId) ||
+                    createControllerRef.current !== controller
+                )
+                    return null;
                 if (draftProjectRef.current !== projectId) return null;
-                if (projectId && detail?.conversation?.projectId !== projectId) throw new Error(t("workspace.projects.failed"));
+                if (projectId && detail?.conversation?.projectId !== projectId)
+                    throw new Error(t("workspace.projects.failed"));
                 const id = detail?.conversation?.id;
                 if (id) {
                     pushStep({
@@ -782,8 +987,16 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
                 }
                 return detail;
             } catch (error) {
-                if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller || isAbortError(error)) return null;
-                setErrorMessage(error.message || t("blog.agentChat.sendFailed"));
+                if (
+                    controller.signal.aborted ||
+                    !isCurrent(sourceId) ||
+                    createControllerRef.current !== controller ||
+                    isAbortError(error)
+                )
+                    return null;
+                setErrorMessage(
+                    error.message || t("blog.agentChat.sendFailed"),
+                );
                 clearLiveState();
                 throw error;
             } finally {
@@ -930,83 +1143,177 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         [streamEpochRef],
     );
 
-    const moveConversation = useCallback(async (session, to) => {
-        const updated = await agentConversationService.moveProject(session.id, session.projectId ?? null, to);
-        if (String(updated?.id) !== String(session.id) || updated.projectId !== to) throw new Error(t("workspace.projects.failed"));
-        setConversation(current => String(current?.id) === String(session.id) ? { ...current, projectId: to } : current);
-        prependSession({ ...session, projectId: to });
-        await loadSessions({ quiet: true });
-    }, [loadSessions, prependSession, t]);
+    const moveConversation = useCallback(
+        async (session, to) => {
+            const updated = await agentConversationService.moveProject(
+                session.id,
+                session.projectId ?? null,
+                to,
+            );
+            if (
+                String(updated?.id) !== String(session.id) ||
+                updated.projectId !== to
+            )
+                throw new Error(t("workspace.projects.failed"));
+            setConversation((current) =>
+                String(current?.id) === String(session.id)
+                    ? { ...current, projectId: to }
+                    : current,
+            );
+            prependSession({ ...session, ...updated, projectId: to });
+        },
+        [prependSession, t],
+    );
 
-    const renameConversation = useCallback(async (id, title) => {
-        const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
-        setConversation(current => String(current?.id) === String(id) ? { ...current, title: updated?.title ?? title } : current);
-        await loadSessions({ quiet: true });
-        return updated;
-    }, [loadSessions]);
+    const renameConversation = useCallback(
+        async (id, title) => {
+            const updated = await agentConversationService.rename(id, title, {
+                _silent: true,
+                dedupe: false,
+            });
+            const nextTitle = updated?.title ?? title;
+            setConversation((current) =>
+                String(current?.id) === String(id)
+                    ? { ...current, title: nextTitle }
+                    : current,
+            );
+            syncSession({ id, ...(updated || {}), title: nextTitle });
+            return updated;
+        },
+        [syncSession],
+    );
 
     // Do not replace the source snapshot until the branch's first turn is accepted.
     // Keep the same identity across a lost fork/submit response, never resend on recovery.
     const editIntentRef = useRef(null);
-    const forkConversation = useCallback(async (messageId, text, attachments) => {
-        const id = activeIdRef.current;
-        if (!id || !Number.isSafeInteger(messageId) || messageId <= 0 || creatingRef.current || runningRef.current) return null;
-        const previous = editIntentRef.current;
-        if (previous?.id !== id || previous.messageId !== messageId || previous.text !== text) {
-            editIntentRef.current = { id, messageId, text, key: crypto.randomUUID() };
-        }
-        const { key } = editIntentRef.current;
-        const controller = new AbortController();
-        const config = { _silent: true, signal: controller.signal };
-        const epoch = streamEpochRef.current;
-        const current = () => !controller.signal.aborted && isCurrent(id) && streamEpochRef.current === epoch;
-        createControllerRef.current = controller;
-        creatingRef.current = true;
-        setCreating(true);
-        try {
-            const detail = await agentConversationService.fork(id, messageId, key, text, config);
-            const branch = detail?.conversation;
-            if (!current() || !branch?.id) return null;
-            if (branch.clientTurnId !== key) {
-                await new Promise((resolve, reject) => {
-                    // The branch will recover via its own cursor. Keep the initiating
-                    // stream alive for inline Workers but never feed it to the source UI.
-                    agentConversationService.sendMessageStream(
-                        branch.id, text, attachments,
-                        ({ event }) => {
-                            if (event === "accepted" || event === "started") resolve();
-                        },
-                        { ...config, clientTurnId: key }, deepThinkingRef.current,
-                    ).then(() => reject(new Error(t("blog.agentChat.sendFailed"))), reject);
-                });
+    const forkConversation = useCallback(
+        async (messageId, text, attachments) => {
+            const id = activeIdRef.current;
+            if (
+                !id ||
+                !Number.isSafeInteger(messageId) ||
+                messageId <= 0 ||
+                creatingRef.current ||
+                runningRef.current
+            )
+                return null;
+            const previous = editIntentRef.current;
+            if (
+                previous?.id !== id ||
+                previous.messageId !== messageId ||
+                previous.text !== text
+            ) {
+                editIntentRef.current = {
+                    id,
+                    messageId,
+                    text,
+                    key: crypto.randomUUID(),
+                };
             }
-            if (!current()) return null;
-            editIntentRef.current = null;
-            prependSession(branch);
-            return branch.id;
-        } catch (error) {
-            if (current() && !isAbortError(error)) throw error;
-            return null;
-        } finally {
-            if (createControllerRef.current === controller) {
-                createControllerRef.current = null;
-                creatingRef.current = false;
-                setCreating(false);
+            const { key } = editIntentRef.current;
+            const controller = new AbortController();
+            const config = { _silent: true, signal: controller.signal };
+            const epoch = streamEpochRef.current;
+            const current = () =>
+                !controller.signal.aborted &&
+                isCurrent(id) &&
+                streamEpochRef.current === epoch;
+            createControllerRef.current = controller;
+            creatingRef.current = true;
+            setCreating(true);
+            try {
+                const detail = await agentConversationService.fork(
+                    id,
+                    messageId,
+                    key,
+                    text,
+                    config,
+                );
+                const branch = detail?.conversation;
+                if (!current() || !branch?.id) return null;
+                if (branch.clientTurnId !== key) {
+                    await new Promise((resolve, reject) => {
+                        // The branch will recover via its own cursor. Keep the initiating
+                        // stream alive for inline Workers but never feed it to the source UI.
+                        agentConversationService
+                            .sendMessageStream(
+                                branch.id,
+                                text,
+                                attachments,
+                                ({ event }) => {
+                                    if (
+                                        event === "accepted" ||
+                                        event === "started"
+                                    )
+                                        resolve();
+                                },
+                                { ...config, clientTurnId: key },
+                                deepThinkingRef.current,
+                            )
+                            .then(
+                                () =>
+                                    reject(
+                                        new Error(
+                                            t("blog.agentChat.sendFailed"),
+                                        ),
+                                    ),
+                                reject,
+                            );
+                    });
+                }
+                if (!current()) return null;
+                editIntentRef.current = null;
+                prependSession(branch);
+                return branch.id;
+            } catch (error) {
+                if (current() && !isAbortError(error)) throw error;
+                return null;
+            } finally {
+                if (createControllerRef.current === controller) {
+                    createControllerRef.current = null;
+                    creatingRef.current = false;
+                    setCreating(false);
+                }
             }
-        }
-    }, [isCurrent, prependSession, streamEpochRef, t]);
+        },
+        [isCurrent, prependSession, streamEpochRef, t],
+    );
 
-    const replayRows = useMemo(() => replayVersion == null ? [] :
-        messages.filter(row => String(row.runVersion) === replayVersion), [messages, replayVersion]);
-    const projected = useMemo(() => projectReplay(replayRows, liveSteps, thoughtDurations),
-        [replayRows, liveSteps, thoughtDurations]);
+    const replayRows = useMemo(
+        () =>
+            replayVersion == null
+                ? []
+                : messages.filter(
+                      (row) => String(row.runVersion) === replayVersion,
+                  ),
+        [messages, replayVersion],
+    );
+    const projected = useMemo(
+        () => projectReplay(replayRows, liveSteps, thoughtDurations),
+        [replayRows, liveSteps, thoughtDurations],
+    );
     // A live plan supersedes the stored plan, but retains its timeline position.
-    const livePlan = liveSteps.find(step => step.type === "plan");
-    const storedPlan = livePlan && replayRows.find(row => row.kind === "plan");
-    const displayMessages = useMemo(() => storedPlan ? messages.map(row => row === storedPlan
-        ? { ...row, content: JSON.stringify(livePlan.items) } : row) : messages, [storedPlan, livePlan, messages]);
-    const displaySteps = useMemo(() => storedPlan ? projected.steps.filter(step => step !== livePlan)
-        : projected.steps, [storedPlan, livePlan, projected.steps]);
+    const livePlan = liveSteps.find((step) => step.type === "plan");
+    const storedPlan =
+        livePlan && replayRows.find((row) => row.kind === "plan");
+    const displayMessages = useMemo(
+        () =>
+            storedPlan
+                ? messages.map((row) =>
+                      row === storedPlan
+                          ? { ...row, content: JSON.stringify(livePlan.items) }
+                          : row,
+                  )
+                : messages,
+        [storedPlan, livePlan, messages],
+    );
+    const displaySteps = useMemo(
+        () =>
+            storedPlan
+                ? projected.steps.filter((step) => step !== livePlan)
+                : projected.steps,
+        [storedPlan, livePlan, projected.steps],
+    );
 
     return {
         moveConversation,
@@ -1039,7 +1346,7 @@ export const useAgentConversation = ({ conversationId, projectId = null, enabled
         loadSessions,
         loadMoreSessions,
         openConversation,
-        retryOpen: () => setOpenAttempt(value => value + 1),
+        retryOpen: () => setOpenAttempt((value) => value + 1),
         sendMessage,
         cancelTurn,
         decideApproval,
