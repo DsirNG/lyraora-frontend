@@ -20,6 +20,7 @@
 
 import axios from "axios";
 import { ENV_CONFIG } from "@config/env";
+import { authBase } from "@config/sessionScope";
 import i18n from "@locales/index";
 import { MAX_RETRY, getRetryDelay, shouldRetryRequest } from "./httpPolicy";
 import { createHttpMethods } from "./httpMethods";
@@ -110,7 +111,7 @@ const instance = axios.create({
 const authRecovery = createAuthRecovery({
     instance,
     baseURL: BASE_URL,
-    refreshURL: "/api/auth/refresh",
+    refreshURL: `${authBase}/refresh`,
     refreshTimeout: 15000,
     showToast,
 });

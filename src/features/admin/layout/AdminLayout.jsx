@@ -1,10 +1,10 @@
-import { useState, Suspense } from "react";
+import { useRef, useState, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
     Activity,
-    ArrowLeft,
+    LogOut,
     CircleDollarSign,
     KeyRound,
     LayoutDashboard,
@@ -23,6 +23,9 @@ import {
     Workflow,
     Image,
 } from "lucide-react";
+import { logout } from "@features/auth";
+import { isRequestCancelled } from "@api";
+import { useToast } from "@shared/hooks/useToast";
 import Button from "@shared/ui/primitives/Button";
 import Drawer from "@shared/ui/overlays/Drawer";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -218,6 +221,27 @@ const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
 export default function AdminLayout() {
     const { t } = useTranslation();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const pending = useRef(false);
+    const toast = useToast();
+    const signOut = async () => {
+        if (pending.current) return;
+        pending.current = true;
+        setLoggingOut(true);
+        try {
+            await logout();
+        } catch (error) {
+            if (!isRequestCancelled(error)) toast.error(t("admin.logoutFailed"));
+        } finally {
+            pending.current = false;
+            setLoggingOut(false);
+        }
+    };
+    const logoutButton = (
+        <Button variant="ghost" icon={LogOut} loading={loggingOut} onClick={signOut} className="w-full">
+            {t("nav.logout")}
+        </Button>
+    );
 
     return (
         <div className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-canvas md:flex-row">
@@ -249,16 +273,7 @@ export default function AdminLayout() {
                 width="max-w-xs"
                 title={t("admin.menuLabel")}
                 description={t("admin.ops.workspace")}
-                footer={
-                    <Link
-                        to="/app"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
-                    >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        {t("admin.ops.backWorkspace")}
-                    </Link>
-                }
+                footer={logoutButton}
             >
                 <nav aria-label={t("admin.menuLabel")}>
                     <AdminNavGroups
@@ -286,13 +301,7 @@ export default function AdminLayout() {
                     <AdminNavGroups t={t} layoutPrefix="desktop" />
                 </nav>
                 <div className="shrink-0 border-t border-border-subtle pt-2.5">
-                    <Link
-                        to="/app"
-                        className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-caption font-medium text-ink-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-[0.985]"
-                    >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        {t("admin.ops.backWorkspace")}
-                    </Link>
+                    {logoutButton}
                 </div>
             </aside>
 

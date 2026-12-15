@@ -8,6 +8,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 export default defineConfig([
     globalIgnores([
         "**/dist/**",
+        "**/dist-admin/**",
         "**/node_modules/**",
         "xander-lab-miniprogram/**",
     ]),

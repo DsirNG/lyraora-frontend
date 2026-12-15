@@ -10,6 +10,8 @@
     },
     "scripts": {
         "dev": "vite",
+        "dev:admin": "vite --mode admin",
+        "build:admin": "vite build --mode admin",
         "build": "vite build",
         "build:seo": "pnpm build && pnpm run seo:generate",
         "seo:generate": "node scripts/generate-meta.js && node scripts/prerender-seo.js",

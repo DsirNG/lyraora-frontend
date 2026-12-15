@@ -4424,6 +4424,10 @@ export default {
         },
     },
     admin: {
+        loginTitle: "Administrator sign in",
+        loginHint: "Use your administrator account and password.",
+        loginFailed: "Check your account, password and administrator access.",
+        logoutFailed: "Signed out locally. Server sign-out could not be confirmed.",
         settings: {
             "runtimeHint": "Service connections, timeouts, batch sizes and resource limits only. Manage business rules in their administration pages.",
             "preserved": "Business settings are saved in administration with encryption and audit history. Unconfigured switches are disabled. Changes normally take effect within 30 seconds.",

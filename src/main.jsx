@@ -9,7 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@styles/index.css";
 import { i18nReady } from "@locales";
-import App from "./App.jsx";
+import App from "@site-app";
 
 i18nReady.then(() => {
     createRoot(document.getElementById("root")).render(

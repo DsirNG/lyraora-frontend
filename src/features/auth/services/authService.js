@@ -5,13 +5,13 @@
 
 import { post, get, put, tokenStorage } from "@api";
 
-const BASE = "/api/auth";
+import { authBase as BASE, userInfoKey, isAdminSite } from "@config/sessionScope";
 
 const persistTokenResponse = (res) => {
     if (res?.accessToken) {
         tokenStorage.setToken(res.accessToken, { notify: false });
         tokenStorage.setRefreshToken(res.refreshToken);
-        localStorage.setItem("user_info", JSON.stringify(res.userInfo));
+        localStorage.setItem(userInfoKey, JSON.stringify(res.userInfo));
         window.dispatchEvent(
             new CustomEvent("auth:login", {
                 detail: { user: res.userInfo },
@@ -87,7 +87,10 @@ export const authService = {
      * @returns {Promise<Object>} TokenResponse { accessToken, refreshToken, userInfo }
      */
     login: async (data) => {
-        const res = await post(`${BASE}/login`, data, { _sensitive: true });
+        const res = await post(`${BASE}/login`, data, {
+            _sensitive: true,
+            ...(isAdminSite ? { _silent: true, _skipRetry: true, _retry: 0, withToken: false } : {}),
+        });
         return persistTokenResponse(res);
     },
 
@@ -98,14 +101,14 @@ export const authService = {
     logout: async () => {
         const refreshToken = tokenStorage.getRefreshToken();
         try {
-            // 主动登出：跳过过期恢复逻辑，避免误弹「登录已过期」
+            // 管理端在访问令牌过期时先刷新，再撤销整条会话；用户端保持原有退出行为。
             await post(
                 `${BASE}/logout`,
                 { refreshToken },
                 {
                     _silent: true,
                     _sensitive: true,
-                    _skipAuthRecovery: true,
+                    _skipAuthRecovery: !isAdminSite,
                 },
             );
         } finally {
@@ -158,14 +161,14 @@ export const authService = {
      * 获取本地存储的用户信息
      */
     getLocalUserInfo: () => {
-        const info = localStorage.getItem("user_info");
+        const info = localStorage.getItem(userInfoKey);
         return info ? JSON.parse(info) : null;
     },
 
     /** Persist only user information that has passed the provider's session fence. */
     setLocalUserInfo: (info) => {
-        if (info) localStorage.setItem("user_info", JSON.stringify(info));
-        else localStorage.removeItem("user_info");
+        if (info) localStorage.setItem(userInfoKey, JSON.stringify(info));
+        else localStorage.removeItem(userInfoKey);
     },
 
     /**

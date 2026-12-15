@@ -6,10 +6,17 @@ import { fileURLToPath } from "node:url";
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
     const env = loadEnv(mode, projectRoot, "VITE_");
-    const apiProxyTarget =
-        env.VITE_API_PROXY_TARGET?.trim() || "https://api.xiaodongding.dpdns.org";
+    const admin = mode === "admin";
+    const adminApi = env.VITE_ADMIN_API_BASE_URL?.trim();
+    if (admin && command === "build" && (!adminApi || !adminApi.startsWith("https://") ||
+        new URL(adminApi).origin !== adminApi || adminApi === env.VITE_API_BASE_URL)) {
+        throw new Error("VITE_ADMIN_API_BASE_URL must be a dedicated HTTPS origin without a trailing slash");
+    }
+    const apiProxyTarget = admin
+        ? env.VITE_ADMIN_API_PROXY_TARGET?.trim() || "http://127.0.0.1:8795"
+        : env.VITE_API_PROXY_TARGET?.trim() || "https://api.xiaodongding.dpdns.org";
     const appVersion = `${Date.now()}`;
 
     const versionManifestPlugin = {
@@ -36,7 +43,17 @@ export default defineConfig(({ mode }) => {
     };
 
     return {
-        plugins: [react(), versionManifestPlugin],
+        publicDir: admin ? "public-admin" : "public",
+        plugins: [react(), versionManifestPlugin, admin && {
+            name: "admin-html",
+            transformIndexHtml: {
+                order: "pre",
+                handler: () => `<!doctype html><html lang="zh-CN"><head>
+                    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+                    <meta name="robots" content="noindex,nofollow"><title>DinQorAI Admin</title>
+                    </head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>`,
+            },
+        }],
         define: {
             "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
         },
@@ -48,6 +65,7 @@ export default defineConfig(({ mode }) => {
         },
         resolve: {
             alias: {
+                "@site-app": path.resolve(projectRoot, admin ? "src/AdminApp.jsx" : "src/App.jsx"),
                 "@": path.resolve(projectRoot, "./src"),
                 "@app": path.resolve(projectRoot, "./src/app"),
                 "@shared": path.resolve(projectRoot, "./src/shared"),
@@ -59,6 +77,7 @@ export default defineConfig(({ mode }) => {
             },
         },
         build: {
+            outDir: admin ? "dist-admin" : "dist",
             // Docker/CI only needs the emitted assets. Calculating compressed
             // sizes walks every generated chunk after bundling and can leave a
             // small deployment host silent long enough for SSH to time out.
@@ -93,7 +112,8 @@ export default defineConfig(({ mode }) => {
         },
         server: {
             host: "0.0.0.0",
-            port: 3000,
+            port: admin ? 3001 : 3000,
+            strictPort: admin,
             proxy: {
                 "/api": {
                     target: apiProxyTarget,

@@ -3,6 +3,8 @@
  * 统一管理 Vite 环境变量，提供类型提示和默认值
  */
 
+import { isAdminSite } from "./sessionScope.js";
+
 const env = import.meta.env;
 
 export const ENV_CONFIG = {
@@ -16,7 +18,7 @@ export const ENV_CONFIG = {
     MODE: env.MODE,
 
     /** API 基础路径 */
-    BASE_URL: env.VITE_API_BASE_URL,
+    BASE_URL: isAdminSite ? (env.DEV ? "" : env.VITE_ADMIN_API_BASE_URL.trim()) : env.VITE_API_BASE_URL || "",
 
     /** 请求超时时间 */
     TIMEOUT: Number(env.VITE_REQUEST_TIMEOUT) || 15000,

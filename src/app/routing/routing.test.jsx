@@ -26,6 +26,11 @@ describe("App 404 routes", () => {
         ).toBeInTheDocument();
     });
 
+    it("does not mount the management console on the public site", async () => {
+        renderRoute("/admin/users");
+        expect(await screen.findByText("404")).toBeInTheDocument();
+    });
+
     it("renders NotFoundPage on unknown legacy paths", async () => {
         renderRoute("/studio/legacy-page");
         expect(await screen.findByText("404")).toBeInTheDocument();
