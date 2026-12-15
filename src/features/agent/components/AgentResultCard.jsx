@@ -376,30 +376,34 @@ export default function AgentResultCard({
                                         key={`${row.id}:${index}`}
                                         className="min-w-0 border-t border-border/60 pt-2 first:border-t-0 first:pt-0"
                                     >
-                                        <div className="flex flex-wrap items-start justify-between gap-2">
-                                            <span className="min-w-0 break-words font-medium text-ink-secondary">
-                                                {card.family === "memory"
-                                                    ? label("memory")
-                                                    : row.title
-                                                      ? sanitizeDetailString(
-                                                            String(row.title),
-                                                        )
-                                                      : row.id
-                                                        ? `#${row.id}`
-                                                        : label(card.family)}
-                                            </span>
-                                            {row.status ? (
-                                                <span className="text-micro text-ink-faint">
-                                                    {t(
-                                                        `agentCards.statuses.${row.status}`,
-                                                        {
-                                                            defaultValue:
-                                                                row.status,
-                                                        },
-                                                    )}
+                                        {card.family === "subtask" &&
+                                        visibleRows.length === 1 &&
+                                        !row.status ? null : (
+                                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                                <span className="min-w-0 break-words font-medium text-ink-secondary">
+                                                    {card.family === "memory"
+                                                        ? label("memory")
+                                                        : row.title
+                                                          ? sanitizeDetailString(
+                                                                String(row.title),
+                                                            )
+                                                          : row.id
+                                                            ? `#${row.id}`
+                                                            : label(card.family)}
                                                 </span>
-                                            ) : null}
-                                        </div>
+                                                {row.status ? (
+                                                    <span className="text-micro text-ink-faint">
+                                                        {t(
+                                                            `agentCards.statuses.${row.status}`,
+                                                            {
+                                                                defaultValue:
+                                                                    row.status,
+                                                            },
+                                                        )}
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                        )}
                                         {row.description ? (
                                             <div className="mt-0.5 whitespace-pre-wrap break-words text-caption text-ink-secondary">
                                                 {sanitizeDetailString(

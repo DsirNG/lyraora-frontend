@@ -232,4 +232,25 @@ describe("business result card actions", () => {
             screen.queryByRole("button", { name: /查看详情|View details/ }),
         ).not.toBeInTheDocument();
     });
+
+    it("does not duplicate the subtask objective title inside the expanded single-subtask body", () => {
+        const objective = "直接读图 #2802 position 5、6、7、8，每页一次，逐页返回字幕原文及画面短句。";
+        render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="delegate_subtask"
+                    result={{
+                        ok: true,
+                        objective,
+                        completed: true,
+                        steps: 2,
+                        findings: "第5页：弟弟六岁那年，爸把这颗乳牙挂在他脖子上。",
+                    }}
+                />
+            </MemoryRouter>,
+        );
+        fireEvent.click(screen.getByRole("button", { expanded: false }));
+        expect(screen.getAllByText(objective)).toHaveLength(1);
+        expect(screen.getByText(/第5页：弟弟六岁那年/)).toBeInTheDocument();
+    });
 });
