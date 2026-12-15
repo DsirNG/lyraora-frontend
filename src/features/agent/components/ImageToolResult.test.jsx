@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ImageToolResult from "./ImageToolResult";
 import { ImageStack } from "./GalleryControls";
+import { fitBoundedImageBox } from "./imageBox";
 
 describe("ImageToolResult", () => {
     it("renders an inline provider image before OSS storage completes", () => {
@@ -14,7 +15,14 @@ describe("ImageToolResult", () => {
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
-    it("renders ImageStack as a straight square bounded deck with a loading placeholder before onLoad", () => {
+    it("preserves natural aspect ratios within bounded max width and height", () => {
+        expect(fitBoundedImageBox(1024, 1024)).toEqual({ width: 420, height: 420, ratio: "1024 / 1024" });
+        expect(fitBoundedImageBox(1080, 1920)).toEqual({ width: 236, height: 420, ratio: "1080 / 1920" });
+        expect(fitBoundedImageBox(1920, 1080)).toEqual({ width: 420, height: 236, ratio: "1920 / 1080" });
+        expect(fitBoundedImageBox(1086, 1448)).toEqual({ width: 315, height: 420, ratio: "1086 / 1448" });
+    });
+
+    it("renders ImageStack as a straight aspect-preserving bounded deck with a loading placeholder before onLoad", () => {
         const group = {
             source: "stack-1",
             failed: [],
@@ -31,12 +39,14 @@ describe("ImageToolResult", () => {
         expect(screen.getByRole("status")).toBeInTheDocument();
         const mainImg = screen.getByRole("img", { name: "Page 1" });
         expect(mainImg).toHaveClass("opacity-0");
+        Object.defineProperty(mainImg, "naturalWidth", { value: 1080, configurable: true });
+        Object.defineProperty(mainImg, "naturalHeight", { value: 1920, configurable: true });
         fireEvent.load(mainImg);
         expect(mainImg).toHaveClass("opacity-100");
         expect(screen.queryByRole("status")).toBeNull();
-        // Square straight stack: no tilted rotate-3 / -rotate-3 classes
+        // Straight stack: no tilted rotate-3 / -rotate-3 classes, and box adapts to 9:16
         expect(container.innerHTML).not.toContain("rotate-3");
-        expect(container.innerHTML).toContain("aspect-square");
-        expect(container.innerHTML).toContain("max-w-[360px]");
+        expect(container.innerHTML).toContain("236px");
+        expect(container.innerHTML).toContain("1080 / 1920");
     });
 });

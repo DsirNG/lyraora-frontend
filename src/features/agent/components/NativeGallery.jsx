@@ -26,12 +26,20 @@ import { getOriginalMedia } from "@api";
 import { galleryOriginal } from "../services/galleryOriginal";
 import ArchiveButton from "./ArchiveButton";
 import { Action, Stage } from "./GalleryControls";
+import { STACK_MAX_HEIGHT, fitBoundedImageBox } from "./imageBox";
 
 const modes = ["stack", "carousel", "grid", "scroll", "compare"];
 const overlay =
     "absolute z-10 bg-black/55 text-white backdrop-blur hover:bg-black/75";
 
-function Photo({ readPage, page, className, onOpen, behind = false }) {
+function Photo({
+    readPage,
+    page,
+    className,
+    onOpen,
+    behind = false,
+    onNaturalSize,
+}) {
     const { t } = useTranslation();
     const ref = useRef(null);
     const [visible, setVisible] = useState(
@@ -153,6 +161,16 @@ function Photo({ readPage, page, className, onOpen, behind = false }) {
                         style={{ maxHeight: "inherit" }}
                         onLoad={(event) => {
                             setImgLoaded(true);
+                            const {
+                                naturalWidth,
+                                naturalHeight,
+                            } = event.currentTarget;
+                            if (naturalWidth > 0 && naturalHeight > 0) {
+                                onNaturalSize?.(page.position, {
+                                    width: naturalWidth,
+                                    height: naturalHeight,
+                                });
+                            }
                             const { width, height } =
                                 event.currentTarget.getBoundingClientRect();
                             if (width && height) setDimensions({ width, height });
@@ -200,6 +218,16 @@ export default function NativeGallery({ gallery, originalButton }) {
     const expanded = preview?.image?.galleryKey === key && !!target;
     const close = () => preview?.openImage(null);
     const [downloadFailed, setDownloadFailed] = useState(false);
+    const [naturalSizes, setNaturalSizes] = useState({});
+    const handleNaturalSize = useCallback((position, size) => {
+        if (!size?.width || !size?.height) return;
+        setNaturalSizes((prev) =>
+            prev[position]?.width === size.width &&
+            prev[position]?.height === size.height
+                ? prev
+                : { ...prev, [position]: size },
+        );
+    }, []);
     const dialog = useRef(null);
     const list = useRef(null);
     const strip = useRef(null);
@@ -375,6 +403,17 @@ export default function NativeGallery({ gallery, originalButton }) {
         const pair = !full && mode === "compare";
         const step = pair ? 2 : 1;
         const i = pair ? index - (index % 2) : index;
+        const currentPage = pages[i];
+        const currentSize = currentPage
+            ? naturalSizes[currentPage.position] ||
+              (currentPage.width && currentPage.height
+                  ? { width: currentPage.width, height: currentPage.height }
+                  : null)
+            : null;
+        const stackBox = fitBoundedImageBox(
+            currentSize?.width,
+            currentSize?.height,
+        );
         return (
             <div
                 tabIndex={0}
@@ -382,7 +421,7 @@ export default function NativeGallery({ gallery, originalButton }) {
                     full
                         ? "size-full"
                         : mode === "stack"
-                          ? "group my-3 w-[min(82vw,360px)] max-w-[360px] pb-3 pr-3"
+                          ? "group my-3 w-fit max-w-full pb-3 pr-3"
                           : "my-3 w-fit max-w-[min(92%,420px)]"
                 }`}
                 onKeyDown={(e) => {
@@ -433,8 +472,17 @@ export default function NativeGallery({ gallery, originalButton }) {
                             : full
                               ? "size-full"
                               : mode === "stack"
-                                ? "relative aspect-square max-h-[min(56dvh,360px)] w-full max-w-[360px]"
+                                ? "relative transition-[width,height] duration-150"
                                 : "w-fit max-w-full"
+                    }
+                    style={
+                        !full && mode === "stack"
+                            ? {
+                                  width: `min(82vw, ${stackBox.width}px)`,
+                                  aspectRatio: stackBox.ratio,
+                                  maxHeight: `min(58dvh, ${STACK_MAX_HEIGHT}px)`,
+                              }
+                            : undefined
                     }
                 >
                     {pages.slice(i, i + step).map((page) => (
@@ -442,6 +490,11 @@ export default function NativeGallery({ gallery, originalButton }) {
                             key={page.position}
                             readPage={readPage}
                             page={page}
+                            onNaturalSize={
+                                !full && mode === "stack"
+                                    ? handleNaturalSize
+                                    : undefined
+                            }
                             onOpen={
                                 full ? undefined : () => open(page.position - 1)
                             }

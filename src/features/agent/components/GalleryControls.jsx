@@ -1,5 +1,5 @@
 import ArchiveButton from "./ArchiveButton";
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
     ChevronLeft,
@@ -15,6 +15,7 @@ import {
 import "./gallery.css";
 import PresentationPreview from "./PresentationPreview";
 import { sameImage } from "./conversationImages";
+import { STACK_MAX_HEIGHT, fitBoundedImageBox } from "./imageBox";
 
 export function Action({ label, children, onClick, disabled, className = "" }) {
     return (
@@ -102,6 +103,7 @@ export function Stage({
     children,
     allowWheel,
     dismiss,
+    onNaturalSize,
 }) {
     const { t } = useTranslation();
     const [scale, setScale] = useState(1);
@@ -120,8 +122,12 @@ export function Stage({
         const el = imgRef.current;
         if (el && item?.url && el.complete && el.naturalWidth > 0) {
             setLoadedUrl(item.url);
+            onNaturalSize?.(item.url, {
+                width: el.naturalWidth,
+                height: el.naturalHeight,
+            });
         }
-    }, [item?.url]);
+    }, [item?.url, onNaturalSize]);
     useEffect(() => {
         if (!large) return;
         for (const src of [previous, next])
@@ -276,9 +282,20 @@ export function Stage({
                                         ref={imgRef}
                                         src={item.url}
                                         alt={item.title || t("blog.preview")}
-                                        onLoad={() => setLoadedUrl(item.url)}
+                                        onLoad={(e) => {
+                                            setLoadedUrl(item.url);
+                                            if (
+                                                e.currentTarget.naturalWidth > 0 &&
+                                                e.currentTarget.naturalHeight > 0
+                                            ) {
+                                                onNaturalSize?.(item.url, {
+                                                    width: e.currentTarget.naturalWidth,
+                                                    height: e.currentTarget.naturalHeight,
+                                                });
+                                            }
+                                        }}
                                         onError={() => setFailedUrl(item.url)}
-                                        className={`block h-auto max-h-full w-auto max-w-full object-contain transition-opacity duration-200 ${isLoaded ? "opacity-100" : "opacity-0"}`}
+                                        className={`block size-full object-contain transition-opacity duration-200 ${isLoaded ? "opacity-100" : "opacity-0"}`}
                                     />
                                 </>
                             ))}
@@ -333,12 +350,30 @@ export function ImageStack({ group, preview }) {
     const { t } = useTranslation();
     const [grid, setGrid] = useState(false);
     const [local, setLocal] = useState(null);
+    const [naturalSizes, setNaturalSizes] = useState({});
     const { images, failed, source } = group;
     const index = Math.max(
         0,
         images.findIndex((x) => sameImage(x, local)),
     );
     const current = images[index];
+    const currentSize =
+        (current?.url ? naturalSizes[current.url] : null) ||
+        (current?.width && current?.height
+            ? { width: current.width, height: current.height }
+            : null);
+    const stackBox = fitBoundedImageBox(
+        currentSize?.width,
+        currentSize?.height,
+    );
+    const handleNaturalSize = useCallback((url, size) => {
+        if (!url || !size?.width || !size?.height) return;
+        setNaturalSizes((prev) =>
+            prev[url]?.width === size.width && prev[url]?.height === size.height
+                ? prev
+                : { ...prev, [url]: size },
+        );
+    }, []);
     const focused = preview.image?.overview
         ? null
         : images.find((x) => sameImage(x, preview.image));
@@ -350,9 +385,9 @@ export function ImageStack({ group, preview }) {
         if (open || preview.image) preview.openImage(item);
     }
     return (
-        <div id={source} className="w-full max-w-[520px] rounded-2xl">
+        <div id={source} className="w-fit max-w-full rounded-2xl">
             {grid ? (
-                <div className="flex max-h-[min(420px,50vh)] flex-col rounded-2xl border border-border p-1">
+                <div className="flex max-h-[min(420px,50vh)] w-[min(86vw,520px)] flex-col rounded-2xl border border-border p-1">
                     <div className="flex shrink-0 items-center justify-between px-2 text-sm">
                         <Action
                             label={t("gallery.fold")}
@@ -376,7 +411,7 @@ export function ImageStack({ group, preview }) {
                     />
                 </div>
             ) : (
-                <div className="group relative my-3 w-[min(82vw,360px)] max-w-[360px] pb-3 pr-3">
+                <div className="group relative my-3 w-fit max-w-full pb-3 pr-3">
                     {[2, 1].map(
                         (n) =>
                             images.length > n && (
@@ -400,8 +435,20 @@ export function ImageStack({ group, preview }) {
                                 </div>
                             ),
                     )}
-                    <div className="relative flex aspect-square max-h-[min(56dvh,360px)] w-full max-w-[360px] cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-surface-muted shadow-md">
-                        <Stage images={images} index={index} select={select} />
+                    <div
+                        className="relative flex cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-surface-muted shadow-md transition-[width,height] duration-150"
+                        style={{
+                            width: `min(82vw, ${stackBox.width}px)`,
+                            aspectRatio: stackBox.ratio,
+                            maxHeight: `min(58dvh, ${STACK_MAX_HEIGHT}px)`,
+                        }}
+                    >
+                        <Stage
+                            images={images}
+                            index={index}
+                            select={select}
+                            onNaturalSize={handleNaturalSize}
+                        />
                         <Action
                             className="absolute left-3 top-3 whitespace-nowrap bg-black/60 px-3 text-xs text-white backdrop-blur hover:bg-black/80"
                             label={t("gallery.grid")}
