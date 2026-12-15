@@ -20,7 +20,6 @@
 
 import axios from "axios";
 import { ENV_CONFIG } from "@config/env";
-import { authBase } from "@config/sessionScope";
 import i18n from "@locales/index";
 import { MAX_RETRY, getRetryDelay, shouldRetryRequest } from "./httpPolicy";
 import { createHttpMethods } from "./httpMethods";
@@ -111,7 +110,7 @@ const instance = axios.create({
 const authRecovery = createAuthRecovery({
     instance,
     baseURL: BASE_URL,
-    refreshURL: `${authBase}/refresh`,
+    refreshURL: "/api/auth/refresh",
     refreshTimeout: 15000,
     showToast,
 });
@@ -372,3 +371,23 @@ const http = {
 };
 
 export default http;
+
+// Pages serves original files on the site origin, outside the authenticated API.
+export async function getOriginalMedia(url, signal) {
+    const target = new URL(url, window.location.origin);
+    if (
+        target.origin !== window.location.origin ||
+        !target.pathname.startsWith("/media-original/")
+    ) {
+        throw new Error("Invalid original media URL");
+    }
+    const timeout = AbortSignal.timeout(20000);
+    const response = await fetch(target.href, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        redirect: "error",
+    });
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) {
+        return null;
+    }
+    return response.blob();
+}

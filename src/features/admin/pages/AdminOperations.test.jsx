@@ -16,6 +16,7 @@ import { adminService } from "../services/adminService";
 import AdminOverviewPage from "./AdminOverviewPage";
 import AdminUserDetailPage from "./AdminUserDetailPage";
 import AdminMailPage from "./AdminMailPage";
+import AdminGenerationTasksPage from "./AdminGenerationTasksPage";
 import { useAdminResource } from "../hooks/useAdminResource";
 const core = {
     totalUsers: 12,
@@ -197,4 +198,103 @@ it("request ownership suppresses late results and ends loading after failure", a
     await act(() => finishOld({ label: "old account" }));
     expect(screen.queryByText("old account")).not.toBeInTheDocument();
     expect(screen.getByText("failed")).toBeInTheDocument();
+});
+it("renders reconciled FAILED status and structured diagnostics across all four generation task tabs", async () => {
+    vi.spyOn(adminService, "generationTasks").mockResolvedValue({
+        total: 2,
+        records: [
+            {
+                id: 32910,
+                userId: 1,
+                conversationId: 306,
+                runVersion: 22,
+                invocationId: "inv-32910",
+                tool: "image_edit",
+                status: "FAILED",
+                errorMessage: "任务被中断（连接断开或服务异常），请重试。",
+                startedAt: "2026-12-11T12:46:18.064Z",
+                completedAt: "2026-12-11T12:56:19.220Z",
+                durationMs: 601156,
+                createdAt: "2026-12-11T12:46:18.863Z",
+                request: {
+                    image_source: "asset_id",
+                    asset_id: 320,
+                    prompt: "建立旧井无字参考资产",
+                },
+                outcome: null,
+            },
+            {
+                id: 33221,
+                userId: 1,
+                conversationId: 306,
+                runVersion: 25,
+                invocationId: "inv-33221",
+                tool: "image_edit",
+                status: "SUCCEEDED",
+                errorMessage: null,
+                startedAt: "2026-12-11T14:01:43.832Z",
+                completedAt: "2026-12-11T14:02:30.816Z",
+                durationMs: 46984,
+                createdAt: "2026-12-11T14:01:43.943Z",
+                request: {
+                    image_source: "asset_id",
+                    asset_id: 324,
+                    prompt: "第二集第5页深夜老屋",
+                },
+                outcome: {
+                    tool: "image_edit",
+                    invocationId: "inv-33221",
+                    result: {
+                        ok: true,
+                        assetId: 334,
+                        url: "https://cdn.example/334.png",
+                        title: "编辑后的图片",
+                        upstreamRequest: {
+                            route: "/images/edits",
+                            model: "gpt-image-2.5-flare",
+                            sourceAssetId: 324,
+                            prompt: "第二集第5页深夜老屋",
+                        },
+                        upstreamResponse: {
+                            status: "success",
+                            model: "gpt-image-2.5-flare",
+                            size: "1086x1448",
+                            durationMs: 44120,
+                        },
+                    },
+                },
+            },
+        ],
+    });
+    await mount(<AdminGenerationTasksPage />, "/admin/generation-tasks");
+    const crashedRow = (await screen.findByText("#32910")).closest("tr");
+    expect(within(crashedRow).getByText("Failed")).toBeInTheDocument();
+    expect(within(crashedRow).queryByText("Running")).not.toBeInTheDocument();
+
+    fireEvent.click(crashedRow);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Conversation #306/)).toHaveAttribute(
+        "href",
+        "/admin/agent-conversations?id=306&section=invocations",
+    );
+    expect(within(dialog).getByText(/建立旧井无字参考资产/)).toBeInTheDocument();
+
+    fireEvent.click(
+        within(dialog).getByRole("button", {
+            name: "Upstream request parameters",
+        }),
+    );
+    expect(within(dialog).getByText(/"sourceAssetId": 320/)).toBeInTheDocument();
+
+    fireEvent.click(
+        within(dialog).getByRole("button", {
+            name: "Upstream response summary",
+        }),
+    );
+    expect(within(dialog).getByText(/"durationMs": 601156/)).toBeInTheDocument();
+
+    fireEvent.click(
+        within(dialog).getByRole("button", { name: "Task response result" }),
+    );
+    expect(within(dialog).getByText(/"invocationId": "inv-32910"/)).toBeInTheDocument();
 });

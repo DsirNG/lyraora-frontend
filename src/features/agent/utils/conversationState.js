@@ -59,7 +59,12 @@ export const parsePlanItems = (planJson) => {
  */
 export const restorePlanMessage = (messages, conversation) => {
     const timeline = Array.isArray(messages) ? messages : [];
-    if (timeline.some((message) => message.kind === "plan")) return timeline;
+    // A conversation snapshot belongs only to its latest persisted turn.
+    const userIndex = timeline.findLastIndex(message => message.role === "user");
+    const version = conversation?.runVersion;
+    const userVersion = timeline[userIndex]?.runVersion;
+    if (version && userVersion && String(version) !== String(userVersion)) return timeline;
+    if (timeline.slice(userIndex + 1).some(message => message.kind === "plan")) return timeline;
     const items = parsePlanItems(conversation?.planJson);
     if (items.length === 0) return timeline;
 
@@ -69,10 +74,9 @@ export const restorePlanMessage = (messages, conversation) => {
         kind: "plan",
         content: JSON.stringify(items),
     };
-    const thoughtIndex = timeline.findIndex(
-        (message) => message.kind === "thought",
-    );
-    const userIndex = timeline.findIndex((message) => message.role === "user");
+    if (version) planMessage.runVersion = version;
+    const thoughtIndex = timeline.findIndex((message, index) => index > userIndex && message.kind === "thought"
+        && (!version || !message.runVersion || String(message.runVersion) === String(version)));
     const anchorIndex = thoughtIndex >= 0 ? thoughtIndex : userIndex;
     if (anchorIndex < 0) return [...timeline, planMessage];
     return [

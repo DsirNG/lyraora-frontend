@@ -5,6 +5,11 @@
 import { delete as del, get, post, put, postStream, getStream, upload } from "@api";
 import i18n from "@/locales";
 import { getReplyLanguage } from "@shared/preferences/agentLanguage";
+import {
+    attachmentCacheKey,
+    readCachedBinary,
+    writeCachedBinary,
+} from "./agentMediaCache";
 
 const BASE = "/api/agent/conversations";
 
@@ -24,8 +29,38 @@ export const agentConversationService = {
             ...config,
         }),
     /** 用首条消息确定标题并创建会话壳；消息随后经 /messages/stream 执行。 */
-    create: (content, config) =>
-        post(BASE, { content }, { dedupe: false, ...config }),
+    create: (content, { projectId, requestId, ...config } = {}) =>
+        post(BASE, projectId ? { content, projectId, requestId } : { content }, { dedupe: false, ...config }),
+    projects: (page, signal) => get("/api/agent/projects", undefined, { params: { page }, signal, dedupe: false, _silent: true }),
+    createProject: (name) => post("/api/agent/projects", { name }, { dedupe: false, _silent: true }),
+    moveProject: (id, from, to) => put(`${BASE}/${id}/project`, { from, to }, { dedupe: false, _silent: true, _skipRetry: true }),
+    getProjectKnowledge: (projectId, config = {}) =>
+        get(`/api/agent/projects/${projectId}/knowledge`, undefined, {
+            dedupe: false,
+            _silent: true,
+            ...config,
+        }),
+    getProjectDocument: (projectId, path, version, config = {}) =>
+        get(`/api/agent/projects/${projectId}/documents`, undefined, {
+            params: version ? { path, version } : { path },
+            dedupe: false,
+            _silent: true,
+            ...config,
+        }),
+    saveProjectDocument: (projectId, payload, config = {}) =>
+        put(`/api/agent/projects/${projectId}/documents`, payload, {
+            dedupe: false,
+            _silent: true,
+            _skipRetry: true,
+            ...config,
+        }),
+    reviewProjectDocument: (projectId, payload, config = {}) =>
+        post(`/api/agent/projects/${projectId}/documents/review`, payload, {
+            dedupe: false,
+            _silent: true,
+            _skipRetry: true,
+            ...config,
+        }),
     /** 上传一个待随消息发送的图片或文档。 */
     uploadAttachment: (file, onProgress, config) =>
         upload(`${BASE}/attachments`, file, {
@@ -33,9 +68,23 @@ export const agentConversationService = {
             config: { _silent: true, timeout: 90_000, ...config },
         }),
     /** Read owner-checked file bytes through the API, independent of OSS browser CORS. */
-    readAttachment: (id, config) => get(`${BASE}/attachments/${id}/content`, undefined, {
-        responseType: "arraybuffer", dedupe: false, _silent: true, ...config,
-    }),
+    readAttachment: async (id, config) => {
+        const keyInfo = !config?._bypassCache ? attachmentCacheKey(id) : null;
+        if (keyInfo) {
+            const cached = await readCachedBinary(keyInfo);
+            config?.signal?.throwIfAborted?.();
+            if (cached?.bytes) return cached.bytes;
+        }
+        const bytes = await get(`${BASE}/attachments/${id}/content`, undefined, {
+            responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, ...config,
+        });
+        if (keyInfo && bytes instanceof ArrayBuffer && bytes.byteLength > 0) {
+            // Clone before returning because callers like zipReader transfer (detach) the ArrayBuffer.
+            const copy = bytes.slice(0);
+            void writeCachedBinary(keyInfo, copy);
+        }
+        return bytes;
+    },
     /** Convert owner-checked Word bytes to a PDF; keep the original download endpoint separate. */
     previewAttachment: (id, config) => post(`${BASE}/attachments/${id}/preview`, undefined, {
         responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, _skipRetry: true, ...config,
@@ -52,7 +101,10 @@ export const agentConversationService = {
     /** 会话详情，返回 { conversation, messages } */
     get: (id, config) => get(`${BASE}/${id}`, undefined, config),
     rename: (id, title, config) => post(`${BASE}/${id}/title`, { title }, config),
-    rewind: (id, messageId, config) => post(`${BASE}/${id}/rewind`, { messageId }, config),
+    fork: (id, messageId, requestId, content, config) =>
+        post(`${BASE}/${id}/fork`, { messageId, requestId, content }, { dedupe: false, ...config }),
+    getContext: (id, config) => get(`${BASE}/${id}/context`, undefined, { _silent: true, dedupe: false, ...config }),
+    compactContext: (id, config) => post(`${BASE}/${id}/context`, {}, { _silent: true, dedupe: false, _skipRetry: true, ...config }),
     /** 消息列表 */
     getMessages: (id, config) =>
         get(`${BASE}/${id}/messages`, undefined, config),
@@ -67,7 +119,7 @@ export const agentConversationService = {
         content,
         attachments,
         onEvent,
-        { clientTurnId, edit, ...config } = {},
+        { clientTurnId, edit, allowPaidEdit: _obsolete, ...config } = {},
         deepThinking = false,
     ) =>
         postStream(
@@ -75,9 +127,9 @@ export const agentConversationService = {
             {
                 content,
                 attachments,
-                ...(clientTurnId ? { clientTurnId } : {}),
-                ...(edit ? { edit } : {}),
                 deepThinking,
+                ...(edit ? { edit } : {}),
+                ...(clientTurnId ? { clientTurnId } : {}),
                 locale: (
                     i18n.resolvedLanguage ||
                     i18n.language ||

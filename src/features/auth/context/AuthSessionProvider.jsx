@@ -6,7 +6,6 @@ import React, {
     useState,
 } from "react";
 import { authService } from "@features/auth/services/authService";
-import { isAdminSite } from "@config/sessionScope";
 import AuthSessionContext from "./authSessionContextValue";
 
 /**
@@ -94,14 +93,11 @@ export const AuthSessionProvider = ({ children }) => {
                     )
                         continue;
                     // 401/刷新失败由 HTTP 层清理凭据并派发 auth:logout。
-                    // 网络失败时保留此前已验证的状态；管理端首次恢复失败时回登录页，
-                    // 两端都不能仅凭缓存 user_info 放行受保护路由。
+                    // 网络失败时保留此前已验证的状态；首次恢复仍停留 checking，
+                    // 不能仅凭缓存 user_info 放行受保护路由。
                     if (!authService.hasSessionCredentials()) {
                         setUserInfo(null);
                         setSessionStatus("anonymous");
-                    } else if (isAdminSite) {
-                        // An unavailable admin gateway must not leave first-time recovery on a permanent spinner.
-                        setSessionStatus((current) => current === "checking" ? "anonymous" : current);
                     }
                 } finally {
                     if (refreshControllerRef.current === controller) {

@@ -179,27 +179,51 @@ const HtmlSandboxPreview = ({
     maxHeight = 1200,
     title = "HTML preview",
     className,
+    agentMedia = false,
 }) => {
     const frameRef = useRef(null);
     const [pageUrl, setPageUrl] = useState(null);
-    const [useFallback, setUseFallback] = useState(false);
+    const [useFallback, setUseFallback] = useState(agentMedia);
     const [contentHeight, setContentHeight] = useState(null);
     const latestCodeRef = useRef(code);
     const debounceRef = useRef(null);
     const hostedReadyRef = useRef(false);
     const hostedTimeoutRef = useRef(null);
 
-    const srcDoc = useMemo(
-        () =>
-            previewableAsFragment(language)
-                ? buildFallbackSrcDoc(code, language)
-                : "",
-        [code, language],
-    );
+    const srcDoc = useMemo(() => {
+        if (!previewableAsFragment(language)) return "";
+        const doc = buildFallbackSrcDoc(code, language);
+        if (!agentMedia) return doc;
+        // Public media redirects to OSS. Keep all other network access blocked.
+        return doc.replace(
+            FALLBACK_INJECTION,
+            () =>
+                `<meta name="referrer" content="no-referrer">` +
+                FALLBACK_INJECTION.replace(
+                    "img-src data: blob:;",
+                    "img-src data: blob: https://api.xiaodongding.dpdns.org/api/public/blog/media/ https://dinqor.oss-cn-beijing.aliyuncs.com/photos/agent/;",
+                ) +
+                `<script>
+(function () {
+  const retried = new WeakMap();
+  document.addEventListener('error', function (event) {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const url = img.src;
+    if (!url.startsWith('https://api.xiaodongding.dpdns.org/api/public/blog/media/') || retried.get(img) === url) return;
+    retried.set(img, url);
+    setTimeout(function () {
+      if (img.isConnected && img.src === url && !img.naturalWidth) img.src = url;
+    }, 1200);
+  }, true);
+})();
+</script>`,
+        );
+    }, [code, language, agentMedia]);
 
     // Create (or refresh) the hosted preview session whenever the code changes.
     useEffect(() => {
-        if (!previewableAsFragment(language)) return undefined;
+        if (agentMedia || !previewableAsFragment(language)) return undefined;
         latestCodeRef.current = code;
         clearTimeout(debounceRef.current);
         debounceRef.current = setTimeout(() => {
@@ -226,7 +250,7 @@ const HtmlSandboxPreview = ({
                 });
         }, 300);
         return () => clearTimeout(debounceRef.current);
-    }, [code, language]);
+    }, [code, language, agentMedia]);
 
     // If the hosted iframe is blocked (e.g. frame-ancestors CSP, 403/503, or DNS failure),
     // it never sends a handshake postMessage — fall back to sandboxed srcDoc automatically.
@@ -330,6 +354,7 @@ const HtmlSandboxPreview = ({
             key="fallback"
             {...iframeProps}
             srcDoc={srcDoc}
+            referrerPolicy="no-referrer"
             sandbox="allow-scripts"
         />
     );

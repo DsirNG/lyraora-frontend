@@ -41,7 +41,7 @@ export const CollectionViewControls = ({
         <div
             role="group"
             aria-label={t("contentLibrary.viewMode", "视图模式")}
-            className="inline-flex items-center rounded-full border border-border-subtle bg-surface p-0.5"
+            className="hidden items-center rounded-full border border-border-subtle bg-surface p-0.5 md:inline-flex"
         >
             {[
                 {

@@ -16,6 +16,7 @@ import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Pagination from "@shared/ui/navigation/Pagination";
 import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
 import Button from "@shared/ui/primitives/Button";
+import useIsMobile from "@shared/hooks/useIsMobile";
 import { getLocalSyncedPlatforms } from "@features/platformIntegrations";
 import { BLOG_STATUS } from "../services/blogService";
 import EditorialCover from "./EditorialCover";
@@ -227,6 +228,8 @@ const BlogManageTable = ({
     onUnsync,
 }) => {
     const scrollContainerRef = useRef(null);
+    const isMobile = useIsMobile(768);
+    const effectiveViewMode = isMobile ? "grid" : viewMode;
     const isInfinite = loadMode === "infinite";
 
     const infiniteFooter = isInfinite ? (
@@ -241,7 +244,7 @@ const BlogManageTable = ({
         />
     ) : null;
 
-    if (viewMode === "grid") {
+    if (effectiveViewMode === "grid") {
         return (
             <section className="isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-elevated shadow-subtle">
                 <div

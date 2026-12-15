@@ -1,3 +1,4 @@
+import OfficialPrices from "../components/OfficialPrices";
 import { Link } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ const formatPrice = (milli) => {
 const AdminModelPricingPage = () => {
     const { t } = useTranslation();
     const toast = useToast();
+    const [official,setOfficial]=useState(false);
     const [prices, setPrices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [formOpen, setFormOpen] = useState(false);
@@ -37,9 +39,12 @@ const AdminModelPricingPage = () => {
     const [busyModel, setBusyModel] = useState(null);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
+    const [showUnlisted, setShowUnlisted] = useState(false);
+    const listedPrices = prices.filter((price) => price.listed !== false);
+    const visiblePrices = showUnlisted ? prices : listedPrices;
     const currentPage = Math.min(
         page,
-        Math.max(1, Math.ceil(prices.length / pageSize)),
+        Math.max(1, Math.ceil(visiblePrices.length / pageSize)),
     );
 
     const loadPrices = useCallback(async () => {
@@ -105,6 +110,9 @@ const AdminModelPricingPage = () => {
                     <div className="truncate font-mono text-caption font-semibold text-ink">
                         {price.model}
                     </div>
+                    {price.listed === false && (
+                        <div className="text-micro text-ink-faint">{t("admin.pricing.unlisted")}</div>
+                    )}
                     {price.remark ? (
                         <div
                             className="mt-0.5 truncate text-micro text-ink-faint"
@@ -165,9 +173,11 @@ const AdminModelPricingPage = () => {
                             : "bg-danger-soft text-danger-fg"
                     }`}
                 >
-                    {price.enabled
-                        ? t("admin.pricing.statusEnabled")
-                        : t("admin.pricing.statusDisabled")}
+                    {price.automatic
+                        ? t("admin.pricing.automatic")
+                        : price.enabled
+                          ? t("admin.pricing.statusEnabled")
+                          : t("admin.pricing.statusDisabled")}
                 </span>
             ),
         },
@@ -185,15 +195,17 @@ const AdminModelPricingPage = () => {
                         disabled: busyModel === price.model,
                         onClick: () => openEdit(price),
                     },
-                    {
+                ];
+                if (!price.automatic) {
+                    items.push({
                         key: "delete",
                         label: t("admin.pricing.delete"),
                         icon: Trash2,
                         danger: true,
                         disabled: busyModel === price.model,
                         onClick: () => setPendingDelete(price),
-                    },
-                ];
+                    });
+                }
                 return <RowActionsMenu actions={items} align="right" />;
             },
         },
@@ -201,12 +213,14 @@ const AdminModelPricingPage = () => {
 
     return (
         <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+            {official && <OfficialPrices prices={prices} onClose={()=>setOfficial(false)} reload={loadPrices}/>}
             <OperationsHeader
                 title={t("admin.pricing.title")}
                 description={t("admin.pricing.subtitle")}
                 reload={loadPrices}
                 loading={loading}
             >
+                <Button size="sm" variant="ghost" onClick={()=>setOfficial(true)}>{t("admin.pricing.official")}</Button>
                 <Button
                     variant="ink"
                     size="sm"
@@ -219,19 +233,29 @@ const AdminModelPricingPage = () => {
             </OperationsHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-6">
-                <div className="shrink-0 text-micro text-ink-faint">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-micro text-ink-faint">
                     {t("admin.pricing.priceUnit")}
+                    {prices.length > listedPrices.length && (
+                        <Button size="sm" variant="ghost" onClick={() => {
+                            setShowUnlisted(!showUnlisted);
+                            setPage(1);
+                        }}>
+                            {showUnlisted
+                                ? t("admin.pricing.onlyListed")
+                                : t("admin.pricing.showUnlisted", { count: prices.length - listedPrices.length })}
+                        </Button>
+                    )}
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">
                     <DataTable
                         columns={columns}
-                        rows={prices.slice(
+                        rows={visiblePrices.slice(
                             (currentPage - 1) * pageSize,
                             currentPage * pageSize,
                         )}
                         page={currentPage}
                         pageSize={pageSize}
-                        total={prices.length}
+                        total={visiblePrices.length}
                         onPageChange={setPage}
                         onPageSizeChange={(size) => {
                             setPageSize(size);

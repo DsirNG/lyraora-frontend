@@ -115,10 +115,46 @@ describe("WorkspaceAgentChat message editing", () => {
         vi.clearAllMocks();
         hookState.current = {
             ...baseState,
-            messages: [{ id: 21, role: "user", content: "Make a score", attachments: [attachment] }],
+            conversation: { ...baseState.conversation, runVersion: 2 },
+            workspaceResults: [],
+            messages: [{ id: 21, runVersion: 2, role: "user", content: "Make a score", attachments: [attachment] }],
             errorMessage: "The agent failed this turn",
-            sendMessage: vi.fn().mockResolvedValue(true),
+            sendMessage: vi.fn(async (_, opts) => { opts.onEditAccepted(); return true; }),
+            forkConversation: vi.fn().mockResolvedValue(23),
         };
+    });
+
+    it("requires confirmation before replacing later messages in this chat", async () => {
+        hookState.current.messages.push({id:22,role:"assistant",kind:"answer",content:"Old reply"});
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole("button", {name:"Confirm and send"}));
+        expect(hookState.current.sendMessage).toHaveBeenCalledTimes(1);
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
+    });
+
+    it("does not offer edits during a run", () => {
+        hookState.current.running = true;
+        render(<WorkspaceAgentChat />);
+        expect(screen.queryByRole("button", { name: "Edit message" })).toBeNull();
+    });
+
+    it("locks the draft and ignores repeated submits until the edit is accepted", async () => {
+        let finish;
+        hookState.current.sendMessage.mockImplementation((_, opts) => new Promise(resolve => { finish = () => { opts.onEditAccepted(); resolve(true); }; }));
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+        expect(editor).toHaveAttribute("readonly");
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        expect(hookState.current.sendMessage).toHaveBeenCalledTimes(1);
+        finish(23);
+        await waitFor(() => expect(editor).not.toBeInTheDocument());
     });
 
     it("opens an editor after a failed turn and sends edited text with its audio", async () => {
@@ -130,8 +166,21 @@ describe("WorkspaceAgentChat message editing", () => {
         expect(screen.getByText("dance.m4a")).toBeInTheDocument();
         fireEvent.change(editor, { target: { value: "Make a violin score" } });
         fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
-        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", { attachments: [attachment] }));
+        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", expect.objectContaining({attachments:[attachment], edit:{messageId:21, version:2, anchorVersion:2}})));
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
         expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the edit and source when the edit submission is rejected", async () => {
+        hookState.current.sendMessage.mockRejectedValueOnce(new Error("402"));
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.change(editor, { target: { value: "Edited score" } });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("402"));
+        expect(editor).toHaveValue("Edited score");
+        expect(hookState.current.forkConversation).not.toHaveBeenCalled();
     });
 
     it("cancels editing without sending or changing the original message", () => {

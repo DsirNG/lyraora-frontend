@@ -545,3 +545,27 @@ describe("formatTracePayload", () => {
         expect(formatted).toContain("已截断");
     });
 });
+
+it("keeps Python failures and inspection receipts distinct after reload", () => {
+    const traces = mergeToolTraces([
+        result(1, "run_python", { trace: { purpose: "inspect", elapsedMs: 29000 }, result: { ok: false, error: "read failed" } }, "a"),
+        result(2, "run_python", { result: { ok: true, inspectedImageCount: 2 } }, "b"),
+    ]);
+    expect(traces[0]).toMatchObject({ status: "error", error: "read failed", durationMs: 29000, args: { purpose: "inspect" } });
+    expect(traces[1].status).toBe("done");
+    const steps = ["start", "error", "end"].map(phase => ({ type: "tool", phase, tool: "run_python", invocationId: "a", result: { ok: false, error: "read failed" } }));
+    expect(mergeLiveTraces(steps)).toHaveLength(1);
+});
+import { restorePlanMessage } from "../utils/conversationState.js";
+it("keeps the latest snapshot and unpaired result after the retry, not under the previous answer", () => {
+    const messages = [
+        { role:"user", runVersion:29 }, { kind:"thought", runVersion:29 },
+        call(1,"run_python",{}), { kind:"answer", content:"0/1", runVersion:29 },
+        { role:"user", runVersion:30, content:"重试" },
+        { kind:"tool_result", toolName:"run_python", content:'{"ok":false}' },
+        { kind:"answer", runVersion:30, content:"读取原图失败" },
+    ];
+    const timeline = mergeToolTraces(restorePlanMessage(messages,{runVersion:30,planJson:[{title:"重试"}]}));
+    expect(timeline.slice(3).map(x=>x.kind || x.role)).toEqual(["answer","user","plan","trace","answer"]);
+    expect(restorePlanMessage(messages,{runVersion:31,planJson:[{}]})).toBe(messages);
+});

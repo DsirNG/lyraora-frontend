@@ -1,7 +1,6 @@
-import { sessionPrefix, userInfoKey as USER_INFO_KEY } from "../../config/sessionScope.js";
-
-const TOKEN_KEY = sessionPrefix + "access_token";
-const REFRESH_TOKEN_KEY = sessionPrefix + "refresh_token";
+const TOKEN_KEY = "access_token";
+const REFRESH_TOKEN_KEY = "refresh_token";
+const USER_INFO_KEY = "user_info";
 
 /**
  * 浏览器端凭据存储。它只负责 access/refresh token 与用户信息的本地生命周期，
@@ -28,5 +27,8 @@ export const tokenStorage = {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(REFRESH_TOKEN_KEY);
         localStorage.removeItem(USER_INFO_KEY);
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+            window.dispatchEvent(new CustomEvent("auth:cleared"));
+        }
     },
 };

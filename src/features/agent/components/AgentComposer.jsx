@@ -200,11 +200,13 @@ const AgentComposer = ({
     onSubmit,
     onCancel,
     onToggleDeepThinking,
+    onOpenContext,
     plugins = [],
     quickActions = QUICK_ACTIONS,
     t,
 }) => {
     const visibleAttachments = attachmentItems ?? attachments ?? [];
+    const submitDraft = () => onSubmit();
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [mentionTriggered, setMentionTriggered] = useState(false);
     const [mentionDismissed, setMentionDismissed] = useState(false);
@@ -543,7 +545,7 @@ const AgentComposer = ({
                                 }
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
-                                    if (!locked && canSend) onSubmit();
+                                    if (!locked && canSend) submitDraft();
                                 }
                             }}
                             className={`agent-composer-textarea relative z-[1] block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body outline-none placeholder:text-ink-faint disabled:opacity-60 ${
@@ -605,6 +607,15 @@ const AgentComposer = ({
                                         )}
                                     </span>
                                 </button>
+                                {onOpenContext ? (
+                                    <button type="button" className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption font-medium text-ink hover:bg-surface-hover"
+                                        onClick={() => { setAddMenuOpen(false); onOpenContext(); }}>
+                                        <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-muted text-ink-secondary">
+                                            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </span>
+                                        {t("workspace.agent.context.title")}
+                                    </button>
+                                ) : null}
                                 <div className="mt-1.5 border-t border-border-subtle pt-1.5">
                                     <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                         {t("workspace.menu.plugins", "插件")}
@@ -801,7 +812,7 @@ const AgentComposer = ({
                             ) : (
                                 <button
                                     type="button"
-                                    onClick={onSubmit}
+                                    onClick={submitDraft}
                                     disabled={locked || !canSend}
                                     aria-label={
                                         isActive

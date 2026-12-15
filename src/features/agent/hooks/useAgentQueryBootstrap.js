@@ -1,3 +1,4 @@
+import { parseBoardDraft } from "./boardDraft";
 import { useEffect, useRef } from "react";
 import { canonicalPluginLabel } from "../components/pluginMention";
 
@@ -22,6 +23,20 @@ const useAgentQueryBootstrap = ({
 }) => {
     const pendingQueryRef = useRef(null);
     const pendingDraftRef = useRef(null);
+
+    useEffect(() => {
+        const { hash, pathname, search } = window.location;
+        if (pathname !== "/app" || !hash.startsWith("#topic-board=")) return;
+        window.history.replaceState(window.history.state, "", pathname + search);
+        if (conversationId || queryParam || draftParam || search) return;
+        const data = parseBoardDraft(hash);
+        if (!data) {
+            toast.error(t("agent.hotTopics.boardInvalid"));
+            return;
+        }
+        const prompt = t("agent.hotTopics.boardPrompt");
+        setInput(current => current || `${prompt}\n\nBOARD_SNAPSHOT ${data}`);
+    }, [conversationId, draftParam, queryParam, setInput, t, toast]);
 
     useEffect(() => {
         if (!draftParam || pendingDraftRef.current === `${pluginParam || ""}:${draftParam}`) {

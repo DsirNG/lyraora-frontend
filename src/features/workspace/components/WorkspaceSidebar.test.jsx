@@ -26,6 +26,7 @@ vi.mock("react-i18next", () => ({
     }),
 }));
 
+vi.mock("@features/agent", () => ({ agentConversationService: { list: vi.fn() } }));
 vi.mock("./WorkspaceAccountMenu", () => ({ default: () => null }));
 vi.mock("./WorkspaceConversationSearchModal", () => ({ default: () => null }));
 

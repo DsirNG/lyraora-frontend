@@ -35,9 +35,10 @@ try {
     Invoke-CheckedCommand git @('log', '-1', '--oneline')
     Invoke-CheckedCommand pnpm @('run', 'check:architecture')
     Invoke-CheckedCommand pnpm @('run', 'check:i18n')
-    Invoke-CheckedCommand pnpm @('run', 'build')
+    if (!$env:VITE_ADMIN_ORIGIN) { throw 'Set VITE_ADMIN_ORIGIN for the client release.' }
+    Invoke-CheckedCommand pnpm @('run', 'build:client')
 
-    $dist = Join-Path $frontendRoot 'dist'
+    $dist = Join-Path $frontendRoot 'dist-client'
     $version = (Get-Content (Join-Path $dist 'version.json') -Raw | ConvertFrom-Json).version
     if (!$version) { throw 'Build did not produce a version.' }
     foreach ($file in @('index.html', '_headers', '_redirects')) {

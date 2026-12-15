@@ -36,3 +36,19 @@ it("paginates the full supplier model catalog", async () => {
     expect(screen.getByText("model-27")).toBeInTheDocument();
     expect(screen.queryByText("model-0")).not.toBeInTheDocument();
 });
+
+it("shows automatic provider prices first and keeps removed models accessible", async () => {
+    mocks.list.mockResolvedValue([
+        { model: "new-model", listed: true, automatic: true, enabled: true, billingMode: "TOKEN", inputMilliPer1kToken: 50 },
+        { model: "legacy-model", listed: false, enabled: true, billingMode: "REQUEST", milliPerRequest: 200 },
+    ]);
+    render(<MemoryRouter><AdminModelPricingPage /></MemoryRouter>);
+    const row = (await screen.findByText("new-model")).closest("tr");
+    expect(within(row).getByText("admin.pricing.automatic")).toBeInTheDocument();
+    expect(within(row).getByText("¥5")).toBeInTheDocument();
+    expect(screen.queryByText("legacy-model")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("admin.pricing.showUnlisted"));
+    expect(screen.getByText("legacy-model")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("admin.pricing.onlyListed"));
+    expect(screen.queryByText("legacy-model")).not.toBeInTheDocument();
+});

@@ -14,9 +14,41 @@ import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import zh from "@/locales/zh";
 import en from "@/locales/en";
+import * as knowledge from "@features/knowledge";
 import * as blogCapabilities from "@features/blog";
 
 describe("business result card actions", () => {
+    it.each(["write_project_document", "review_project_document"])("shows %s as a collapsed trace with the revision and state", (tool) => {
+        const { container } = render(<MemoryRouter><AgentResultCard tool={tool} result={{path:"故事/伏笔",version:1,state:"proposal"}} /></MemoryRouter>);
+        const toggle = screen.getByRole("button", {expanded:false});
+        expect(toggle).toHaveTextContent("故事/伏笔 · v1");
+        expect(toggle).toHaveTextContent(/提案|Proposal/);
+        expect(container.querySelector(".rounded-card")).toBeNull();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+    });
+    it.each(["query_knowledge", "create_knowledge"])("keeps knowledge actions inside the %s trace", async (tool) => {
+        const load = vi.spyOn(knowledge, "getKnowledgeMaterial").mockResolvedValue({ title: "Material", content: "Full text 42" });
+        const row = {id:42,title:"Example",content:"Excerpt"};
+        const onPrompt = vi.fn().mockResolvedValue(true);
+        const {container} = render(<MemoryRouter><AgentResultCard tool={tool} result={tool === "query_knowledge" ? {items:[row]} : row} onPrompt={onPrompt} /></MemoryRouter>);
+        expect(container.querySelector(".rounded-card")).toBeNull();
+        expect(screen.queryByText("Excerpt")).toBeNull();
+        fireEvent.click(screen.getByRole("button", {expanded:false}));
+        fireEvent.click(screen.getByRole("button", {name:/Start quiz|开始测验/}));
+        await waitFor(() => expect(onPrompt).toHaveBeenCalledWith(expect.stringContaining("42")));
+        fireEvent.click(screen.getByRole("button", {name:/View knowledge|查看知识/}));
+        expect(await screen.findByText("Full text 42")).toBeInTheDocument();
+        expect(load).toHaveBeenCalledWith("42");
+        load.mockRestore();
+    });
+    it("shows image failures in a compact row with expandable details", () => {
+        render(<MemoryRouter><AgentResultCard tool="image_edit" result={{ ok: false, error: "Image read failed" }} /></MemoryRouter>);
+        expect(screen.queryByText(/Image read failed/)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { expanded: false }));
+        expect(screen.getByRole("alert")).toHaveTextContent("Image read failed");
+    });
+
     it("opens the exact historical article task rather than substituting the newest result", async () => {
         const load = vi
             .spyOn(blogCapabilities, "getBlogAgentTask")
@@ -199,5 +231,26 @@ describe("business result card actions", () => {
         expect(
             screen.queryByRole("button", { name: /查看详情|View details/ }),
         ).not.toBeInTheDocument();
+    });
+
+    it("does not duplicate the subtask objective title inside the expanded single-subtask body", () => {
+        const objective = "直接读图 #2802 position 5、6、7、8，每页一次，逐页返回字幕原文及画面短句。";
+        render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="delegate_subtask"
+                    result={{
+                        ok: true,
+                        objective,
+                        completed: true,
+                        steps: 2,
+                        findings: "第5页：弟弟六岁那年，爸把这颗乳牙挂在他脖子上。",
+                    }}
+                />
+            </MemoryRouter>,
+        );
+        fireEvent.click(screen.getByRole("button", { expanded: false }));
+        expect(screen.getAllByText(objective)).toHaveLength(1);
+        expect(screen.getByText(/第5页：弟弟六岁那年/)).toBeInTheDocument();
     });
 });

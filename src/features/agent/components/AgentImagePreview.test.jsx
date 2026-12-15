@@ -25,7 +25,11 @@ describe("chat image side preview", () => {
         fireEvent.keyDown(panel, { key: "Escape" });
         expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("img", { name: "Basketball" }));
-        fireEvent.click(within(screen.getByRole("complementary")).getByRole("button"));
+        const reopened=screen.getByRole("complementary");
+        fireEvent.click(within(reopened).getByRole("button",{name:"Toggle fullscreen"}));
+        expect(reopened).toHaveStyle({position:"fixed"});
+        fireEvent.keyDown(reopened,{key:"Escape"});
+        fireEvent.click(within(reopened).getByRole("button",{name:"Close preview"}));
         expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     });
 });

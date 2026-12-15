@@ -12,6 +12,7 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
+import { BookOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
@@ -23,6 +24,8 @@ import {
     prefetchAgentConfig,
     useAgentConversation,
     AgentImagesPage,
+    HotTopicsPage,
+    ProjectKnowledgePanel,
 } from "@features/agent";
 import {
     BlogManagePage,
@@ -33,8 +36,11 @@ import {
 import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
+import Drawer from "@shared/ui/overlays/Drawer";
 import ProfileModal from "./components/ProfileModal";
+import WorkspaceMobileTabBar from "./components/WorkspaceMobileTabBar";
 import WorkspaceShell from "./components/WorkspaceShell";
+import { useWorkspaceProjects } from "./hooks/useWorkspaceProjects";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
 import { useWorkspaceTheme } from "./hooks/useWorkspaceTheme";
@@ -58,6 +64,7 @@ const WorkspaceLayoutInner = () => {
         "articles",
         "plans",
         "publish",
+        "hot-topics",
     ].includes(requestedView)
         ? requestedView
         : null;
@@ -88,10 +95,42 @@ const WorkspaceLayoutInner = () => {
     const isChatOnlyView =
         activeView === null ||
         ["writing", "documents", "memory"].includes(activeView);
+    const draftProject = !conversationId && searchParams.has("project") ? Number(searchParams.get("project")) : null;
     const agent = useAgentConversation({
+        projectId: draftProject,
         conversationId,
         enabled: chatEnabled,
     });
+
+    const selectedSession = agent.sessions?.find(item => String(item.id) === conversationId);
+    const activeProjectId = draftProject ?? (conversationId && (selectedSession ? selectedSession.projectId :
+        String(agent.conversation?.id) === conversationId ? agent.conversation.projectId : null));
+    const projects = useWorkspaceProjects(chatEnabled, activeProjectId, agent.moveConversation);
+    const activeProject = projects.items.find(item => item.id === activeProjectId);
+    const [projectKnowledge, setProjectKnowledge] = useState(null);
+
+    const openProjectKnowledge = useCallback(
+        (target = {}) => {
+            const targetProjectId = target?.projectId ?? activeProject?.id;
+            if (!targetProjectId) return;
+            const targetProjectName =
+                target?.projectName ??
+                projects.items.find((item) => item.id === targetProjectId)?.name ??
+                activeProject?.name ??
+                "";
+            setProjectKnowledge({
+                projectId: targetProjectId,
+                projectName: targetProjectName,
+                path: target?.path || null,
+                version: target?.version || null,
+            });
+        },
+        [activeProject?.id, activeProject?.name, projects.items],
+    );
+
+    const closeProjectKnowledge = useCallback(() => {
+        setProjectKnowledge(null);
+    }, []);
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -228,6 +267,11 @@ const WorkspaceLayoutInner = () => {
         [catalogPlugins, mcpServers, skills, t],
     );
 
+    const handleProjectChat = (id) => {
+        agent.reset();
+        navigate(`/app?project=${id}`);
+    };
+
     const handleNewConversation = useCallback(() => {
         agent.reset();
         navigate("/app", { replace: true });
@@ -284,6 +328,10 @@ const WorkspaceLayoutInner = () => {
                 <BlogPlansPage />
             )}
         </Suspense>
+    ) : activeView === "hot-topics" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <HotTopicsPage />
+        </Suspense>
     ) : activeView === "images" ? (
         <Suspense fallback={<PageSkeleton variant="cards" />}>
             <AgentImagesPage />
@@ -313,6 +361,9 @@ const WorkspaceLayoutInner = () => {
                         sessionsLoadError={agent.sessionsLoadError}
                         sessionsLoadMoreError={agent.sessionsLoadMoreError}
                         activeConversationId={conversationId}
+                        projects={projects}
+                        onProjectChat={handleProjectChat}
+                        onOpenProjectKnowledge={openProjectKnowledge}
                         onNewConversation={handleNewConversation}
                         onSelectConversation={handleSelectConversation}
                         onTogglePin={handleTogglePin}
@@ -330,6 +381,18 @@ const WorkspaceLayoutInner = () => {
                         chatEnabled={chatEnabled}
                     />
                 }
+                mobileBottomNav={
+                    <WorkspaceMobileTabBar
+                        activeView={activeView}
+                        chatEnabled={chatEnabled}
+                        hasRunningSession={Boolean(
+                            agent.sessions?.some(
+                                (session) => session.status === "running",
+                            ),
+                        )}
+                        onSelectView={handleSelectView}
+                    />
+                }
             >
                 {chatEnabled ? (
                     <div
@@ -340,7 +403,44 @@ const WorkspaceLayoutInner = () => {
                         }
                         aria-hidden={!isChatOnlyView}
                     >
-                        <Outlet context={{ ...agent, plugins }} />
+                        {activeProject ? (
+                            <div className="flex shrink-0 items-center justify-center gap-2 border-b border-border-subtle px-4 py-2 text-caption text-ink-secondary">
+                                <span className="truncate">{t("workspace.projects.current", { name: activeProject.name })}</span>
+                                <button
+                                    type="button"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 font-medium text-accent transition-colors hover:bg-surface-hover"
+                                    onClick={() =>
+                                        projectKnowledge?.projectId === activeProject.id && !projectKnowledge?.path
+                                            ? closeProjectKnowledge()
+                                            : openProjectKnowledge({
+                                                  projectId: activeProject.id,
+                                                  projectName: activeProject.name,
+                                              })
+                                    }
+                                >
+                                    <BookOpen size={13} />
+                                    <span>{t("workspace.projects.kb.open")}</span>
+                                </button>
+                                <button type="button" className="shrink-0 text-brand-fg" onClick={() => conversationId ? handleProjectChat(activeProject.id) : handleNewConversation()}>
+                                    {t(conversationId ? "workspace.projects.newChat" : "workspace.projects.outside")}
+                                </button>
+                            </div>
+                        ) : null}
+                        {draftProject !== null && !activeProject ? (
+                            projects.loading ? <LoadingSpinner /> : <button type="button" className="m-auto text-caption text-brand-fg" onClick={handleNewConversation}>{t("workspace.projects.unavailable")}</button>
+                        ) : (
+                            <Outlet
+                                key={draftProject ?? "chat"}
+                                context={{
+                                    ...agent,
+                                    plugins,
+                                    activeProject,
+                                    projectKnowledge,
+                                    openProjectKnowledge,
+                                    closeProjectKnowledge,
+                                }}
+                            />
+                        )}
                     </div>
                 ) : null}
                 {secondaryView ? (
@@ -349,6 +449,31 @@ const WorkspaceLayoutInner = () => {
                     </div>
                 ) : null}
             </WorkspaceShell>
+
+            <Drawer
+                isOpen={Boolean(!isChatOnlyView && projectKnowledge)}
+                onClose={closeProjectKnowledge}
+                side="right"
+                width="max-w-4xl"
+                bodyScrollable={false}
+                hideCloseButton
+            >
+                {!isChatOnlyView && projectKnowledge ? (
+                    <ProjectKnowledgePanel
+                        key={`drawer-pkb-${projectKnowledge.projectId}`}
+                        projectId={projectKnowledge.projectId}
+                        projectName={projectKnowledge.projectName}
+                        initialPath={projectKnowledge.path}
+                        initialVersion={projectKnowledge.version}
+                        conversationId={conversationId}
+                        onClose={closeProjectKnowledge}
+                        onOpenConversation={(cid) => {
+                            closeProjectKnowledge();
+                            navigate(`/app/${cid}`);
+                        }}
+                    />
+                ) : null}
+            </Drawer>
 
             <ProfileModal
                 open={settingsOpen}

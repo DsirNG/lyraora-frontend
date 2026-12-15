@@ -12,6 +12,12 @@ const useIsMobile = (breakpoint = 1024) => {
     );
 
     useEffect(() => {
+        if (
+            typeof window === "undefined" ||
+            typeof window.matchMedia !== "function"
+        ) {
+            return undefined;
+        }
         const mql = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
         const handler = (e) => setIsMobile(e.matches);
 

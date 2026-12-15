@@ -3,6 +3,7 @@ import {
     AlertCircle,
     ExternalLink,
     FileText,
+    Images,
     Loader2,
     Trash2,
     X,
@@ -85,10 +86,12 @@ const PlatformArticleList = ({
                             <FileText className="h-5 w-5" />
                         </span>
                         <div className="text-sm font-semibold text-ink-secondary">
-                            {t("articleSync.platformEmpty")}
+                            {platform === "wechat_mp"
+                                ? (hasMore ? t("articleSync.noMatchYet") : t("articleSync.noMatchingContent"))
+                                : t("articleSync.platformEmpty")}
                         </div>
                         <div className="mt-1 max-w-xs text-caption font-medium leading-5 text-ink-faint">
-                            {t("articleSync.platformEmptyHint")}
+                            {platform === "wechat_mp" ? t("articleSync.wechatFilterHint") : t("articleSync.platformEmptyHint")}
                         </div>
                     </div>
                 ) : (
@@ -142,6 +145,14 @@ const PlatformArticleList = ({
                                             >
                                                 {record.status || kindLabel}
                                             </span>
+                                            {platform === "wechat_mp" && record.articleType && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 font-medium text-ink-secondary">
+                                                    {record.articleType === "news" ? <FileText size={13} /> : <Images size={13} />}
+                                                    {record.articleType === "news" ? t("articleSync.articleType")
+                                                        : record.articleType === "mixed" ? t("articleSync.mixedType") : t("articleSync.pictureType")}
+                                                    {record.imageCount > 0 && t("articleSync.pictureCount", { count: record.imageCount })}
+                                                </span>
+                                            )}
                                             <span className="tabular-nums">
                                                 {formatTime(record.publishedAt)}
                                             </span>

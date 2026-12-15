@@ -1,9 +1,5 @@
 # DinQorAI 前端架构
 
-用户站与后台分别构建，入口为 App.jsx 和 AdminApp.jsx。后台只挂载 /login 和 /admin/*，
-不加载用户站的通知、域名迁移弹框和工作台预取。两端共享 Axios 与会话生命周期，
-但认证路径、存储、刷新锁和广播通道独立。详见 [部署说明](docs/web-deployment.md#独立管理站)。
-
 管理后台 `/admin/agent-conversations?id=275` 提供管理员只读对话诊断，可粘贴会话链接、分页查看消息/工具执行/事件，并导出诊断 JSON。请求归 `features/admin/services`，复用统一 HTTP 客户端；Agent 和 Gateway 双重校验管理员身份。导出按捕获的记录 ID 上界分页读取，失败不生成残缺文件，含脱敏与截断标记；运行中的记录仍可能更新。
 
 > 本文描述当前已落地的迁移状态和目标边界。目录迁移采用兼容出口渐进完成，不要求一次性移动所有历史文件。
@@ -261,3 +257,14 @@ LoginPage checks public SMS readiness and mounts the feature-owned SmsLoginForm 
 管理端公共配置入口为 `/admin/services?view=config&owner=shared`，提供存储中心连接及 OSS、邮件共享页导航。存储使用方可成组选择全局连接或本地连接；OSS 与邮件页提供公共配置来源选择，切回全局会一次清除本组本地覆盖。所有值通过现有 adminService 保存，保留版本冲突、加密、审计与只写密钥机制。
 
 存储与云凭证页面保留规范化 API 错误，并通过共享 Toast 显示失败原因；页面直接链接全局存储连接和 Agent 存储管理配置。useAdminResource 以 errorDetail 保留原始规范化错误，仍兼容原 error 布尔契约。
+
+## 管理端独立发布
+
+- `npm run build` → `dist`：原兼容站点，仅供回滚，不用于常规 Pages 发布。
+- `npm run build:admin` → `dist-admin`：独立管理站，配置 `VITE_ADMIN_API_ORIGIN`（管理网关）、`VITE_ADMIN_ORIGIN`（固定管理站）和 `VITE_WORKSPACE_ORIGIN`（返回工作台）。预览域名重定向至正式管理入口，不扩大 CORS。复用 `RequireAdmin` 及原后台路由，不初始化 C 端通知、对话预取或主站域名跳转。独立域名需要重新登录。
+- `npm run build:client` → `dist-client`：只发布用户站。`VITE_ADMIN_ORIGIN` 指定管理入口，未配置则 `/admin/*` 返回 404 页面，不带原查询参数跨域跳转。
+- 三个构建由同一个仓库维护，独立生成和发布。不要把后端服务密钥写入任何 `VITE_*` 变量。先验证管理站和网关，再切用户站。
+
+## 管理端同源 API（2026-12-15）
+
+`build:admin` 将 `VITE_ADMIN_ORIGIN` 作为浏览器 API 基址，`VITE_ADMIN_API_ORIGIN` 仅作为管理站 Pages Worker 固定上游，不可配置为用户 API 或管理站自己。`dist-admin` 必须同时发布 `_worker.js` 和 `_routes.json`，不要套用用户站 `functions/`。发布前执行 `node --test scripts/admin-edge.test.mjs`。仅 `/api/auth/*` 和 `/api/admin/*` 可转发，跨站请求不放行，预览站只允许无凭据的公开短信配置 GET。用户站构建、支付和聊天不经过该代理。管理站仍使用 Bearer 和原有 Core 身份服务，不支持 Cookie 身份；独立身份上线时必须一起切换会话契约。

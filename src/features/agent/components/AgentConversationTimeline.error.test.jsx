@@ -35,6 +35,15 @@ const baseProps = () => ({
 });
 
 describe("AgentConversationTimeline conversational error replies", () => {
+    it("shows saved and live reviews as collapsed rows", () => {
+        render(<AgentConversationTimeline {...baseProps()}
+            timeline={[{ id: 1, role: "assistant", kind: "reflection", content: "saved review" }]}
+            steps={[{ type: "reflection", content: "live review", round: 1 }]}
+        />);
+        expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(2);
+        expect(screen.queryByText(/saved review|live review/)).toBeNull();
+    });
+
     it("renders errorMessage as a conversational assistant reply instead of a standalone danger box", () => {
         const { container } = render(
             <AgentConversationTimeline
@@ -67,7 +76,13 @@ describe("AgentConversationTimeline conversational error replies", () => {
         );
     });
 
-    it("keeps neutral status indicator for reconnecting or cancelling", () => {
+    it("replaces thinking with one inline reconnecting indicator", () => {
+        render(<AgentConversationTimeline {...baseProps()} isActive reconnecting />);
+        expect(screen.getByRole("status")).toHaveAccessibleName("blog.agentChat.reconnecting");
+        expect(screen.queryByText("blog.agentChat.thinking")).toBeNull();
+    });
+
+    it("keeps neutral status indicator for cancelling", () => {
         render(
             <AgentConversationTimeline
                 {...baseProps()}

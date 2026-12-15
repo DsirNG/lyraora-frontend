@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -13,6 +13,8 @@ const PILL_SPRING = {
  * Spatial pill segmented control / tab switcher.
  * Supports `mode="tablist"` (`role="tab"` + `aria-selected`) or
  * `mode="group"` (`type="button"` + `aria-pressed`) for filter bars.
+ * Uses single-row touch horizontal scrolling on mobile (`< sm`) with
+ * active-tab auto-centering, and wraps naturally on wider screens.
  */
 const SegmentedTabs = ({
     items,
@@ -26,18 +28,30 @@ const SegmentedTabs = ({
 }) => {
     const reduceMotion = useReducedMotion();
     const [hoveredValue, setHoveredValue] = useState(null);
+    const tabRefs = useRef(new Map());
     const isTabList = mode === "tablist";
     const sizeCls =
         size === "sm"
-            ? "h-7 px-2.5 text-micro"
-            : "h-8 px-3.5 text-caption";
+            ? "min-h-[34px] h-8 px-3 text-micro sm:min-h-0 sm:h-7 sm:px-2.5"
+            : "min-h-[36px] h-9 px-3.5 text-caption sm:min-h-0 sm:h-8";
+
+    useEffect(() => {
+        const activeButton = tabRefs.current.get(value);
+        if (typeof activeButton?.scrollIntoView === "function") {
+            activeButton.scrollIntoView({
+                behavior: reduceMotion ? "auto" : "smooth",
+                block: "nearest",
+                inline: "center",
+            });
+        }
+    }, [value, reduceMotion]);
 
     return (
         <div
             role={isTabList ? "tablist" : "group"}
             aria-label={ariaLabel}
             onMouseLeave={() => setHoveredValue(null)}
-            className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-subtle bg-surface/80 p-1 ${className}`}
+            className={`no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto scroll-smooth rounded-full border border-border-subtle bg-surface/80 p-1 sm:flex-wrap sm:overflow-visible ${className}`}
         >
             {items.map((item) => {
                 const active = item.value === value;
@@ -46,6 +60,10 @@ const SegmentedTabs = ({
                 return (
                     <button
                         key={item.value}
+                        ref={(node) => {
+                            if (node) tabRefs.current.set(item.value, node);
+                            else tabRefs.current.delete(item.value);
+                        }}
                         type="button"
                         role={isTabList ? "tab" : undefined}
                         aria-selected={isTabList ? active : undefined}

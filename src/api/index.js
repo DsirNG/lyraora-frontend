@@ -11,6 +11,7 @@
 export {
     default,
     get,
+    getOriginalMedia,
     getStream,
     post,
     postStream,

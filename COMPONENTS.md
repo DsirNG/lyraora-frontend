@@ -15,6 +15,8 @@
 - `PresentationResultCard`：聊天消息内读取 PPT 任务的最新状态，等待、渲染和保存时自动更新；完成后显示交付提示及可编辑 PPTX 下载。封面与标题整块点击打开聊天右侧非模态预览，独立下载入口；与预览面板的修改、取消和重试同步，返回窗口时刷新状态和签名链接，卸载时取消请求与定时器。历史工具结果只作任务定位，不作为当前完成状态。
 - `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `search_web` / `read_webpage`；展示安全来源链接、发布时间与获取时间、可展开的纯文本正文摘录，以及空态、失败与截断提示。实时结果与历史恢复共用此组件。`AgentTraceCard` 为搜索和读取显示本地化进度。
 - `AudioToolResultCard`（`src/features/agent/components/AudioToolResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `read_audio` / `transcribe_music`；紧凑展示音频文件名、调式、BPM 拍速、拍号、音域、小节与音符数、可展开的小节和弦走向或语音转写/听感分析摘录，隐藏内部模型提示词。实时结果与历史恢复共用此组件。
+- `HotTopicsCard`（`src/features/agent/components/HotTopicsCard.jsx`）：接收 `result`、`onPrompt(text): Promise<boolean>`、`disabled`，由 `AgentResultCard` 分派 `query_hot_topics`（`resultCardModel` 映射为 `hotTopics`）；展示今日爆款选题的平台/排名/热度、判定章（推荐发/借格式/慎蹭）、生命周期与排名变化、发法、评分与六项分解条、置信度及抓取时间，评分注明仅为排序参考。存选题走 `POST /api/hot-topics/saved`（http.js 封装 + 全局 toast，按钮级 loading，已保存禁用）；指定生成复用 `onPrompt` 把契约提示词送入对话；原帖为外链。空态与失败态均有兜底文案，实时结果与历史恢复共用此组件。卡片底部「查看全部榜单」以 react-router Link 跳 `/workspace/hot-topics`。
+- `HotTopicsPage`（`src/features/agent/pages/HotTopicsPage.jsx`，经 `@features/agent` 懒加载导出）：爆款查看页，入口 `/workspace/hot-topics`（重定向到 `/app?view=hot-topics`，与 plans/publish 同模式），侧边栏岛屿导航「爆款选题」。五平台完整榜单（`GET /api/hot-topics/boards`，平台/判定筛选）与我的选题（`GET/DELETE /api/hot-topics/saved`，删除走 ConfirmModal）；存选题、评分拆解、判定章与卡片一致；指定生成复用 `?q=` 机制跳 `/workspace/agent` 自动发起对话。功能未启用（503）显示友好提示，初始加载用共享 `LoadingSpinner`。
 - 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、Modal、ConfirmModal、FormField、PasswordInput、CustomSelect 和 PageSkeleton；维护 Tavily 多密钥池（只写 API Key、优先级排序、逐条连通性测试、已用/剩余积分可视化）及全局开关与使用率百分比自动切换阈值。
 
 - `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
@@ -117,7 +119,8 @@
 
 | 组件                  | 路径                                              | 适用场景                       | 关键 API / 说明                                                                                                                                                                            |
 | --------------------- | ------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 工作台的整页骨架            | `sidebar` 传入左侧栏，`children` 作为右侧圆角内容框插槽；使用黑白灰局部 token 覆盖，保持全屏高度与内容内部滚动。                                        |
+| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 与移动端工作台的整页骨架    | `sidebar` 传入顶部/侧栏导航，`mobileBottomNav` 可选传入 `< lg` 底部安全区 TabBar，`children` 作为中间 `flex-1 min-h-0` 主内容区插槽；保持 `h-dvh` 全屏高度与内容内部滚动。 |
+| `WorkspaceMobileTabBar` | `@features/workspace/components/WorkspaceMobileTabBar` | 移动端工作台底部主导航（`< lg`） | `activeView`、`chatEnabled`、`hasRunningSession`、`onSelectView`；提供对话/图片/插件/文章/计划 5 个 52px 高热区标签与安全区 `pb-safe`。 |
 | `WorkspaceSidebar`    | `@features/workspace/components/WorkspaceSidebar` | PC 工作台左侧导航与对话列表    | `userInfo`、`sessions`、`activeConversationId`、`onNewConversation`、`onSelectConversation`、`onTogglePin`、`onOpenSettings`；包含新建对话、图片、插件、2FA 验证器、可折叠历史（置顶和最近对话），以及底部账户入口。 |
 | `AdminLayout`         | `@features/admin/layout/AdminLayout`              | 管理后台应用 Shell             | 左侧分组导航（桌面固定 + 移动端 `Drawer` 抽屉）与右侧圆角主内容区。                                                                                                                        |
 
@@ -155,7 +158,7 @@
 3. 只有现有组件无法满足且无法合理扩展时，才新增组件；新增后更新本目录。
 4. 样式一律使用上文 Design Tokens；评审时拒绝新增随意色值与任意字号。
 
-AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
+AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
 
 工作区上下文：文章根据实际 `blog_generate` 工具结果展开；AgentArtifactPanel 的 `onEditingChange` 防止生成新文章时覆盖尚在编辑的内容，编辑支持摘要、分类、标签。发布面板仅支持当前 Workers 的 CSDN/掘金，以已保存的 `postId` 发起会话审批。记忆入口仅展示真实 `recall_memory` 返回的内容，文件入口复用附件上传服务。
 
@@ -183,6 +186,7 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
   mode while retaining the user mode reading width.
 
 - `AgentDocumentPreviewPanel`（agent 内部）：聊天文档附件复用右侧预览尺寸；按附件 ID 从已鉴权 API 读取字节并创建本地 Blob；DOCX 懒加载 docx-preview 转 HTML，在 sandbox iframe 内隔离样式和链接；普通 PDF 内嵌预览、文本以纯文本呈现，旧版 DOC 提供原件下载；下载始终保留原件，转换失败可重试，关闭释放 Blob URL，提供下载、关闭与 Escape；切换附件取消旧请求，切换会话清空。图片预览上下文同时协调文档，避免预览面板叠加。
+- `ProjectKnowledgePanel`（`src/features/agent/components/ProjectKnowledgePanel.jsx`，经 `@features/agent` 导出）：项目知识库可视化目录树与文档审阅面板。在聊天页作为右侧可拖拽分栏展示，非聊天子视图回退右侧 `Drawer`；从侧边栏项目行、聊天顶部当前项目条和对话内 `projectDocument` 结果卡片三处打开。按 `/` 折叠渲染文档树、历史附件与图集，支持 Markdown 正文预览、历史版本切换、新建/编辑提案、一键确认/锁定/解除锁定，并自动解析文档表格与正文中的本人素材 ID（`assetId`）展示关联素材缩略图与大图预览。
 
 
 ## 管理台内部设置表单
@@ -192,3 +196,12 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 - `FileArtifactIcon`（agent 内部）：按文件名后缀或 format 选择用户提供的文件类型图标；聊天附件、文件交付和 PPT 交付共用。PPT 交付卡使用左侧图标与标题，不加载首页封面；点击仍打开右侧预览。小程序 `FileArtifactIcon` 使用同源高清透明 PNG。
 
 - `AdminCloudCredentialsPage`（admin 内部）：云凭证元数据表格、只写 AccessKey 编辑、空间内嵌凭证导入、旧号码认证凭证导入与绑定选择；使用共享 DataTable、Modal、PasswordInput、ConfirmModal。并发写入按修订号校验，失败保留草稿；默认或被引用凭证禁止删除。存储中心空间编辑复用凭证列表，只保存引用。
+
+工作台会话图片：conversationImages(timeline, steps) 投影历史和实时结果；ImageToolResult 的 group 属性渲染组内叠图和限高网格。GalleryEntry 与 AgentImagePreviewPanel 接收对话级 images；面板使用 chatRef 定位消息，跨组切换不滚动聊天。
+组内网格和对话总览复用 ArchiveButton，传入按原顺序排列的 images；对话总览支持勾选子集，ZIP 按需加载，上限 256 MB。
+
+原生图集：`NativeGallery`（`src/features/agent/components/NativeGallery.jsx`）由 `ArtifactMessage` 渲染 `kind=gallery` 的不可变快照。按序号请求鉴权图片，支持叠放、轮播、宫格、连续和对比，使用 `ArchiveButton` 打包，不持久化临时链接。
+
+- ZipArtifact：对话中的 ZIP 交付附件通过 attachmentId 鉴权，Worker 索引、按需解压，图片复用 NativeGallery（items[].readBlob、originalButton），文本只读，原包不重打。
+
+- 图集与 ZIP 右栏复用 Stage 的 children 渲染接口，支持缩放、拖动、底部缩略图、全屏和键盘翻页。

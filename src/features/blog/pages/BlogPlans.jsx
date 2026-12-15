@@ -35,6 +35,7 @@ import {
     writeStoredPreference,
 } from "../components/CollectionViewControls";
 import Button from "@shared/ui/primitives/Button";
+import useIsMobile from "@shared/hooks/useIsMobile";
 
 const PLANS_VIEW_MODE_KEY = "dinqor.plans.viewMode";
 const PLANS_LOAD_MODE_KEY = "dinqor.plans.loadMode";
@@ -60,6 +61,8 @@ const BlogPlans = () => {
             "infinite",
         ),
     );
+    const isMobile = useIsMobile(768);
+    const effectiveViewMode = isMobile ? "grid" : viewMode;
     const scrollContainerRef = useRef(null);
 
     const loadSeries = useCallback(async () => {
@@ -374,7 +377,7 @@ const BlogPlans = () => {
             />
 
             <div className="flex min-h-0 flex-1 flex-col">
-                {viewMode === "grid" ? (
+                {effectiveViewMode === "grid" ? (
                     <section className="isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-elevated shadow-subtle">
                         <div
                             ref={scrollContainerRef}

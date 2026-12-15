@@ -77,6 +77,7 @@ const AgentConversationTimeline = memo(
         errorMessage,
         statusLine,
         onEditMessage,
+        editPending = false,
         editingMessageId,
         editingText,
         onEditingTextChange,
@@ -120,7 +121,11 @@ const AgentConversationTimeline = memo(
                 <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
                     {(() => {
                         const presentationIds = new Set();
+                        const turnActive = Boolean(isActive || creating || running);
+                        const hasLivePlan = steps.some((entry) => entry.type === "plan");
+                        const latestPlanId = [...timeline].reverse().find((entry) => entry?.kind === "plan")?.id;
                         return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
+                        if (message.imageGroup !== undefined) return message.imageGroup ? <ImageToolResult key={message.id} group={message.imageGroup} /> : null;
                         if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
                         if (message.presentationDelivery) {
                             const value=presentationResult(message.result || objectPayload(message.content));
@@ -129,7 +134,7 @@ const AgentConversationTimeline = memo(
                             return <AgentResultCard key={message.id} tool={message.tool || message.toolName || objectPayload(message.content).tool} result={message.result || objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
                         }
                         if (message.kind === "trace") {
-                            if (message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                            if (message.tool !== "run_python" && message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={message.id}
@@ -154,10 +159,9 @@ const AgentConversationTimeline = memo(
                         }
                         if (message.kind === "artifact") {
                             return (
-                                <ArtifactMessage
-                                    key={message.id}
-                                    message={message}
-                                />
+                                <div key={message.id} id={message.gallerySource}>
+                                    <ArtifactMessage message={message} />
+                                </div>
                             );
                         }
                         if (message.role === "user") {
@@ -168,7 +172,9 @@ const AgentConversationTimeline = memo(
                                     content={userText(message.content, t)}
                                     attachments={message.attachments}
                                     createdAt={message.createdAt}
-                                    onEdit={cardsDisabled || objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
+                                    editDisabled={cardsDisabled || editPending}
+                                    editPending={editPending}
+                                    onEdit={cardsDisabled || editPending || !Number.isSafeInteger(Number(message.id)) || Number(message.id) <= 0 || objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
                                     editing={String(editingMessageId) === String(message.id)}
                                     editValue={editingText}
                                     onEditChange={onEditingTextChange}
@@ -186,14 +192,7 @@ const AgentConversationTimeline = memo(
                                 />
                             );
                         }
-                        if (message.kind === "reflection") {
-                            return (
-                                <SelfCheckCard
-                                    key={message.id}
-                                    content={message.content}
-                                />
-                            );
-                        }
+                        if (message.kind === "reflection") return <SelfCheckCard key={message.id} content={message.content} round={message.round} />;
                         if (message.kind === "tool_result") {
                             const payload = objectPayload(message.content);
                             const toolName = message.toolName || payload.tool || '';
@@ -220,6 +219,7 @@ const AgentConversationTimeline = memo(
                                 <PlanCard
                                     key={message.id}
                                     items={parseToolPayload(message.content)}
+                                    active={turnActive && !hasLivePlan && message.id === latestPlanId}
                                 />
                             );
                         if (
@@ -262,6 +262,7 @@ const AgentConversationTimeline = memo(
                         />
                     ))}
                     {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
+                        if (step.imageGroup !== undefined) return step.imageGroup ? <ImageToolResult key={`live-${index}`} group={step.imageGroup} /> : null;
                         if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
                         if (step.presentationDelivery) {
                             return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
@@ -293,18 +294,12 @@ const AgentConversationTimeline = memo(
                                 <PlanCard
                                     key={`live-${index}`}
                                     items={step.items}
+                                    active={Boolean(isActive || creating || running)}
                                 />
                             );
-                        if (step.type === "reflection")
-                            return (
-                                <SelfCheckCard
-                                    key={`live-${index}`}
-                                    content={step.content}
-                                    round={step.round}
-                                />
-                            );
+                        if (step.type === "reflection") return <SelfCheckCard key={`live-${index}`} content={step.content} round={step.round} />;
                         if (step.type === "trace") {
-                            if (step.result && step.status !== 'running') return <AgentResultCard key={`live-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                            if (step.tool !== "run_python" && step.result && step.status !== 'running') return <AgentResultCard key={`live-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={`live-${index}`}
@@ -314,10 +309,9 @@ const AgentConversationTimeline = memo(
                         }
                         if (step.type === "artifact") {
                             return (
-                                <ArtifactMessage
-                                    key={`live-${index}`}
-                                    message={step}
-                                />
+                                <div key={`live-${index}`} id={step.gallerySource}>
+                                    <ArtifactMessage message={step} />
+                                </div>
                             );
                         }
                         if (step.type === "quiz") {
@@ -420,6 +414,7 @@ const AgentConversationTimeline = memo(
                         />
                     ) : null}
                     {(isActive || creating || (loading && steps.length > 0)) &&
+                        !reconnecting && !cancelling &&
                         !streamingAnswer &&
                         !activeImageGeneration &&
                         !steps.some((step) => step.type === "image_preview") &&
@@ -445,13 +440,14 @@ const AgentConversationTimeline = memo(
                                 onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
                             />
                         )}
-                    {(reconnecting || cancelling) && (
+                    {reconnecting && !cancelling && (
+                        <ThinkingIndicator label={statusLine || t("blog.agentChat.reconnecting")} />
+                    )}
+                    {cancelling && (
                         <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3 text-body font-semibold text-ink-secondary">
                             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                             <span className="min-w-0 whitespace-pre-wrap break-words">
-                                {cancelling
-                                    ? t("blog.agentChat.stopping")
-                                    : statusLine}
+                                {t("blog.agentChat.stopping")}
                             </span>
                         </div>
                     )}

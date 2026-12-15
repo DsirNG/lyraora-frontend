@@ -239,3 +239,10 @@ describe("AgentComposer 回车发送", () => {
         ).toBeDisabled();
     });
 });
+
+it("sends image edits without a billing prompt",()=>{
+    const {onSubmit}=renderComposer({input:"编辑图片"});
+    expect(screen.queryByRole("checkbox",{name:"blog.agentChat.allowPaidEdit"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"blog.agentChat.send"}));
+    expect(onSubmit).toHaveBeenCalledWith();
+});

@@ -1,3 +1,4 @@
+import ZipArtifact from "./ZipArtifact";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -7,10 +8,12 @@ import {
     CircleDot,
     Image as ImageIcon,
     ListChecks,
+    PauseCircle,
     Sparkles,
 } from "lucide-react";
 import QuizCardStack from "./QuizCardStack";
 import { parseQuizPayload } from "./quizPayload";
+import NativeGallery from "./NativeGallery";
 import ArtifactCard from "./ArtifactCard";
 import { parseArtifactPayload } from "./artifactPayload";
 import AgentActivityDuration from "./AgentActivityDuration";
@@ -23,28 +26,39 @@ const PLAN_STATUS = {
         tone: "text-success-fg",
         label: "planDone",
         strike: true,
+        badge: false,
     },
     IN_PROGRESS: {
         Icon: CircleDot,
         tone: "text-warning-fg",
         label: "planInProgress",
         strike: false,
+        badge: false,
+    },
+    PAUSED: {
+        Icon: PauseCircle,
+        tone: "text-ink-secondary",
+        label: "planPaused",
+        strike: false,
+        badge: true,
     },
     DROPPED: {
         Icon: Ban,
         tone: "text-ink-faint",
         label: "planDropped",
         strike: true,
+        badge: false,
     },
     PENDING: {
         Icon: Circle,
         tone: "text-ink-faint",
         label: "planPending",
         strike: false,
+        badge: false,
     },
 };
 
-export const PlanCard = ({ items = [] }) => {
+export const PlanCard = ({ items = [], active = false }) => {
     const { t } = useTranslation();
     if (items.length === 0) return null;
 
@@ -59,8 +73,12 @@ export const PlanCard = ({ items = [] }) => {
             </div>
             <ol className="mt-1.5 flex flex-col gap-1">
                 {items.map((item, index) => {
+                    const effectiveStatus =
+                        item?.status === "IN_PROGRESS" && !active
+                            ? "PAUSED"
+                            : item?.status;
                     const status =
-                        PLAN_STATUS[item?.status] || PLAN_STATUS.PENDING;
+                        PLAN_STATUS[effectiveStatus] || PLAN_STATUS.PENDING;
                     const { Icon } = status;
                     return (
                         <li
@@ -81,7 +99,13 @@ export const PlanCard = ({ items = [] }) => {
                                 >
                                     {item?.title}
                                 </span>
-                                <span className="sr-only">{` (${t(`blog.agentChat.${status.label}`)})`}</span>
+                                {status.badge ? (
+                                    <span className="ml-1.5 inline-flex items-center rounded bg-surface-muted px-1.5 py-0.5 text-[11px] leading-4 text-ink-secondary">
+                                        {t(`blog.agentChat.${status.label}`)}
+                                    </span>
+                                ) : (
+                                    <span className="sr-only">{` (${t(`blog.agentChat.${status.label}`)})`}</span>
+                                )}
                                 {item?.note ? (
                                     <span className="text-ink-faint">{` — ${item.note}`}</span>
                                 ) : null}
@@ -94,12 +118,28 @@ export const PlanCard = ({ items = [] }) => {
     );
 };
 
-export const ImageToolProgressPanel = ({ message, progress = 5, requestedCount = 1, currentIndex = 1, completedCount = 0 }) => {
+export const ImageToolProgressPanel = ({
+    message,
+    progress,
+    requestedCount = 1,
+    currentIndex = 1,
+    completedCount = 0,
+}) => {
     const { t } = useTranslation();
-    const percentage = Number.isFinite(progress) ? Math.min(100, Math.max(0, Math.round(progress))) : 5;
-    const generationLabel = requestedCount > 1
-        ? t("blog.agentChat.generatingImageBatch", { current: Math.min(currentIndex || completedCount + 1, requestedCount), total: requestedCount, completed: completedCount })
-        : message || t("blog.agentChat.generatingImage");
+    const percentage = Number.isFinite(progress)
+        ? Math.min(100, Math.max(0, Math.round(progress)))
+        : null;
+    const generationLabel =
+        requestedCount > 1
+            ? t("blog.agentChat.generatingImageBatch", {
+                  current: Math.min(
+                      currentIndex || completedCount + 1,
+                      requestedCount,
+                  ),
+                  total: requestedCount,
+                  completed: completedCount,
+              })
+            : message || t("blog.agentChat.generatingImage");
     return (
         <div
             className="relative flex h-64 w-64 flex-col overflow-hidden rounded-panel bg-surface-muted p-5 sm:h-80 sm:w-80 sm:p-6 motion-reduce:[&_*]:animate-none"
@@ -141,12 +181,16 @@ export const ImageToolProgressPanel = ({ message, progress = 5, requestedCount =
                     aria-hidden="true"
                 />
             </div>
-            <span
-                className="absolute bottom-5 right-5 z-10 text-caption tabular-nums text-ink-secondary sm:bottom-6 sm:right-6"
-                aria-label={`${t("blog.agentChat.imageEstimatedProgress")} ${percentage}%`}
-            >
-                {percentage}%
-            </span>
+            {percentage !== null && requestedCount === 1 && (
+                <span className="absolute bottom-5 right-5 z-10 text-caption tabular-nums text-ink-secondary sm:bottom-6 sm:right-6">
+                    {percentage < 100 && (
+                        <span>
+                            {t("blog.agentChat.imageEstimatedProgress")}{" "}
+                        </span>
+                    )}
+                    <span>{percentage}%</span>
+                </span>
+            )}
         </div>
     );
 };
@@ -179,15 +223,58 @@ export const ThinkingIndicator = ({ label, startedAt }) => (
     </div>
 );
 
-export const QuizMessage = ({ message, onSubmit, disabled, answered, submission }) => {
+export const QuizMessage = ({
+    message,
+    onSubmit,
+    disabled,
+    answered,
+    submission,
+}) => {
     const payload = parseQuizPayload(message);
     return payload ? (
-        <QuizCardStack payload={payload} onSubmit={onSubmit} disabled={disabled} answered={answered} submission={submission} />
+        <QuizCardStack
+            payload={payload}
+            onSubmit={onSubmit}
+            disabled={disabled}
+            answered={answered}
+            submission={submission}
+        />
     ) : null;
 };
 
 /** 交付卡消息：正文是 JSON，解析失败就不渲染，绝不把裸 JSON 糊在对话里。 */
 export const ArtifactMessage = ({ message }) => {
     const payload = useMemo(() => parseArtifactPayload(message), [message]);
+    if (payload?.kind === "gallery")
+        return <NativeGallery key={payload.id} gallery={payload} />;
+    if (payload?.files?.length) {
+        const isZip = (file) =>
+            /\.zip$/i.test(file.path) &&
+            Number.isSafeInteger(Number(file.attachmentId)) &&
+            Number(file.attachmentId) > 0;
+        const archives = payload.files.filter(isZip);
+        const rest = payload.files.filter((file) => !isZip(file));
+        if (archives.length)
+            return (
+                <>
+                    {archives.map((file) => (
+                        <ZipArtifact key={file.attachmentId} file={file} />
+                    ))}
+                    {rest.length > 0 && (
+                        <ArtifactCard
+                            payload={{
+                                ...payload,
+                                entry: rest.some(
+                                    (file) => file.path === payload.entry,
+                                )
+                                    ? payload.entry
+                                    : rest[0].path,
+                                files: rest,
+                            }}
+                        />
+                    )}
+                </>
+            );
+    }
     return payload ? <ArtifactCard payload={payload} /> : null;
 };

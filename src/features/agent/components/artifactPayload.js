@@ -10,6 +10,11 @@
  * 返回空壳会让消息既不显示成卡片、也不显示成正文，直接从时间线上消失。</p>
  */
 const asArtifact = (value) => {
+    if (value?.kind === "gallery" && Number.isSafeInteger(value.conversationId) &&
+        /^[a-f0-9-]{36}$/.test(value.id) && Array.isArray(value.items) && value.items.length > 0 &&
+        value.items.length <= 40 && value.items.every((page,i) => page?.position === i + 1)) {
+        return { ...value, files: [] };
+    }
     const files = Array.isArray(value?.files)
         ? value.files.filter(
               (file) =>

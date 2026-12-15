@@ -8,6 +8,8 @@ import {
 } from "framer-motion";
 import {
     Blocks,
+    Flame,
+    FolderInput,
     History,
     Image,
     Loader2,
@@ -22,6 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import WorkspaceConversationSearchModal from "./WorkspaceConversationSearchModal";
 import WorkspaceAccountMenu from "./WorkspaceAccountMenu";
+import WorkspaceProjects from "./WorkspaceProjects";
 import RenameConversationModal from "./RenameConversationModal";
 
 const FLUID_SPRING = {
@@ -84,6 +87,7 @@ const SessionRow = ({
     onSelect,
     onTogglePin,
     onRename,
+    onMove,
     reduceMotion,
     t,
 }) => {
@@ -131,7 +135,7 @@ const SessionRow = ({
             <button
                 type="button"
                 onClick={() => onSelect(session.id)}
-                className="relative z-10 flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left transition-transform duration-100 active:scale-[0.99]"
+                className="relative z-10 flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left transition-transform duration-100 active:scale-[0.99] lg:min-h-0"
             >
                 {running || unread ? (
                     <span
@@ -161,7 +165,7 @@ const SessionRow = ({
                 <button
                     type="button"
                     onClick={() => onTogglePin(session.id, !pinned)}
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink lg:h-6 lg:w-6"
                     title={
                         pinned
                             ? t("workspace.agent.unpin", "取消置顶")
@@ -181,10 +185,20 @@ const SessionRow = ({
                 </button>
                 <button
                     type="button"
+                    onClick={() => onMove(session)}
+                    disabled={running || session.status === "awaiting_approval"}
+                    title={t(running || session.status === "awaiting_approval" ? "workspace.projects.busy" : "workspace.projects.move")}
+                    aria-label={t("workspace.projects.move")}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-surface-hover disabled:opacity-40 lg:h-6 lg:w-6"
+                >
+                    <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
                     onClick={() => onRename(session)}
                     aria-label={t("webAccount.rename")}
                     title={t("webAccount.rename")}
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink lg:h-6 lg:w-6"
                 >
                     <PenLine className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -209,6 +223,7 @@ SessionRow.propTypes = {
     onHoverStart: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onMove: PropTypes.func,
     onRename: PropTypes.func,
     reduceMotion: PropTypes.bool,
     t: PropTypes.func.isRequired,
@@ -232,6 +247,9 @@ const WorkspaceSidebar = ({
     activeView,
     onSelectView,
     onRenameConversation,
+    projects,
+    onProjectChat,
+    onOpenProjectKnowledge,
     chatEnabled = true,
 }) => {
     const { t } = useTranslation();
@@ -240,6 +258,7 @@ const WorkspaceSidebar = ({
     const [historyOpen, setHistoryOpen] = useState(false);
     const [historyPinned, setHistoryPinned] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [moving, setMoving] = useState(null);
     const [renaming, setRenaming] = useState(null);
     const [hoveredNav, setHoveredNav] = useState(null);
     const [hoveredSessionId, setHoveredSessionId] = useState(null);
@@ -286,6 +305,11 @@ const WorkspaceSidebar = ({
                 .then((mod) => mod.prefetchAgentImagesPage?.())
                 .catch(() => {});
         }
+        if (view === "hot-topics") {
+            import("@features/agent")
+                .then((mod) => mod.prefetchHotTopicsPage?.())
+                .catch(() => {});
+        }
     };
 
     const isViewActive = (view) =>
@@ -322,6 +346,7 @@ const WorkspaceSidebar = ({
 
     const staticUtilityItems = useMemo(
         () => [
+            { view: "hot-topics", icon: Flame, label: t("workspace.menu.hotTopics") },
             { view: "images", icon: Image, label: t("workspace.menu.images") },
             { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
         ],
@@ -343,7 +368,7 @@ const WorkspaceSidebar = ({
                 (session) => Number(session.isPinned) === 1,
             ),
             recentSessions: sorted.filter(
-                (session) => Number(session.isPinned) !== 1,
+                (session) => !session.projectId && Number(session.isPinned) !== 1,
             ),
             hasRunningSession: sorted.some(
                 (session) => session.status === "running",
@@ -748,185 +773,83 @@ const WorkspaceSidebar = ({
                 </div>
             </header>
 
-            {/* Mobile top bar */}
-            <div className="relative z-[var(--z-header,40)] flex shrink-0 flex-col border-b border-border bg-canvas px-3 py-2 lg:hidden">
-                <div className="flex h-9 items-center justify-between">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                        {chatEnabled ? (
+            {/* Mobile slim single-row top bar (primary navigation lives in WorkspaceMobileTabBar) */}
+            <div className="relative z-[var(--z-header,40)] flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas/95 px-2.5 pt-safe backdrop-blur-md lg:hidden">
+                <div className="flex h-12 min-w-0 flex-1 items-center gap-1.5">
+                    {chatEnabled ? (
+                        <button
+                            type="button"
+                            onClick={() => setHistoryOpen((open) => !open)}
+                            aria-expanded={historyOpen}
+                            aria-label={t("blog.agentChat.recentChats")}
+                            className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors active:scale-95 ${
+                                historyOpen
+                                    ? "bg-brand-soft text-brand-fg"
+                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            }`}
+                        >
+                            <History className="h-[18px] w-[18px]" aria-hidden="true" />
+                            {hasRunningSession ? (
+                                <span
+                                    className="absolute top-2 right-2 h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
+                        </button>
+                    ) : null}
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
+                        <img
+                            src="/assets/workspace/workspace-logo.png"
+                            alt="DinQor"
+                            className="h-4 w-4 rounded-[3px] object-contain"
+                        />
+                    </span>
+                    <span className="min-w-0 truncate text-body font-semibold text-ink">
+                        {activeView === "images"
+                            ? t("workspace.menu.images")
+                            : activeView === "plugins"
+                              ? t("workspace.menu.plugins")
+                              : activeView === "articles"
+                                ? t("contentLibrary.articles")
+                                : activeView === "plans"
+                                  ? t("workspace.menu.plans")
+                                  : activeConversationId
+                                    ? activeSessionTitle
+                                    : "DinQor"}
+                    </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                    {chatEnabled ? (
+                        <>
                             <button
                                 type="button"
-                                onClick={() => setHistoryOpen((open) => !open)}
-                                aria-expanded={historyOpen}
-                                aria-label={t("blog.agentChat.recentChats")}
-                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${
-                                    historyOpen
-                                        ? "bg-surface-muted text-ink"
+                                onClick={handleNewChat}
+                                className={`grid h-10 w-10 place-items-center rounded-xl transition-colors active:scale-95 ${
+                                    chatIsActive
+                                        ? "bg-brand-soft text-brand-fg"
                                         : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                                 }`}
+                                aria-label={t("workspace.agent.newConversation")}
+                                aria-current={chatIsActive ? "page" : undefined}
                             >
-                                <History className="h-4 w-4" aria-hidden="true" />
+                                <Plus className="h-[18px] w-[18px]" />
                             </button>
-                        ) : null}
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
-                            <img
-                                src="/assets/workspace/workspace-logo.png"
-                                alt="DinQor"
-                                className="h-4 w-4 rounded-[3px] object-contain"
-                            />
-                        </span>
-                        <span className="truncate text-caption font-semibold text-ink">
-                            DinQor
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                        {chatEnabled ? (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={handleNewChat}
-                                    className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${
-                                        chatIsActive
-                                            ? "spatial-island-active-pill text-brand-fg"
-                                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                                    }`}
-                                    aria-label={t(
-                                        "workspace.agent.newConversation",
-                                    )}
-                                    aria-current={
-                                        chatIsActive ? "page" : undefined
-                                    }
-                                >
-                                    <Plus className="h-4 w-4" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={openSearch}
-                                    className="grid h-8 w-8 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
-                                    aria-label={t(
-                                        "workspace.agent.searchPlaceholder",
-                                    )}
-                                >
-                                    <Search className="h-4 w-4" />
-                                </button>
-                            </>
-                        ) : null}
-                        <WorkspaceAccountMenu
-                            userInfo={userInfo}
-                            onOpenSettings={onOpenSettings}
-                            compact
-                        />
-                    </div>
-                </div>
-                <nav
-                    className="mt-2 flex items-center overflow-x-auto pb-0.5"
-                    aria-label={t("workspace.agent.workspaceNav")}
-                >
-                    <AnimatePresence initial={false}>
-                        {currentChatItem ? (
-                            <motion.div
-                                key="workspace-mobile-current-chat"
-                                initial={
-                                    reduceMotion
-                                        ? false
-                                        : { width: 0, opacity: 0, scale: 0.74 }
-                                }
-                                animate={{
-                                    width: "auto",
-                                    opacity: 1,
-                                    scale: 1,
-                                    transition: reduceMotion
-                                        ? { duration: 0 }
-                                        : SQUEEZE_ENTER_TRANSITION,
-                                }}
-                                exit={
-                                    reduceMotion
-                                        ? {
-                                              opacity: 0,
-                                              transition: { duration: 0 },
-                                          }
-                                        : {
-                                              width: 0,
-                                              opacity: 0,
-                                              scale: 0.74,
-                                              transition:
-                                                  SQUEEZE_EXIT_TRANSITION,
-                                          }
-                                }
-                                style={{ originX: 0.2 }}
-                                className="flex shrink-0 items-center overflow-hidden"
+                            <button
+                                type="button"
+                                onClick={openSearch}
+                                className="grid h-10 w-10 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+                                aria-label={t("workspace.agent.searchPlaceholder")}
                             >
-                                <div className="pr-1">
-                                    {(() => {
-                                        const {
-                                            view,
-                                            icon: Icon,
-                                            label,
-                                        } = currentChatItem;
-                                        const active = isViewActive(view);
-                                        return (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    onSelectView(view)
-                                                }
-                                                onTouchStart={() =>
-                                                    prefetchViewChunk(view)
-                                                }
-                                                aria-current={
-                                                    active ? "page" : undefined
-                                                }
-                                                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors ${
-                                                    active
-                                                        ? "spatial-island-active-pill font-semibold text-brand-fg"
-                                                        : "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                                                }`}
-                                            >
-                                                <Icon
-                                                    className={`h-3.5 w-3.5 shrink-0 ${
-                                                        active
-                                                            ? "text-brand"
-                                                            : ""
-                                                    }`}
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="max-w-[120px] truncate">
-                                                    {label}
-                                                </span>
-                                            </button>
-                                        );
-                                    })()}
-                                </div>
-                            </motion.div>
-                        ) : null}
-                    </AnimatePresence>
-                    <div className="flex shrink-0 items-center gap-1">
-                        {staticUtilityItems.map(({ view, icon: Icon, label }) => {
-                            const active = isViewActive(view);
-                            return (
-                                <button
-                                    key={view}
-                                    type="button"
-                                    onClick={() => onSelectView(view)}
-                                    onTouchStart={() => prefetchViewChunk(view)}
-                                    aria-current={active ? "page" : undefined}
-                                    className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors ${
-                                        active
-                                            ? "spatial-island-active-pill font-semibold text-brand-fg"
-                                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                                    }`}
-                                >
-                                    <Icon
-                                        className={`h-3.5 w-3.5 shrink-0 ${
-                                            active ? "text-brand" : ""
-                                        }`}
-                                        aria-hidden="true"
-                                    />
-                                    <span>{label}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </nav>
+                                <Search className="h-[18px] w-[18px]" />
+                            </button>
+                        </>
+                    ) : null}
+                    <WorkspaceAccountMenu
+                        userInfo={userInfo}
+                        onOpenSettings={onOpenSettings}
+                        compact
+                    />
+                </div>
             </div>
 
             {/* Transparent click-away layer when floating glass history card is unpinned */}
@@ -936,18 +859,18 @@ const WorkspaceSidebar = ({
                         <div
                             aria-hidden="true"
                             onClick={() => setHistoryOpen(false)}
-                            className="fixed inset-0 z-[calc(var(--z-drawer,900)-1)] bg-scrim/35 lg:bg-transparent"
+                            className="fixed inset-0 z-[calc(var(--z-drawer,900)-1)] bg-scrim/45 backdrop-blur-[1px] lg:bg-transparent lg:backdrop-blur-none"
                         />
                     ) : null}
 
-                    {/* Floating Glass History Card (Left suspended glass card, pinnable) */}
+                    {/* Mobile full-height slide-over drawer (< lg); Desktop floating glass card (lg+) */}
                     <aside
                 aria-label={t("blog.agentChat.recentChats")}
                 aria-hidden={!historyOpen}
-                className={`spatial-glass-card fixed bottom-3 left-3 top-[66px] z-[var(--z-drawer,900)] flex w-72 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel transition-all duration-200 ease-out motion-reduce:transition-none lg:top-[64px] ${
+                className={`spatial-glass-card fixed inset-y-0 left-0 z-[var(--z-drawer,900)] flex w-[min(84vw,320px)] flex-col overflow-hidden rounded-r-2xl pt-safe pb-safe transition-all duration-200 ease-out motion-reduce:transition-none lg:inset-y-auto lg:bottom-3 lg:left-3 lg:top-[64px] lg:w-72 lg:max-w-[calc(100vw-1.5rem)] lg:rounded-panel lg:pt-0 lg:pb-0 ${
                     historyOpen
                         ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
-                        : "pointer-events-none -translate-x-4 scale-[0.98] opacity-0"
+                        : "pointer-events-none -translate-x-full opacity-0 lg:-translate-x-4 lg:scale-[0.98]"
                 }`}
             >
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3.5 py-3">
@@ -1024,6 +947,16 @@ const WorkspaceSidebar = ({
                     onMouseLeave={() => setHoveredSessionId(null)}
                     className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2.5"
                 >
+                    {projects ? <WorkspaceProjects
+                        projects={projects} sessions={sessions} moving={moving} onClose={() => setMoving(null)}
+                        onNew={(id) => { onProjectChat(id); if (!historyPinned) setHistoryOpen(false); }}
+                        onOpenKnowledge={onOpenProjectKnowledge ? (target) => { onOpenProjectKnowledge(target); if (!historyPinned) setHistoryOpen(false); } : undefined}
+                        renderSession={(session) => <SessionRow key={session.id} session={session}
+                            active={activeView === null && String(activeConversationId) === String(session.id)}
+                            hovered={String(hoveredSessionId) === String(session.id)} onHoverStart={() => setHoveredSessionId(session.id)}
+                            onSelect={handleSelectSession} onTogglePin={onTogglePin} onRename={setRenaming}
+                            onMove={setMoving} reduceMotion={reduceMotion} t={t} />}
+                    /> : null}
                     {pinnedSessions.length > 0 ? (
                         <div className="mb-3">
                             <div className="mb-1 px-2.5 text-micro font-medium text-ink-faint">
@@ -1048,6 +981,7 @@ const WorkspaceSidebar = ({
                                         }
                                         onSelect={handleSelectSession}
                                         onTogglePin={onTogglePin}
+                                        onMove={setMoving}
                                         onRename={setRenaming}
                                         reduceMotion={reduceMotion}
                                         t={t}
@@ -1081,6 +1015,7 @@ const WorkspaceSidebar = ({
                                         }
                                         onSelect={handleSelectSession}
                                         onTogglePin={onTogglePin}
+                                        onMove={setMoving}
                                         onRename={setRenaming}
                                         reduceMotion={reduceMotion}
                                         t={t}
@@ -1194,6 +1129,8 @@ const WorkspaceSidebar = ({
 };
 
 WorkspaceSidebar.propTypes = {
+    projects: PropTypes.object,
+    onProjectChat: PropTypes.func,
     onRenameConversation: PropTypes.func,
     userInfo: PropTypes.shape({
         avatar: PropTypes.string,
@@ -1216,6 +1153,7 @@ WorkspaceSidebar.propTypes = {
     onNewConversation: PropTypes.func.isRequired,
     onSelectConversation: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onMove: PropTypes.func,
     onRename: PropTypes.func,
     onLoadSessions: PropTypes.func,
     onLoadMoreSessions: PropTypes.func,
@@ -1223,6 +1161,7 @@ WorkspaceSidebar.propTypes = {
     activeView: PropTypes.oneOf([
         "articles",
         "plans",
+        "hot-topics",
         "images",
         "plugins",
         "authenticator",

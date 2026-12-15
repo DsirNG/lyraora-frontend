@@ -1,4 +1,6 @@
 import Button from "@shared/ui/primitives/Button";
+import { GallerySources } from "../components/gallerySources";
+import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import React, {
     useCallback,
     useEffect,
@@ -25,6 +27,7 @@ import Modal from "@shared/ui/overlays/Modal";
 import { useAuthSession } from "@features/auth";
 import useAgentAttachments from "../hooks/useAgentAttachments";
 import useAgentQueryBootstrap from "../hooks/useAgentQueryBootstrap";
+import AgentContextDialog from "../components/AgentContextDialog";
 import AgentComposer from "../components/AgentComposer";
 import WorkspaceAgentLibraryView from "../components/WorkspaceAgentLibraryView";
 import AgentConversationTimeline from "../components/AgentConversationTimeline";
@@ -38,7 +41,10 @@ import { normalizePresentationId } from "../components/presentation";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
-import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
+import ProjectKnowledgePanel from "../components/ProjectKnowledgePanel";
+import { ProjectKnowledgeOpenerContext } from "../components/projectKnowledgeTree";
+import { conversationImages } from "../components/conversationImages";
+import { GalleryEntry, AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -82,11 +88,27 @@ const clampSidePanelWidth = (pct, containerWidth) => {
 };
 
 const WorkspaceAgentChatContent = () => {
-    const { image, file, artifact: previewArtifact, post: previewPost, openPost } = useAgentImagePreview();
+    const { image, file, artifact: previewArtifact, post: previewPost, openPost, openFile, openImage, openArtifact } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
-    const { plugins = [] } = agent;
+    const {
+        plugins = [],
+        projectKnowledge = null,
+        openProjectKnowledge,
+        closeProjectKnowledge,
+    } = agent;
+    const handleOpenProjectKnowledgeFromChat = useCallback(
+        (target) => {
+            if (!openProjectKnowledge) return;
+            openImage(null);
+            openFile(null);
+            openArtifact(null);
+            openPost(null);
+            openProjectKnowledge(target);
+        },
+        [openArtifact, openFile, openImage, openPost, openProjectKnowledge],
+    );
     const { conversationId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedBlogTaskId = searchParams.get("blogTaskId");
@@ -111,10 +133,13 @@ const WorkspaceAgentChatContent = () => {
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [publishOpen, setPublishOpen] = useState(false);
     const [publishPlatform, setPublishPlatform] = useState("csdn");
+    const [contextOpen, setContextOpen] = useState(false);
     const [filePreview, setFilePreview] = useState(null);
     const [draggingFile, setDraggingFile] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState(null);
+    const [confirmEdit, setConfirmEdit] = useState(false);
     const editVersion = useRef(null);
+    const [editPending, setEditPending] = useState(false);
     const [editingText, setEditingText] = useState("");
     const [sidePanelWidth, setSidePanelWidth] = useState(readStoredSidePanelWidth);
     const [resizingSplit, setResizingSplit] = useState(false);
@@ -188,7 +213,8 @@ const WorkspaceAgentChatContent = () => {
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
         : !conversation?.id;
-    const visibleMessages = conversationMatchesRoute ? messages : EMPTY_ITEMS;
+    const visibleMessages = useMemo(() => conversationMatchesRoute
+        ? messages.filter(message => message.kind !== "compaction") : EMPTY_ITEMS, [conversationMatchesRoute, messages]);
     const visibleWorkspaceResults = conversationMatchesRoute
         ? workspaceResults
         : EMPTY_ITEMS;
@@ -242,6 +268,10 @@ const WorkspaceAgentChatContent = () => {
     useEffect(() => {
         if (routeConversationRef.current === conversationId) return;
         routeConversationRef.current = conversationId;
+        setConfirmEdit(false);
+        setEditPending(false);
+        setEditingMessageId(null);
+        setEditingText("");
         setSearchParams((current) => {
             if (
                 !current.has("blogTaskId") &&
@@ -322,6 +352,7 @@ const WorkspaceAgentChatContent = () => {
         [visibleMessages],
     );
 
+    const gallery = useMemo(() => conversationImages(timeline, steps), [timeline, steps]);
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
     const activeImageGeneration = useMemo(
         () => getActiveImageGeneration(steps),
@@ -422,30 +453,42 @@ const WorkspaceAgentChatContent = () => {
         setEditingText(content || "");
     }, [conversation?.runVersion]);
 
-    const handleSubmitEdit = useCallback(async () => {
+    const handleSubmitEdit = useCallback(async (confirmed = false) => {
         const text = editingText.trim();
-        if (!text || locked) return;
-        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
-        if (!originalMessage) return;
+        if (!text || locked || editPending) return;
+        const index = visibleMessages.findIndex(message => String(message.id) === String(editingMessageId));
+        const original = visibleMessages[index];
         const version = editVersion.current;
-        if (version !== conversation?.runVersion) {
-            toast.error(t("blog.agentChat.sendFailed"));
+        if (!original || !Number.isSafeInteger(version) || version !== conversation?.runVersion) {
+            setConfirmEdit(false);
+            toast.error(t("blog.agentChat.editStale"));
             return;
         }
-        const accepted = () => {
-            if (routeConversationRef.current === conversationId) {
-                setEditingMessageId(null);
-                setEditingText("");
-            }
-        };
-        const options = { attachments: originalMessage.attachments || [] };
-        // Workers validates the version and replaces the branch only on acceptance.
-        if (Number.isSafeInteger(version)) {
-            options.edit = { messageId: Number(originalMessage.id), version, anchorVersion: originalMessage.runVersion };
-            options.onEditAccepted = accepted;
+        if (confirmed !== true && (index < visibleMessages.length - 1 || visibleWorkspaceResults.some(item => item.runVersion >= original.runVersion))) {
+            setConfirmEdit(true);
+            return;
         }
-        if (await sendMessage(text, options) && !options.edit) accepted();
-    }, [editingText, editingMessageId, visibleMessages, locked, conversation?.runVersion, conversationId, sendMessage, t, toast]);
+        setConfirmEdit(false);
+        setEditPending(true);
+        const accepted = () => {
+            if (routeConversationRef.current !== conversationId) return;
+            stickToBottomRef.current = true;
+            setEditingMessageId(null);
+            setEditingText("");
+            setEditPending(false);
+        };
+        try {
+            await sendMessage(text, {
+                edit: { messageId: Number(original.id), version, anchorVersion: original.runVersion },
+                attachments: original.attachments || [],
+                onEditAccepted: accepted,
+            });
+        } catch (error) {
+            toast.error(error.message || t("blog.agentChat.sendFailed"));
+        } finally {
+            if (routeConversationRef.current === conversationId) setEditPending(false);
+        }
+    }, [conversationId, conversation?.runVersion, editPending, editingText, editingMessageId, visibleMessages, visibleWorkspaceResults, locked, sendMessage, t, toast]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -559,12 +602,21 @@ const WorkspaceAgentChatContent = () => {
     const hasPresentationPanel = Boolean(
         normalizePresentationId(searchParams.get("presentation")),
     );
+    const hasProjectKnowledgePanel = Boolean(
+        projectKnowledge &&
+            !image &&
+            !file &&
+            !previewArtifact &&
+            !previewPost &&
+            !hasPresentationPanel,
+    );
     const hasArticlePanel = Boolean(
         blogTaskId &&
             !image &&
             !file &&
             !previewArtifact &&
             !previewPost &&
+            !hasProjectKnowledgePanel &&
             !searchParams.has("presentation"),
     );
     const hasSidePanel = Boolean(
@@ -573,6 +625,7 @@ const WorkspaceAgentChatContent = () => {
             file ||
             image ||
             hasPresentationPanel ||
+            hasProjectKnowledgePanel ||
             hasArticlePanel,
     );
 
@@ -695,8 +748,18 @@ const WorkspaceAgentChatContent = () => {
                 handleFilesSelected(Array.from(event.dataTransfer.files));
             }}
         >
+            <ConfirmModal
+                isOpen={confirmEdit}
+                onClose={() => setConfirmEdit(false)}
+                onConfirm={() => handleSubmitEdit(true)}
+                title={t("blog.agentChat.editConfirmTitle")}
+                message={t("blog.agentChat.editConfirmMessage")}
+                confirmText={t("blog.agentChat.editConfirmSend")}
+            />
             {/* Main Chat Content Area */}
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+            <ProjectKnowledgeOpenerContext.Provider value={openProjectKnowledge ? handleOpenProjectKnowledgeFromChat : null}>
+            <GallerySources.Provider value={gallery.images}><main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+                {workspaceView === "chat" && gallery.images.length > 0 && <GalleryEntry images={gallery.images} />}
                 {workspaceView !== "chat" ? (
                     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
                         <span className="text-caption font-medium text-ink-muted">
@@ -740,6 +803,7 @@ const WorkspaceAgentChatContent = () => {
                         <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                             <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
+                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
                                     input={input}
                                     attachments={attachments}
                                     attachmentItems={attachmentItems}
@@ -808,9 +872,9 @@ const WorkspaceAgentChatContent = () => {
                             loading={pageLoading}
                             creating={creating}
                             running={isActive}
-                            steps={steps}
+                            steps={gallery.steps}
                             messages={visibleMessages}
-                            timeline={timeline}
+                            timeline={gallery.timeline}
                             approvals={visibleApprovals}
                             decidingApprovalId={decidingApprovalId}
                             handleApprovalDecision={handleApprovalDecision}
@@ -828,6 +892,7 @@ const WorkspaceAgentChatContent = () => {
                             reconnecting={visibleReconnecting}
                             errorMessage={visibleErrorMessage}
                             onEditMessage={handleEditMessage}
+                                    editPending={editPending}
                                     editingMessageId={editingMessageId}
                                     editingText={editingText}
                                     onEditingTextChange={setEditingText}
@@ -862,6 +927,7 @@ const WorkspaceAgentChatContent = () => {
                             ) : null}
                             <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
+                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
                                     input={input}
                                     attachments={attachments}
                                     attachmentItems={attachmentItems}
@@ -892,7 +958,7 @@ const WorkspaceAgentChatContent = () => {
                         </div>
                     </>
                 )}
-            </main>
+            </main></GallerySources.Provider>
             {hasSidePanel ? (
                 <div
                     role="separator"
@@ -945,12 +1011,42 @@ const WorkspaceAgentChatContent = () => {
             ) : file ? (
                 <AgentDocumentPreviewPanel key={file.id || file.url} file={file} />
             ) : image ? (
-                <AgentImagePreviewPanel />
+                <AgentImagePreviewPanel images={gallery.images} chatRef={chatScrollRef} />
             ) : (
                 <AgentPresentationDialog />
             )}
             <AnimatePresence>
-                {hasArticlePanel ? (
+                {hasProjectKnowledgePanel ? (
+                    <motion.aside
+                        key={`pkb-${projectKnowledge.projectId}`}
+                        initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                        aria-label={t("workspace.projects.kb.panelTitle")}
+                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
+                    >
+                        <ProjectKnowledgePanel
+                            projectId={projectKnowledge.projectId}
+                            projectName={projectKnowledge.projectName}
+                            initialPath={projectKnowledge.path}
+                            initialVersion={projectKnowledge.version}
+                            conversationId={conversationId}
+                            refreshToken={visibleWorkspaceResults.length}
+                            onClose={closeProjectKnowledge}
+                            onPreviewFile={openFile}
+                            onOpenConversation={(cid) => navigate(`/app/${cid}`)}
+                            onInsertAssetRef={(tag) => {
+                                setInput((prev) =>
+                                    prev ? `${prev.trimEnd()} ${tag}` : tag,
+                                );
+                                requestAnimationFrame(() =>
+                                    textareaRef.current?.focus(),
+                                );
+                            }}
+                        />
+                    </motion.aside>
+                ) : hasArticlePanel ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
@@ -1147,6 +1243,9 @@ const WorkspaceAgentChatContent = () => {
                     ))}
                 </div>
             </Modal>
+            {contextOpen && conversationId && conversationMatchesRoute ? (
+                <AgentContextDialog key={conversationId} conversationId={conversationId} locked={locked} onClose={() => setContextOpen(false)} />
+            ) : null}
             <Modal
                 isOpen={Boolean(filePreview)}
                 onClose={() => setFilePreview(null)}
@@ -1240,13 +1339,18 @@ const WorkspaceAgentChatContent = () => {
                     ) : null}
                 </div>
             </Modal>
+            </ProjectKnowledgeOpenerContext.Provider>
         </div>
     );
 };
 
 const WorkspaceAgentChat = () => {
     const { conversationId } = useParams();
-    return <AgentImagePreviewProvider key={conversationId}><WorkspaceAgentChatContent /></AgentImagePreviewProvider>;
+    return (
+        <AgentImagePreviewProvider key={conversationId}>
+            <WorkspaceAgentChatContent />
+        </AgentImagePreviewProvider>
+    );
 };
 
 export default WorkspaceAgentChat;

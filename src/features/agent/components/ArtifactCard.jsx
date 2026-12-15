@@ -152,8 +152,10 @@ export const ArtifactCard = ({ payload }) => {
             let objectUrl;
             let anchor;
             try {
-                const bytes =
-                    await agentConversationService.readAttachment(attachmentId);
+                const bytes = await agentConversationService.readAttachment(
+                    attachmentId,
+                    { timeout: 120_000, _skipRetry: true },
+                );
                 objectUrl = URL.createObjectURL(
                     new Blob([bytes], { type: inferMimeType(file, filename) }),
                 );

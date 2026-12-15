@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, X } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import { agentConversationService } from "../services/agentConversationService";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import { renderWordHtml } from "./wordHtmlPreview";
+import ZipArtifact from "./ZipArtifact";
 import styles from "./AgentPresentationPanel.module.css";
 
 const AUDIO_MIME_BY_EXT = {
@@ -19,6 +20,7 @@ const AUDIO_MIME_BY_EXT = {
 };
 
 const fileKind = (file) => {
+    if (/\.zip$/i.test(file.name) || file.contentType === "application/zip" || file.contentType === "application/x-zip-compressed") return "zip";
     if (/\.docx$/i.test(file.name) || file.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
     if (/\.pdf$/i.test(file.name) || file.contentType === "application/pdf") return "pdf";
     if (/\.(png|jpe?g|webp|gif|svg)$/i.test(file.name) || file.contentType?.startsWith("image/")) return "image";
@@ -43,7 +45,14 @@ export default function AgentDocumentPreviewPanel({ file }) {
     const kind = fileKind(file);
     const [attempt, setAttempt] = useState(0);
     const [preview, setPreview] = useState({ status: "loading", text: "", html: "", url: null, original: null });
+    const handleZipOriginalReady = useCallback((url) => {
+        setPreview((current) => ({ ...current, original: url }));
+    }, []);
     useEffect(() => {
+        if (kind === "zip") {
+            setPreview({ status: "ready", text: "", html: "", url: null, original: null });
+            return undefined;
+        }
         const controller = new AbortController();
         const urls = [];
         const blobUrl = (bytes, type) => {
@@ -60,7 +69,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
                 setPreview(current => ({ ...current, status: "failed" }));
                 return;
             }
-            const config = { signal: controller.signal };
+            const config = { signal: controller.signal, timeout: 120_000, _skipRetry: true };
             try {
                 const bytes = await agentConversationService.readAttachment(file.id, config);
                 if (controller.signal.aborted) return;
@@ -90,7 +99,24 @@ export default function AgentDocumentPreviewPanel({ file }) {
             <Button size="sm" variant="ghost" aria-label={t("presentation.close")} onClick={() => openFile(null)} autoFocus><X size={18} /></Button>
         </header>
         <div className={`min-h-0 min-w-0 flex-1 overflow-auto ${kind === "word" || kind === "pdf" ? "" : "p-4 sm:p-6"}`}>
-            {preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : kind === "audio" ? "attachmentPreview.loadingAudio" : "attachmentPreview.loading")}</div>
+            {kind === "zip" ? (
+                file.id ? (
+                    <ZipArtifact
+                        file={{
+                            attachmentId: file.id,
+                            path: file.name,
+                            contentType: file.contentType || "application/zip",
+                        }}
+                        inPanel
+                        onOriginalReady={handleZipOriginalReady}
+                    />
+                ) : (
+                    <div role="alert" className="p-4 text-body text-danger-fg">
+                        {t("attachmentPreview.failed")}
+                    </div>
+                )
+            )
+                : preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : kind === "audio" ? "attachmentPreview.loadingAudio" : "attachmentPreview.loading")}</div>
                 : preview.status === "failed" ? <div className="p-4"><div role="alert" className="mb-3 text-body text-danger-fg">{t("attachmentPreview.failed")}</div><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t("attachmentPreview.retry")}</Button></div>
                 : kind === "word" ? <iframe title={file.name} srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-full w-full border-0" />
                 : kind === "pdf" ? <iframe title={file.name} src={`${preview.url}#toolbar=0&navpanes=0&view=FitH`} referrerPolicy="no-referrer" className="h-full w-full border-0 bg-surface-muted" />

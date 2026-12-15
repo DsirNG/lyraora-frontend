@@ -207,13 +207,14 @@ export function useAgentConversationLive({
                 const { stage, metrics = {} } = data;
                 const phaseKey = {
                     read_inputs: "reading", input_progress: "readingCount", sandbox_request: "processing",
+                    sandbox_upload: "transferring", sandbox_response: "receiving", sandbox_download: "receivedBytes",
                     prepare_outputs: "preparing", upload_outputs: "uploading", output_progress: "uploadingCount",
                     assemble_result: "saving", record_result: "saving", save_delivery: "saving",
                 }[stage];
                 if (phaseKey) pushStep({
                     type: "tool", traceKey: toolTraceKey(data), tool: data.tool, invocationId: data.invocationId,
                     phase: "progress", receivedAt, stage,
-                    message: t(`codeSandbox.${phaseKey}`, { completed: metrics.completed, total: metrics.total }),
+                    message: t(`codeSandbox.${phaseKey}`, { mib: (Number(metrics.bytes || 0) / 1048576).toFixed(1), completed: metrics.completed, total: metrics.total }),
                 });
             } else if (event === "tool_progress") {
                 const rawMessage = String(data?.message ?? "");
@@ -253,7 +254,7 @@ export function useAgentConversationLive({
             } else if (
                 event === "tool_end" ||
                 event === "tool_result" ||
-                event === "tool_error"
+                event === "tool_error" || event === "tool_unknown"
             ) {
                 const key = toolTraceKey(data);
                 const tool = data?.tool || "tool";
@@ -261,7 +262,9 @@ export function useAgentConversationLive({
                 setLiveSteps((current) =>
                     current.filter(
                         (step) =>
-                            !(event !== "tool_error" && step.type === "image_preview" && step.invocationId === data?.invocationId) &&
+                            !(event !== "tool_error" && event !== "tool_unknown" && step.type === "image_preview" && step.invocationId === data?.invocationId) &&
+                            !(event === "tool_unknown" && data?.invocationId && step.type === "tool" &&
+                                step.phase === "end" && step.invocationId === data.invocationId) &&
                             !(
                                 step.type === "tool_delta" &&
                                 step.traceKey === key
@@ -273,9 +276,9 @@ export function useAgentConversationLive({
                     traceKey: key,
                     tool,
                     invocationId: data?.invocationId,
-                    phase: event === "tool_error" ? "error" : "end",
+                    phase: event === "tool_error" || event === "tool_unknown" ? "error" : "end",
                     eventId: id,
-                    result: data?.result,
+                    result: event === "tool_unknown" ? { ...data?.result, ok: false, outcomeUnknown: true } : data?.result,
                     error: data?.error,
                     cancelled: data?.cancelled,
                     receivedAt,

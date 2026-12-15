@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -185,6 +185,19 @@ const ProfileModal = ({
     const [hoveredTab, setHoveredTab] = useState(null);
     const [direction, setDirection] = useState(0);
     const [points, setPoints] = useState(null);
+    const tabRefs = useRef(new Map());
+
+    useEffect(() => {
+        if (!open) return;
+        const activeEl = tabRefs.current.get(activeTab);
+        if (typeof activeEl?.scrollIntoView === "function") {
+            activeEl.scrollIntoView({
+                behavior: skipMotion ? "auto" : "smooth",
+                block: "nearest",
+                inline: "center",
+            });
+        }
+    }, [activeTab, open, skipMotion]);
 
     useEffect(() => {
         if (open) {
@@ -591,7 +604,7 @@ const ProfileModal = ({
                             aria-orientation="vertical"
                             aria-label={t("workspace.settings")}
                             onMouseLeave={() => setHoveredTab(null)}
-                            className="flex flex-row gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden custom-scrollbar"
+                            className="no-scrollbar flex flex-row gap-1 overflow-x-auto scroll-smooth md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden custom-scrollbar"
                         >
                             {TABS.map((tab, index) => {
                                 const Icon = tab.icon;
@@ -600,6 +613,14 @@ const ProfileModal = ({
                                 return (
                                     <button
                                         key={tab.id}
+                                        ref={(node) => {
+                                            if (node)
+                                                tabRefs.current.set(
+                                                    tab.id,
+                                                    node,
+                                                );
+                                            else tabRefs.current.delete(tab.id);
+                                        }}
                                         type="button"
                                         role="tab"
                                         aria-selected={active}
@@ -611,7 +632,7 @@ const ProfileModal = ({
                                             handleDockKeyDown(event, index)
                                         }
                                         onClick={() => selectTab(tab.id)}
-                                        className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 md:w-full ${
+                                        className={`relative flex min-h-[40px] h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 md:h-9 md:min-h-0 md:w-full ${
                                             active
                                                 ? "font-semibold text-brand-fg"
                                                 : "font-medium text-ink-secondary hover:text-ink"

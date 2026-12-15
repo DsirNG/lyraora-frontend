@@ -10,6 +10,7 @@ export { default as AdminMcpServersPanel } from "./components/AdminMcpServersPan
 export { default as PluginGallery } from "./components/PluginGallery";
 export { default as PluginDetail } from "./components/PluginDetail";
 export { default as PluginIcon } from "./components/PluginIcon";
+export { default as ProjectKnowledgePanel } from "./components/ProjectKnowledgePanel";
 export { adminMcpService } from "./services/agentMcpService";
 export {
     getAgentConfig,
@@ -32,3 +33,6 @@ export { listAgentConversationPage } from "./capabilities";
 export const AgentImagesPage = lazy(() => import("./pages/AgentImagesPage"));
 /** 让侧边栏在悬停时预热图片页的代码块，不必跨特性直接引到页面文件。 */
 export const prefetchAgentImagesPage = () => import("./pages/AgentImagesPage").catch(() => {});
+export const HotTopicsPage = lazy(() => import("./pages/HotTopicsPage"));
+/** 让侧边栏在悬停时预热爆款选题页的代码块。 */
+export const prefetchHotTopicsPage = () => import("./pages/HotTopicsPage").catch(() => {});

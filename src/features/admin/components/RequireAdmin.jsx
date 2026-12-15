@@ -1,6 +1,6 @@
 /**
  * 后台管理路由守卫：仅登录且 role=ADMIN 的用户可进入。
- * 管理端不挂载用户工作台，未授权时回到独立登录页。
+ * 非管理员一律重定向回 Agent 工作台，避免暴露管理入口。
  */
 import { Navigate, useLocation } from "react-router-dom";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -15,7 +15,7 @@ const RequireAdmin = ({ children }) => {
         return <Navigate to="/login" replace state={{ from: location }} />;
     }
     if (userInfo?.role !== "ADMIN") {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/app" replace />;
     }
 
     return children;

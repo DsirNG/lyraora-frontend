@@ -9,6 +9,7 @@ import { renderWordHtml } from "./wordHtmlPreview";
 
 vi.mock("../services/agentConversationService", () => ({ agentConversationService: { readAttachment: vi.fn(), previewAttachment: vi.fn() } }));
 vi.mock("./wordHtmlPreview", () => ({ renderWordHtml: vi.fn() }));
+vi.mock("./ZipArtifact", () => ({ default: ({ file, inPanel }) => <div data-testid="zip-panel-preview" data-in-panel={String(Boolean(inPanel))}>{file.path}</div> }));
 vi.mock("./AgentMarkdown", () => ({ default: ({ content }) => <div>{content}</div> }));
 vi.mock("./AgentMessageActions", () => ({ default: () => null }));
 const first = { id: 11, name: "resume.docx", url: "https://oss.example/expired.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
@@ -110,7 +111,15 @@ describe("chat document side preview", () => {
         agentConversationService.readAttachment.mockResolvedValue(new TextEncoder().encode("%PDF-1.7").buffer);
         render(<AgentImagePreviewProvider><AgentDocumentPreviewPanel file={{ id: 15, name: "report.pdf", contentType: "application/pdf" }} /></AgentImagePreviewProvider>);
         expect(await screen.findByTitle("report.pdf")).toHaveAttribute("src", "blob:document-preview#toolbar=0&navpanes=0&view=FitH");
+        expect(agentConversationService.readAttachment).toHaveBeenCalledWith(15, expect.objectContaining({ timeout: 120_000, _skipRetry: true }));
         expect(renderWordHtml).not.toHaveBeenCalled();
+    });
+    it("renders ZIP attachments with ZipArtifact inside the side panel without double-fetching", async () => {
+        render(<AgentImagePreviewProvider><AgentDocumentPreviewPanel file={{ id: 244, name: "sample.zip", contentType: "application/zip" }} /></AgentImagePreviewProvider>);
+        const zipPreview = await screen.findByTestId("zip-panel-preview");
+        expect(zipPreview).toHaveTextContent("sample.zip");
+        expect(zipPreview).toHaveAttribute("data-in-panel", "true");
+        expect(agentConversationService.readAttachment).not.toHaveBeenCalled();
     });
 
 });

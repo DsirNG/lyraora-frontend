@@ -25,7 +25,7 @@ export async function exportConversationDiagnostics(id, snapshot, signal) {
         for (let page = 0; ; page++) {
             if (signal.aborted) throw new DOMException("Aborted", "AbortError");
             const result = await adminService.conversationDiagnostics(
-                { id, section, afterId, untilId: snapshot.upperIds[section], limit: 50 },
+                { id, section, afterId, untilId: snapshot.upperIds[section], limit: 50, pageOnly: 1 },
                 { signal, _silent: true },
             );
             bytes += new TextEncoder().encode(JSON.stringify(result.records)).byteLength;

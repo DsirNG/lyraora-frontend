@@ -221,4 +221,21 @@ describe("article library", () => {
         // 公众号的 external_id 可能是草稿 media_id，站内删除不可靠，入口只在后台。
         expect(screen.queryByText("delete-on-platform")).toBeNull();
     });
+    it("finds WeChat picture drafts beyond an article-only page and switches back to articles", async () => {
+        blogService.getPlatformArticles.mockImplementation(async ({ cursor }) => cursor ? {
+            records: [{ externalId: "p2", title: "Episode two", articleType: "newspic" }], hasMore: false,
+        } : {
+            records: [{ externalId: "p1", title: "Long read", articleType: "news" }], cursor: "20", hasMore: true,
+        });
+        mount();
+        await screen.findByText("Saved article");
+        fireEvent.click(screen.getByRole("button", { name: "profile.platformConnections.platforms.wechat_mp" }));
+        await screen.findByText("Long read");
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.pictureType" }));
+        await screen.findByText("Episode two");
+        expect(screen.queryByText("Long read")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.articleType" }));
+        await screen.findByText("Long read");
+        expect(screen.queryByText("Episode two")).toBeNull();
+    });
 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
 import { RefreshCw } from "lucide-react";
@@ -20,10 +20,23 @@ export function AdminTabs({
     className = "",
 }) {
     const reduceMotion = useReducedMotion();
+    const tabRefs = useRef(new Map());
+
+    useEffect(() => {
+        const activeEl = tabRefs.current.get(value);
+        if (typeof activeEl?.scrollIntoView === "function") {
+            activeEl.scrollIntoView({
+                behavior: reduceMotion ? "auto" : "smooth",
+                block: "nearest",
+                inline: "center",
+            });
+        }
+    }, [value, reduceMotion]);
+
     return (
         <div
             role="tablist"
-            className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border-subtle bg-surface p-1 ${className}`}
+            className={`no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto scroll-smooth rounded-xl border border-border-subtle bg-surface p-1 sm:flex-wrap sm:overflow-visible ${className}`}
         >
             {tabs.map((tab) => {
                 const active = tab.value === value;
@@ -31,11 +44,15 @@ export function AdminTabs({
                 return (
                     <button
                         key={tab.value}
+                        ref={(node) => {
+                            if (node) tabRefs.current.set(tab.value, node);
+                            else tabRefs.current.delete(tab.value);
+                        }}
                         type="button"
                         role="tab"
                         aria-selected={active}
                         onClick={() => onChange(tab.value)}
-                        className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors duration-150 ${
+                        className={`relative inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors duration-150 sm:min-h-0 ${
                             active
                                 ? "text-ink"
                                 : "text-ink-muted hover:text-ink"

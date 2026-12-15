@@ -1,5 +1,3 @@
-import { sessionPrefix } from "../config/sessionScope.js";
-
 /**
  * 跨 Tab 会话协调（V9 §44）。
  *
@@ -27,14 +25,14 @@ import { sessionPrefix } from "../config/sessionScope.js";
  */
 
 /** 广播频道名。 */
-export const AUTH_CHANNEL_NAME = sessionPrefix + "dinqor-auth";
+export const AUTH_CHANNEL_NAME = "dinqor-auth";
 
 /** localStorage 降级通道使用的 key。 */
-export const AUTH_CHANNEL_STORAGE_KEY = sessionPrefix + "dinqor_auth_channel";
+export const AUTH_CHANNEL_STORAGE_KEY = "dinqor_auth_channel";
 
 /** 跨 Tab 刷新互斥量的名字 / 租约 key。 */
-export const REFRESH_LOCK_NAME = sessionPrefix + "dinqor-auth-refresh";
-export const REFRESH_LEASE_KEY = sessionPrefix + "dinqor_auth_refresh_lease";
+export const REFRESH_LOCK_NAME = "dinqor-auth-refresh";
+export const REFRESH_LEASE_KEY = "dinqor_auth_refresh_lease";
 
 /** localStorage 租约的默认有效期（ms）。 */
 export const DEFAULT_LEASE_MS = 10_000;

@@ -1,5 +1,35 @@
-import { describe, expect, it } from "vitest";
-import { parseToolPayload } from "./agentConversationService.js";
+import { describe, expect, it, vi } from "vitest";
+import { get, getStream, post, postStream } from "@api";
+import { agentConversationService as service, parseToolPayload } from "./agentConversationService.js";
+
+vi.mock("@api", () => ({ get: vi.fn(), post: vi.fn(), postStream: vi.fn(), getStream: vi.fn() }));
+
+it("keeps the turn identity in the request body and the replay cursor scoped to that version", () => {
+    const target = { clientTurnId: "client-7", runVersion: 3 };
+    const onEvent = vi.fn();
+    const signal = new AbortController().signal;
+    service.sendMessageStream(7, "hello", [], onEvent, { clientTurnId: target.clientTurnId, signal }, true);
+    expect(postStream).toHaveBeenCalledWith("/api/agent/conversations/7/messages/stream",
+        expect.objectContaining({ content: "hello", clientTurnId: "client-7", deepThinking: true }),
+        { onEvent, signal });
+    service.cancel(7, target, { signal });
+    expect(post).toHaveBeenCalledWith("/api/agent/conversations/7/cancel", target, { signal });
+    service.subscribeEvents(7, 105, onEvent, { params: { runVersion: 3 }, signal });
+    expect(getStream).toHaveBeenCalledWith("/api/agent/conversations/7/events", {
+        params: { runVersion: 3, afterEventId: 105 }, headers: { "Last-Event-ID": "105" }, onEvent, signal,
+    });
+    service.fork(7, 10, "branch-1", "new");
+    expect(post).toHaveBeenCalledWith("/api/agent/conversations/7/fork",
+        { messageId: 10, requestId: "branch-1", content: "new" }, { dedupe: false });
+});
+
+it("only posts to compact the selected conversation on explicit demand", () => {
+    const signal = new AbortController().signal;
+    service.getContext(23, { signal });
+    expect(get).toHaveBeenCalledWith("/api/agent/conversations/23/context", undefined, expect.objectContaining({ signal }));
+    service.compactContext(23, { signal });
+    expect(post).toHaveBeenCalledWith("/api/agent/conversations/23/context", {}, expect.objectContaining({ signal, _skipRetry: true }));
+});
 
 describe("parseToolPayload", () => {
     it("parses valid json content", () => {
@@ -18,4 +48,13 @@ describe("parseToolPayload", () => {
         expect(parseToolPayload(null)).toBe(null);
         expect(parseToolPayload(undefined)).toBe(null);
     });
+});
+
+it("ignores obsolete billing consent flags",()=>{
+    for(const choice of [true,false,undefined,"true"]) {
+        service.sendMessageStream(7,"edit",[],vi.fn(),{allowPaidEdit:choice});
+        const [,body,config]=postStream.mock.calls.at(-1);
+        expect(body.allowPaidEdit).toBeUndefined();
+        expect(config).not.toHaveProperty("allowPaidEdit");
+    }
 });

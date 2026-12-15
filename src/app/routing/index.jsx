@@ -7,6 +7,7 @@ import { createBrowserRouter } from "react-router-dom";
 
 import RouteSEOLayout from "@app/seo/RouteSEOLayout";
 import { RouteErrorPage } from "@app/update";
+import { adminRoute } from "@app/routing/adminRoute";
 import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
@@ -28,7 +29,6 @@ const CreatorCenterPage = React.lazy(
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
-
 export const appRoutes = [
     {
         element: <RouteSEOLayout />,
@@ -96,6 +96,7 @@ export const appRoutes = [
                         },
                     ],
                 },
+                adminRoute,
                 {
                     path: "/workspace/blog-manage",
                     element: <LegacyContentRedirect view="articles" />,
@@ -115,6 +116,10 @@ export const appRoutes = [
                 {
                     path: "/workspace/authenticator",
                     element: <LegacyContentRedirect view="authenticator" />,
+                },
+                {
+                    path: "/workspace/hot-topics",
+                    element: <LegacyContentRedirect view="hot-topics" />,
                 },
                 {
                     path: "/workspace/agent",

@@ -45,7 +45,7 @@ function projectReplay(rows, steps, durations) {
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
-export const useAgentConversation = ({ conversationId, enabled = true }) => {
+export const useAgentConversation = ({ conversationId, projectId = null, enabled = true }) => {
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -93,6 +93,8 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const routeControllerRef = useRef(null);
     const turnControllerRef = useRef(null);
     const createControllerRef = useRef(null);
+    const draftProjectRef = useRef(projectId);
+    draftProjectRef.current = projectId;
     const creatingRef = useRef(false);
     const runningRef = useRef(false);
     const cancellingRef = useRef(false);
@@ -164,8 +166,10 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 nextRunVersion !== null &&
                 runVersionRef.current !== nextRunVersion;
             const runStartNeedsSync = runVersionRef.current === null || runChanged;
-            if (runChanged)
+            if (runChanged) {
+                cancelRequestRef.current += 1;
                 beginRunGeneration(nextRunVersion);
+            }
             if (nextRunVersion !== null) runVersionRef.current = nextRunVersion;
 
             if (snapshot?.status === "running") {
@@ -751,11 +755,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
             createControllerRef.current = controller;
             try {
                 const detail = await agentConversationService.create(text, {
+                    ...(projectId ? { projectId, requestId: crypto.randomUUID() } : {}),
                     dedupe: false,
                     _silent: true,
                     signal: controller.signal,
                 });
                 if (controller.signal.aborted || !isCurrent(sourceId) || createControllerRef.current !== controller) return null;
+                if (draftProjectRef.current !== projectId) return null;
+                if (projectId && detail?.conversation?.projectId !== projectId) throw new Error(t("workspace.projects.failed"));
                 const id = detail?.conversation?.id;
                 if (id) {
                     pushStep({
@@ -787,7 +794,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                 }
             }
         },
-        [clearLiveState, isCurrent, prependSession, pushStep, t],
+        [clearLiveState, isCurrent, prependSession, projectId, pushStep, t],
     );
 
     const reset = useCallback(() => {
@@ -823,6 +830,9 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         if (isNewlyCreated && pending.routeInitialized) return undefined;
         if (isNewlyCreated) pending.routeInitialized = true;
         createControllerRef.current?.abort();
+        createControllerRef.current = null;
+        creatingRef.current = false;
+        setCreating(false);
 
         beginRunGeneration(null, { clearLive: !isNewlyCreated });
         approvalLockRef.current = false;
@@ -867,6 +877,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         applySnapshot,
         beginRunGeneration,
         conversationId,
+        projectId,
         enabled,
         openAttempt,
         openConversation,
@@ -919,6 +930,14 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         [streamEpochRef],
     );
 
+    const moveConversation = useCallback(async (session, to) => {
+        const updated = await agentConversationService.moveProject(session.id, session.projectId ?? null, to);
+        if (String(updated?.id) !== String(session.id) || updated.projectId !== to) throw new Error(t("workspace.projects.failed"));
+        setConversation(current => String(current?.id) === String(session.id) ? { ...current, projectId: to } : current);
+        prependSession({ ...session, projectId: to });
+        await loadSessions({ quiet: true });
+    }, [loadSessions, prependSession, t]);
+
     const renameConversation = useCallback(async (id, title) => {
         const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
         setConversation(current => String(current?.id) === String(id) ? { ...current, title: updated?.title ?? title } : current);
@@ -926,28 +945,56 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         return updated;
     }, [loadSessions]);
 
-    const rewindConversation = useCallback(async (messageId) => {
-        const id = asId(conversation?.id ?? routeConversationId);
-        const numericId = Number(messageId);
-        if (!id || !Number.isSafeInteger(numericId) || numericId <= 0) return false;
-        const detail = await agentConversationService.rewind(id, numericId, { dedupe: false });
-        if (!detail) return false;
-        const snapshot = detail.conversation || null;
-        setConversation(snapshot);
-        setWorkspaceResults(detail.workspaceResults || []);
-        setMessages(
-            collapsePlanUpdates(
-                restorePlanMessage(
-                    restoreResultMessages(detail.messages || [], detail.workspaceResults || [], snapshot?.id),
-                    snapshot,
-                ),
-            ),
-        );
-        setApprovals([]);
-        setErrorMessage(null);
-        clearLiveState({ preserveImagePreviews: false });
-        return true;
-    }, [clearLiveState, conversation?.id, routeConversationId]);
+    // Do not replace the source snapshot until the branch's first turn is accepted.
+    // Keep the same identity across a lost fork/submit response, never resend on recovery.
+    const editIntentRef = useRef(null);
+    const forkConversation = useCallback(async (messageId, text, attachments) => {
+        const id = activeIdRef.current;
+        if (!id || !Number.isSafeInteger(messageId) || messageId <= 0 || creatingRef.current || runningRef.current) return null;
+        const previous = editIntentRef.current;
+        if (previous?.id !== id || previous.messageId !== messageId || previous.text !== text) {
+            editIntentRef.current = { id, messageId, text, key: crypto.randomUUID() };
+        }
+        const { key } = editIntentRef.current;
+        const controller = new AbortController();
+        const config = { _silent: true, signal: controller.signal };
+        const epoch = streamEpochRef.current;
+        const current = () => !controller.signal.aborted && isCurrent(id) && streamEpochRef.current === epoch;
+        createControllerRef.current = controller;
+        creatingRef.current = true;
+        setCreating(true);
+        try {
+            const detail = await agentConversationService.fork(id, messageId, key, text, config);
+            const branch = detail?.conversation;
+            if (!current() || !branch?.id) return null;
+            if (branch.clientTurnId !== key) {
+                await new Promise((resolve, reject) => {
+                    // The branch will recover via its own cursor. Keep the initiating
+                    // stream alive for inline Workers but never feed it to the source UI.
+                    agentConversationService.sendMessageStream(
+                        branch.id, text, attachments,
+                        ({ event }) => {
+                            if (event === "accepted" || event === "started") resolve();
+                        },
+                        { ...config, clientTurnId: key }, deepThinkingRef.current,
+                    ).then(() => reject(new Error(t("blog.agentChat.sendFailed"))), reject);
+                });
+            }
+            if (!current()) return null;
+            editIntentRef.current = null;
+            prependSession(branch);
+            return branch.id;
+        } catch (error) {
+            if (current() && !isAbortError(error)) throw error;
+            return null;
+        } finally {
+            if (createControllerRef.current === controller) {
+                createControllerRef.current = null;
+                creatingRef.current = false;
+                setCreating(false);
+            }
+        }
+    }, [isCurrent, prependSession, streamEpochRef, t]);
 
     const replayRows = useMemo(() => replayVersion == null ? [] :
         messages.filter(row => String(row.runVersion) === replayVersion), [messages, replayVersion]);
@@ -962,8 +1009,9 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         : projected.steps, [storedPlan, livePlan, projected.steps]);
 
     return {
+        moveConversation,
         renameConversation,
-        rewindConversation,
+        forkConversation,
         sessions,
         sessionsLoading,
         sessionsHasMore,
