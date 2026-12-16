@@ -3,7 +3,11 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import { loadLocale } from "@/locales";
-import { agentConversationService } from "@features/agent";
+import {
+    agentConversationService,
+    prefetchAgentConfig,
+    resetAgentConfigCache,
+} from "@features/agent";
 import {
     REPLY_LANGUAGES,
     setReplyLanguage,
@@ -35,10 +39,11 @@ export default function LanguagePreferencesPanel() {
 
     useEffect(() => {
         let active = true;
-        agentConversationService
-            .getConfig()
+        // Shares the workspace's cached /api/agent/config instead of requesting it again.
+        prefetchAgentConfig()
             .then((config) => {
                 if (!active) return;
+                if (!config) throw new Error("agent config unavailable");
                 setMiniappAdminEnabled(
                     config?.miniappChatAdminEnabled !== false,
                 );
@@ -81,6 +86,8 @@ export default function LanguagePreferencesPanel() {
                 await agentConversationService.updateConfigPreferences({
                     miniappChatEnabled: nextEnabled,
                 });
+            // The cached workspace config now holds the old preference.
+            resetAgentConfigCache();
             const savedAdmin = config?.miniappChatAdminEnabled !== false;
             const savedUser = Boolean(
                 config?.userMiniappChatEnabled ?? nextEnabled,

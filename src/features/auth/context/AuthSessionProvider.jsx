@@ -24,6 +24,8 @@ import AuthSessionContext from "./authSessionContextValue";
  */
 
 const SESSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/** visibilitychange + focus both fire on tab return; validate once per this window. */
+const WAKE_CHECK_MIN_GAP_MS = 30 * 1000;
 
 export const AuthSessionProvider = ({ children }) => {
     const [userInfo, setUserInfo] = useState(() =>
@@ -39,6 +41,7 @@ export const AuthSessionProvider = ({ children }) => {
     const refreshPromiseRef = useRef(null);
     const refreshQueuedRef = useRef(false);
     const refreshControllerRef = useRef(null);
+    const lastCheckAtRef = useRef(0);
 
     const refresh = useCallback(() => {
         // Login and token-refresh events can arrive while /me is already pending.
@@ -51,6 +54,7 @@ export const AuthSessionProvider = ({ children }) => {
         const run = async () => {
             do {
                 refreshQueuedRef.current = false;
+                lastCheckAtRef.current = Date.now();
                 const generation = sessionGenerationRef.current;
 
                 if (!authService.hasSessionCredentials()) {
@@ -154,10 +158,16 @@ export const AuthSessionProvider = ({ children }) => {
             sessionGenerationRef.current += 1;
             refresh();
         };
-        const onVisible = () => {
-            if (document.visibilityState === "visible") refresh();
+        // Returning to a tab fires both visibilitychange and focus; validating twice (plus the 5 minute
+        // timer) only duplicates /api/auth/me, so wake-up events share one recent check.
+        const refreshIfStale = () => {
+            if (Date.now() - lastCheckAtRef.current < WAKE_CHECK_MIN_GAP_MS) return;
+            refresh();
         };
-        const onFocus = () => refresh();
+        const onVisible = () => {
+            if (document.visibilityState === "visible") refreshIfStale();
+        };
+        const onFocus = () => refreshIfStale();
         const onOnline = () => refresh();
 
         window.addEventListener("auth:login", onLogin);

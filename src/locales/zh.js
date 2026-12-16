@@ -1564,6 +1564,7 @@ export default {
             toolFailed: "调用失败",
             toolRunning: "执行中",
             toolCancelled: "已停止",
+            toolInterrupted: "未完成",
             approval: {
                 title: "需要你的确认",
                 description: "智能体准备执行 {{tool}}，请确认是否继续。",

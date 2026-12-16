@@ -54,9 +54,12 @@ const useBlogPlanDetail = ({ id, t, toast }) => {
         setRunsPage(1);
     }, [plan?.id]);
 
+    // Keyed on the plan id: refreshing the plan after pause / resume must not refetch the run list by itself
+    // (explicit callers refresh both), otherwise every refresh sent the runs request twice.
+    const planId = plan?.id;
     useEffect(() => {
-        if (plan) loadRuns(runsPage);
-    }, [loadRuns, plan, runsPage]);
+        if (planId) loadRuns(runsPage);
+    }, [loadRuns, planId, runsPage]);
 
     return {
         plan,

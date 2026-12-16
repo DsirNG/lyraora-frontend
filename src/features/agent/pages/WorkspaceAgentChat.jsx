@@ -392,8 +392,11 @@ const WorkspaceAgentChatContent = () => {
 
     /** 持久化消息同样先归并 tool_call / tool_result，刷新后细节不丢。 */
     const timeline = useMemo(
-        () => mergeToolTraces(visibleMessages),
-        [visibleMessages],
+        () =>
+            mergeToolTraces(visibleMessages, {
+                settled: !isActive && !awaitingApproval && !pageLoading,
+            }),
+        [visibleMessages, isActive, awaitingApproval, pageLoading],
     );
 
     const gallery = useMemo(

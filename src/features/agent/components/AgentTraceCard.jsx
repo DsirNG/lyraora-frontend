@@ -27,6 +27,11 @@ const STATUS_META = {
     done: { Icon: Check, tone: "text-success", label: "toolSucceeded" },
     error: { Icon: AlertCircle, tone: "text-danger", label: "toolFailed" },
     cancelled: { Icon: Ban, tone: "text-ink-faint", label: "toolCancelled" },
+    interrupted: {
+        Icon: AlertCircle,
+        tone: "text-warning",
+        label: "toolInterrupted",
+    },
 };
 
 const DetailSection = ({ title, body }) =>

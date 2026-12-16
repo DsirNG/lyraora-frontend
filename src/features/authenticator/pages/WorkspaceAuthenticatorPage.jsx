@@ -170,7 +170,8 @@ const WorkspaceAuthenticatorPage = ({ embedded = false }) => {
         const anyRolledOver = items.some(
             (item) => syncedNowMs >= item.expiresAtMs,
         );
-        if (anyRolledOver) {
+        // A hidden tab cannot show the codes; the visibilitychange handler reloads on return.
+        if (anyRolledOver && document.visibilityState !== "hidden") {
             rolloverSyncInFlightRef.current = true;
             loadAccounts({ silent: true });
         }

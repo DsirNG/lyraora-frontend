@@ -20,6 +20,34 @@ const result = (id, tool, payload, invocationId) => ({
 });
 
 describe("mergeToolTraces", () => {
+    it("settles an orphan tool call as interrupted once the run is no longer active", () => {
+        const messages = [
+            { id: 1, kind: "message", role: "user", content: "publish" },
+            call(2, "publish_post", { postId: 146 }, "inv-1"),
+        ];
+
+        // While the run is live (or waiting for approval) the call legitimately has no result yet.
+        expect(mergeToolTraces(messages)[1].status).toBe("running");
+        expect(mergeToolTraces(messages, { settled: false })[1].status).toBe("running");
+        // After the run closed (approval expired, interrupted, failed) it will never get one.
+        const settled = mergeToolTraces(messages, { settled: true });
+        expect(settled[1]).toMatchObject({ kind: "trace", tool: "publish_post", status: "interrupted" });
+        expect(settled[1].args).toEqual({ postId: 146 });
+    });
+
+    it("settling never overrides a call that did receive its result", () => {
+        const merged = mergeToolTraces(
+            [
+                call(2, "publish_post", { postId: 146 }, "inv-1"),
+                result(3, "publish_post", { ok: false, error: "approval expired", approvalExpired: true }, "inv-1"),
+                call(4, "run_python", { purpose: "x" }, "inv-2"),
+            ],
+            { settled: true },
+        );
+        expect(merged[0].status).toBe("error");
+        expect(merged[1].status).toBe("interrupted");
+    });
+
     it("folds a call and its result into one trace so the inputs survive", () => {
         const merged = mergeToolTraces([
             { id: 1, kind: "message", content: "查一下" },

@@ -185,20 +185,26 @@ const BlogManagePanel = () => {
         [effectivePageSize, effectiveStatus, loadMode, page, search],
     );
 
+    // Only the WeChat tab uses the verification flag; local posts never need the config request.
+    const wechatConfigRequestedRef = useRef(false);
     useEffect(() => {
-        let active = true;
+        if (source !== "wechat_mp" || wechatConfigRequestedRef.current) {
+            return undefined;
+        }
+        wechatConfigRequestedRef.current = true;
         wechatMpService
             .getConfig()
             .then((data) => {
-                if (active) setWechatVerified(data?.accountType === "verified");
+                // Not tied to the effect lifetime: leaving the tab mid-request must not lose the answer.
+                setWechatVerified(data?.accountType === "verified");
             })
             .catch(() => {
+                // Allow a retry the next time the WeChat tab is opened.
+                wechatConfigRequestedRef.current = false;
                 // 读不到就按未认证处理，已发布列表本来也不对未认证账号开放。
             });
-        return () => {
-            active = false;
-        };
-    }, []);
+        return undefined;
+    }, [source]);
 
     const handleSourceChange = useCallback((next) => {
         setSource(next);

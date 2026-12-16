@@ -1583,6 +1583,7 @@ export default {
             toolFailed: "Failed",
             toolRunning: "Running",
             toolCancelled: "Stopped",
+            toolInterrupted: "Incomplete",
             approval: {
                 title: "Your approval is required",
                 description:

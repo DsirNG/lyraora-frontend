@@ -143,6 +143,8 @@ const LoginPage = ({ adminTarget }) => {
                 status: "waiting",
             });
             qrTimerRef.current = window.setInterval(async () => {
+                // Scanning needs the phone, not this tab; resume polling as soon as it is visible again.
+                if (document.visibilityState === "hidden") return;
                 try {
                     const current = await authService.qrStatus(result.ticket);
                     if (!qrTimerRef.current) return;

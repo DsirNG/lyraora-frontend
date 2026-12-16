@@ -31,7 +31,17 @@ export function useWorkspaceProjects(enabled, activeId, moveConversation) {
                 if (!signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [enabled, activeId, revision]);
+    }, [enabled, revision]);
+    // The whole project list is paged in, so selecting conversations must not reload it. Only an active
+    // project that is missing from the loaded list (created elsewhere) earns one extra refresh.
+    const requestedUnknownRef = useRef(new Set());
+    useEffect(() => {
+        if (!enabled || loading || !activeId) return;
+        if (items.some((item) => item.id === activeId)) return;
+        if (requestedUnknownRef.current.has(activeId)) return;
+        requestedUnknownRef.current.add(activeId);
+        refresh();
+    }, [enabled, loading, activeId, items, refresh]);
     const create = async (name) => {
         const created = await api.createProject(name);
         setItems((old) => [created, ...old.filter((p) => p.id !== created.id)]);

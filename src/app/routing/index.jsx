@@ -9,6 +9,7 @@ import RouteSEOLayout from "@app/seo/RouteSEOLayout";
 import { RouteErrorPage } from "@app/update";
 import { adminRoute } from "@app/routing/adminRoute";
 import { ProtectedRoute } from "@features/auth";
+import { NotificationProvider } from "@features/blog";
 import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
@@ -33,6 +34,11 @@ const McpOAuthAuthorizePage = React.lazy(
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
+// Plan-run notifications (SSE) only matter inside the workspace, not on the landing, login or legal pages.
+const WorkspaceNotifications = import.meta.env.ADMIN_BUILD
+    ? ({ children }) => children
+    : NotificationProvider;
+
 export const appRoutes = [
     {
         element: <RouteSEOLayout />,
@@ -92,7 +98,9 @@ export const appRoutes = [
                     path: "/creator",
                     element: (
                         <LazyPage variant="workspace">
-                            <CreatorCenterPage />
+                            <WorkspaceNotifications>
+                                <CreatorCenterPage />
+                            </WorkspaceNotifications>
                         </LazyPage>
                     ),
                 },
@@ -100,7 +108,9 @@ export const appRoutes = [
                     path: "/app/:conversationId?",
                     element: (
                         <LazyPage variant="workspace">
-                            <WorkspaceLayout />
+                            <WorkspaceNotifications>
+                                <WorkspaceLayout />
+                            </WorkspaceNotifications>
                         </LazyPage>
                     ),
                     children: [

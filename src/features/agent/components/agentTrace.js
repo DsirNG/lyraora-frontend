@@ -27,7 +27,7 @@ export const ARTIFACT_TOOLS = new Set([
     "convert_document",
 ]);
 
-/** 轨迹状态：running 执行中、done 成功、error 失败、cancelled 用户停止。 */
+/** 轨迹状态：running 执行中、done 成功、error 失败、cancelled 用户停止、interrupted 运行已收口但没有结果。 */
 const resultStatus = (payload) => {
     if (payload?.cancelled) return "cancelled";
     if (payload?.ok === false || payload?.error) return "error";
@@ -71,7 +71,7 @@ const traceKey = (invocationId, tool) => invocationId || tool;
  * 只归并同一次调用最近一次未收口的记录；历史数据里孤立的 tool_result 单独成卡，
  * 不因为找不到入参就把结果丢掉。
  */
-export const mergeToolTraces = (messages = []) => {
+export const mergeToolTraces = (messages = [], { settled = false } = {}) => {
     const merged = [];
     const openByKey = new Map();
 
@@ -134,6 +134,16 @@ export const mergeToolTraces = (messages = []) => {
         }
         merged[index] = { ...merged[index], ...outcome };
         openByKey.delete(key);
+    }
+
+    // 会话已不在运行（审批超时、中断、失败收口）时，仍没有结果的调用不会再有结果了：
+    // 继续显示"执行中"会让用户以为页面卡死，所以收口成"未完成"。
+    if (settled) {
+        for (const index of openByKey.values()) {
+            if (merged[index]?.kind === "trace" && merged[index].status === "running") {
+                merged[index] = { ...merged[index], status: "interrupted" };
+            }
+        }
     }
 
     return merged;

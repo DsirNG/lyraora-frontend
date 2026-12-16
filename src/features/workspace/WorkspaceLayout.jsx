@@ -17,7 +17,6 @@ import { useTranslation } from "react-i18next";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
 import {
-    agentPluginService,
     getCachedAgentConfig,
     getPluginName,
     getPluginText,
@@ -33,7 +32,6 @@ import {
     BlogPlanDetailPage,
     BlogPublishPage,
 } from "@features/blog";
-import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Drawer from "@shared/ui/overlays/Drawer";
@@ -44,6 +42,7 @@ import { useWorkspaceProjects } from "./hooks/useWorkspaceProjects";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
 import { useWorkspaceTheme } from "./hooks/useWorkspaceTheme";
+import { useChatPluginLists } from "./hooks/useChatPluginLists";
 
 const WorkspaceLayoutInner = () => {
     const { t } = useTranslation();
@@ -77,9 +76,6 @@ const WorkspaceLayoutInner = () => {
         handleThemeModeChange,
         handleAccentColorChange,
     } = useWorkspaceTheme();
-    const [catalogPlugins, setCatalogPlugins] = useState([]);
-    const [skills, setSkills] = useState([]);
-    const [mcpServers, setMcpServers] = useState([]);
     const initialAgentConfig = getCachedAgentConfig();
     const [chatEnabled, setChatEnabled] = useState(() =>
         initialAgentConfig
@@ -100,6 +96,7 @@ const WorkspaceLayoutInner = () => {
         projectId: draftProject,
         conversationId,
         enabled: chatEnabled,
+        active: isChatOnlyView,
     });
 
     const selectedSession = agent.sessions?.find(item => String(item.id) === conversationId);
@@ -185,44 +182,10 @@ const WorkspaceLayoutInner = () => {
         }
     }, [chatConfigLoading, chatEnabled, isChatOnlyView, navigate]);
 
-    useEffect(() => {
-        if (
-            activeView === "plugins" ||
-            (isChatOnlyView && (chatConfigLoading || !chatEnabled))
-        ) {
-            return undefined;
-        }
-        let active = true;
-        Promise.allSettled([
-            agentPluginService.listCatalog(),
-            agentPluginService.listSkills(),
-            agentPluginService.listMcpServers(),
-        ]).then(([catalogResult, skillsResult, serversResult]) => {
-            if (!active) return;
-            if (catalogResult.status === "fulfilled") {
-                setCatalogPlugins(
-                    Array.isArray(catalogResult.value)
-                        ? catalogResult.value
-                        : [],
-                );
-            }
-            if (skillsResult.status === "fulfilled") {
-                setSkills(
-                    Array.isArray(skillsResult.value) ? skillsResult.value : [],
-                );
-            }
-            if (serversResult.status === "fulfilled") {
-                setMcpServers(
-                    Array.isArray(serversResult.value)
-                        ? serversResult.value
-                        : [],
-                );
-            }
-        });
-        return () => {
-            active = false;
-        };
-    }, [activeView, chatConfigLoading, chatEnabled, isChatOnlyView]);
+    const { catalogPlugins, skills, mcpServers } = useChatPluginLists({
+        enabled: isChatOnlyView && chatEnabled && !chatConfigLoading,
+        activeView,
+    });
 
     const plugins = useMemo(
         () => [
@@ -335,11 +298,9 @@ const WorkspaceLayoutInner = () => {
         <Suspense fallback={<PageSkeleton variant="cards" />}>
             <AgentImagesPage />
         </Suspense>
-    ) : activeView === "authenticator" ? (
-        <Suspense fallback={<PageSkeleton variant="cards" />}>
-            <WorkspaceAuthenticatorPage />
-        </Suspense>
-    ) : activeView === "plugins" ? (
+    ) : activeView === "authenticator" ? // The effect above turns this view into the settings modal's authenticator tab, which
+    // mounts the page itself; rendering it here too would load the account list twice.
+    null : activeView === "plugins" ? (
         <WorkspacePluginsPage />
     ) : null;
 
@@ -434,7 +395,11 @@ const WorkspaceLayoutInner = () => {
                                     ...agent,
                                     plugins,
                                     activeProject,
-                                    projectKnowledge,
+                                    // The drawer below owns the panel on other views; the hidden chat must not
+                                    // mount a second copy that fetches the same knowledge base.
+                                    projectKnowledge: isChatOnlyView
+                                        ? projectKnowledge
+                                        : null,
                                     openProjectKnowledge,
                                     closeProjectKnowledge,
                                 }}

@@ -47,7 +47,13 @@ const BlogPlanDetail = () => {
         runPageSize,
     } = useBlogPlanDetail({ id, t, toast });
 
-    const actions = usePlanActions({ onChanged: loadPlan, t });
+    const actions = usePlanActions({
+        onChanged: () => {
+            loadPlan();
+            loadRuns(runsPage);
+        },
+        t,
+    });
 
     const infoCell = (label, value) => (
         <div className="min-w-0 px-4 py-3">

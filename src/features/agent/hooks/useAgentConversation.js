@@ -69,7 +69,12 @@ export const useAgentConversation = ({
     conversationId,
     projectId = null,
     enabled = true,
+    // False while another workspace view (images, plugins, articles...) is on screen: the sidebar keeps
+    // its sessions list, but the open conversation's detail load, event stream, approvals and read
+    // receipts are dropped and restored when the chat comes back.
+    active = true,
 }) => {
+    const routeEnabled = enabled && active;
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -102,7 +107,7 @@ export const useAgentConversation = ({
     const [workspaceResults, setWorkspaceResults] = useState([]);
     const [openAttempt, setOpenAttempt] = useState(0);
     const [loading, setLoading] = useState(
-        Boolean(enabled && routeConversationId),
+        Boolean(routeEnabled && routeConversationId),
     );
     const [creating, setCreating] = useState(false);
     const [cancelling, setCancelling] = useState(false);
@@ -1074,7 +1079,7 @@ export const useAgentConversation = ({
         setReconnecting(false);
         updateRunning(false);
 
-        if (!enabled || !id) {
+        if (!routeEnabled || !id) {
             setConversation(null);
             setMessages([]);
             setWorkspaceResults([]);
@@ -1104,7 +1109,7 @@ export const useAgentConversation = ({
         beginRunGeneration,
         conversationId,
         projectId,
-        enabled,
+        routeEnabled,
         openAttempt,
         openConversation,
         streamEpochRef,
