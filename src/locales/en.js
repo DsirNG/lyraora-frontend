@@ -1619,6 +1619,25 @@ export default {
             traceHide: "Hide details",
             selfCheckSummary: "Checking the result against your request",
             deepThinking: "Deep thinking",
+            approvalModeTitle: "How should DinQorAI ask for approval?",
+            approvalModeSaveFailed: "Unable to update approval mode",
+            approvalModes: {
+                ask: {
+                    short: "Ask",
+                    title: "Ask for approval",
+                    description: "Always ask before publishing, running external tools, or modifying plans",
+                },
+                smart: {
+                    short: "Smart",
+                    title: "Approve for me",
+                    description: "Auto-approve routine drafts and syncs; only ask on public or destructive actions",
+                },
+                full_access: {
+                    short: "Full access",
+                    title: "Full access",
+                    description: "Run cloud publishing, plans, and external tools automatically without asking",
+                },
+            },
             deepThinkingHint:
                 "The agent self-checks and finishes every planned step — more thorough, but slower",
             viewBlog: "View blog",

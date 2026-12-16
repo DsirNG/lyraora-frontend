@@ -1,4 +1,5 @@
 import FileArtifactIcon from "./FileArtifactIcon";
+import ApprovalModeMenu from "./ApprovalModeMenu";
 import PluginIcon from "./PluginIcon";
 import {
     extractActiveMentionQuery,
@@ -193,6 +194,7 @@ const AgentComposer = ({
     alwaysExpanded = false,
     showQuickActions = false,
     deepThinking = false,
+    approvalMode = "ask",
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
@@ -200,6 +202,7 @@ const AgentComposer = ({
     onSubmit,
     onCancel,
     onToggleDeepThinking,
+    onChangeApprovalMode,
     onOpenContext,
     plugins = [],
     quickActions = QUICK_ACTIONS,
@@ -757,6 +760,16 @@ const AgentComposer = ({
                                     : "contents"
                             }
                         >
+                            {onChangeApprovalMode ? (
+                                <ApprovalModeMenu
+                                    mode={approvalMode}
+                                    onChange={onChangeApprovalMode}
+                                    disabled={locked}
+                                    multiline={multiline}
+                                    t={t}
+                                />
+                            ) : null}
+
                             {onToggleDeepThinking ? (
                                 <button
                                     type="button"

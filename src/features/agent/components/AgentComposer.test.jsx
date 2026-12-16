@@ -159,6 +159,24 @@ describe("AgentComposer 回车发送", () => {
         expect(onToggleDeepThinking).toHaveBeenCalledTimes(1);
     });
 
+    it("opens the approval mode menu and emits the chosen mode", () => {
+        const onChangeApprovalMode = vi.fn();
+        renderComposer({
+            approvalMode: "ask",
+            onChangeApprovalMode,
+        });
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.approvalModes.ask.short",
+            }),
+        );
+        const fullAccess = screen.getByRole("menuitemradio", {
+            name: /blog\.agentChat\.approvalModes\.full_access\.title/,
+        });
+        fireEvent.click(fullAccess);
+        expect(onChangeApprovalMode).toHaveBeenCalledWith("full_access");
+    });
+
     it("does not open plugin mentions inside email addresses", () => {
         renderComposer({ input: "Send to alice", plugins: [{ id: 1, name: "Example plugin" }] });
         const input = screen.getByRole("textbox");

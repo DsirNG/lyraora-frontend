@@ -1599,6 +1599,25 @@ export default {
             traceHide: "收起详情",
             selfCheckSummary: "核对结果是否符合你的要求",
             deepThinking: "深度思考",
+            approvalModeTitle: "应如何批准 DinQorAI 操作？",
+            approvalModeSaveFailed: "切换批准模式失败，请稍后重试",
+            approvalModes: {
+                ask: {
+                    short: "请求批准",
+                    title: "请求批准",
+                    description: "发布文章、调用外部工具或修改计划时始终询问",
+                },
+                smart: {
+                    short: "帮我批准",
+                    title: "帮我批准",
+                    description: "常规草稿与同步自动放行，仅对公开发布或删除等风险操作询问",
+                },
+                full_access: {
+                    short: "完全访问",
+                    title: "完全访问权限",
+                    description: "自动执行所有云端发布、计划与外部工具，不再中断询问",
+                },
+            },
             deepThinkingHint:
                 "开启后智能体会自检并补完计划里的步骤，结果更完整，但回复更慢",
             viewBlog: "查看博客",

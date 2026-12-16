@@ -29,6 +29,12 @@ import useAgentAttachments from "../hooks/useAgentAttachments";
 import useAgentQueryBootstrap from "../hooks/useAgentQueryBootstrap";
 import AgentContextDialog from "../components/AgentContextDialog";
 import AgentComposer from "../components/AgentComposer";
+import {
+    getCachedAgentConfig,
+    prefetchAgentConfig,
+    resetAgentConfigCache,
+} from "../services/agentConfigCache";
+import { agentConversationService } from "../services/agentConversationService";
 import WorkspaceAgentLibraryView from "../components/WorkspaceAgentLibraryView";
 import AgentConversationTimeline from "../components/AgentConversationTimeline";
 import WorkspaceAgentConversationMessage, {
@@ -222,6 +228,45 @@ const WorkspaceAgentChatContent = () => {
         decideApproval,
         createConversation,
     } = agent;
+
+    const [approvalMode, setApprovalMode] = useState(
+        () => getCachedAgentConfig()?.approvalMode || "ask",
+    );
+
+    useEffect(() => {
+        let active = true;
+        prefetchAgentConfig().then((config) => {
+            if (active && config?.approvalMode) {
+                setApprovalMode(config.approvalMode);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const handleChangeApprovalMode = useCallback(
+        async (nextMode) => {
+            const previous = approvalMode;
+            setApprovalMode(nextMode);
+            try {
+                const updated =
+                    await agentConversationService.updateConfigPreferences({
+                        approvalMode: nextMode,
+                    });
+                resetAgentConfigCache();
+                if (updated?.approvalMode) {
+                    setApprovalMode(updated.approvalMode);
+                }
+            } catch (error) {
+                setApprovalMode(previous);
+                toast.error(
+                    error?.message || t("blog.agentChat.approvalModeSaveFailed"),
+                );
+            }
+        },
+        [approvalMode, t, toast],
+    );
 
     useEffect(() => {
         setArticleEditing(false);
@@ -986,6 +1031,10 @@ const WorkspaceAgentChatContent = () => {
                                             onSubmit={handleSubmit}
                                             onCancel={cancelTurn}
                                             deepThinking={deepThinking}
+                                            approvalMode={approvalMode}
+                                            onChangeApprovalMode={
+                                                handleChangeApprovalMode
+                                            }
                                             onToggleDeepThinking={() =>
                                                 setDeepThinking(
                                                     (current) => !current,
@@ -1147,6 +1196,10 @@ const WorkspaceAgentChatContent = () => {
                                             onSubmit={handleSubmit}
                                             onCancel={cancelTurn}
                                             deepThinking={deepThinking}
+                                            approvalMode={approvalMode}
+                                            onChangeApprovalMode={
+                                                handleChangeApprovalMode
+                                            }
                                             onToggleDeepThinking={() =>
                                                 setDeepThinking(
                                                     (current) => !current,
