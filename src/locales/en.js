@@ -3206,6 +3206,12 @@ export default {
             copyFailed: "Unable to copy MCP endpoint",
             unifiedEndpoint: "DinQorAI Unified MCP",
             unifiedCapabilitiesHint: "One endpoint includes conversation history, project knowledge base & episode management, blog CRUD, and WeChat/CSDN/Juejin publishing.",
+            copyAgentPrompt: "Copy prompt for Agent",
+            agentPromptCopied: "Copied setup prompt for your external Agent",
+            copyConfigJson: "Copy MCP config JSON",
+            configJsonCopied: "Copied MCP config JSON",
+            agentPromptTemplate:
+                "Please connect to my unified DinQorAI MCP server at {{url}}.\n\nIt supports standard MCP Streamable HTTP with OAuth 2.1 (PKCE + dynamic client registration; no manual token or client ID needed). Please start the connection and provide the browser authorization link so I can grant access to my conversations, project knowledge base, episodes, and blog/platform publishing tools.",
             consent: {
                 loading: "Loading authorization request…",
                 invalidTitle: "Authorization request is invalid or expired",

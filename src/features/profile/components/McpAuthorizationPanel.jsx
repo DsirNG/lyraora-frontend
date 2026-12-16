@@ -1,4 +1,4 @@
-import { Check, Copy, Plug, Unplug, X } from "lucide-react";
+import { Check, Code2, Copy, Plug, Sparkles, Unplug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ENV_CONFIG } from "@config/env";
@@ -26,11 +26,12 @@ const McpAuthorizationPanel = () => {
     const [clients, setClients] = useState([]);
     const [revokingClient, setRevokingClient] = useState(null);
     const baseUrl = resolveMcpGatewayOrigin();
+    const unifiedUrl = `${baseUrl}/mcp`;
     const endpoints = [
         {
             id: "unified",
             name: t("profile.mcp.unifiedEndpoint"),
-            url: `${baseUrl}/mcp`,
+            url: unifiedUrl,
         },
     ];
 
@@ -65,11 +66,11 @@ const McpAuthorizationPanel = () => {
         }
     };
 
-    const copyEndpoint = async ({ id, url }) => {
+    const copyText = async (id, text, successKey) => {
         try {
-            await navigator.clipboard.writeText(url);
+            await navigator.clipboard.writeText(text);
             setCopiedEndpoint(id);
-            toast.success(t("profile.mcp.endpointCopied"));
+            toast.success(t(successKey));
             window.setTimeout(
                 () =>
                     setCopiedEndpoint((current) =>
@@ -81,6 +82,27 @@ const McpAuthorizationPanel = () => {
             toast.error(t("profile.mcp.copyFailed"));
         }
     };
+
+    const copyEndpoint = ({ id, url }) =>
+        copyText(id, url, "profile.mcp.endpointCopied");
+
+    const copyAgentPrompt = () =>
+        copyText(
+            "agent-prompt",
+            t("profile.mcp.agentPromptTemplate", { url: unifiedUrl }),
+            "profile.mcp.agentPromptCopied",
+        );
+
+    const copyConfigJson = () =>
+        copyText(
+            "config-json",
+            JSON.stringify(
+                { mcpServers: { dinqorai: { url: unifiedUrl } } },
+                null,
+                2,
+            ),
+            "profile.mcp.configJsonCopied",
+        );
 
     return (
         <section className="min-w-0 space-y-5">
@@ -138,6 +160,32 @@ const McpAuthorizationPanel = () => {
                             </div>
                         );
                     })}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={copyAgentPrompt}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-caption font-medium text-canvas transition-colors hover:bg-ink-secondary"
+                    >
+                        {copiedEndpoint === "agent-prompt" ? (
+                            <Check className="h-4 w-4 text-success" />
+                        ) : (
+                            <Sparkles className="h-4 w-4" />
+                        )}
+                        {t("profile.mcp.copyAgentPrompt")}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={copyConfigJson}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                    >
+                        {copiedEndpoint === "config-json" ? (
+                            <Check className="h-4 w-4 text-success" />
+                        ) : (
+                            <Code2 className="h-4 w-4" />
+                        )}
+                        {t("profile.mcp.copyConfigJson")}
+                    </button>
                 </div>
             </div>
 

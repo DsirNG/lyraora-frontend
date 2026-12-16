@@ -3153,6 +3153,12 @@ export default {
             copyFailed: "无法复制 MCP 端点",
             unifiedEndpoint: "DinQorAI 统一 MCP",
             unifiedCapabilitiesHint: "单一入口已聚合：历史对话读取、项目与知识库读写/分集归档、本站博客管理及公众号/CSDN/掘金多端同步。",
+            copyAgentPrompt: "复制给 Agent 的提示词",
+            agentPromptCopied: "已复制接入提示词，可直接发给外部 Agent",
+            copyConfigJson: "复制 MCP 配置 JSON",
+            configJsonCopied: "已复制 MCP 配置 JSON",
+            agentPromptTemplate:
+                "请帮我接入 DinQorAI 的统一 MCP 服务：{{url}}\n\n该地址支持标准 MCP Streamable HTTP + OAuth 2.1（PKCE，支持动态客户端注册，无需手动填 Token 或 Client ID）。请直接发起连接并给出浏览器授权链接，我确认授权后你可以查看我的历史对话与项目知识库、整理分集文档，并在我确认后发布或同步文章到本站、微信公众号、CSDN 与掘金。",
             consent: {
                 loading: "正在加载授权请求…",
                 invalidTitle: "授权请求无效或已过期",
