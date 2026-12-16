@@ -54,10 +54,11 @@ describe("mcpOAuthService", () => {
             undefined,
             { _silent: true, dedupe: false },
         );
+        // The shared HTTP client labels every body application/json, so bodies must be JSON objects.
         mcpOAuthService.approveAuthorization("req-1");
         expect(apiMock.post).toHaveBeenCalledWith(
             "/api/mcp/oauth/authorize/requests/req-1/approve",
-            undefined,
+            {},
         );
         mcpOAuthService.approveAuthorization("req-1", [
             "blog:read",
@@ -65,11 +66,12 @@ describe("mcpOAuthService", () => {
         ]);
         expect(apiMock.post).toHaveBeenCalledWith(
             "/api/mcp/oauth/authorize/requests/req-1/approve",
-            new URLSearchParams({ scopes: "blog:read blog:write" }),
+            { scopes: ["blog:read", "blog:write"] },
         );
         mcpOAuthService.denyAuthorization("req-1");
         expect(apiMock.post).toHaveBeenCalledWith(
             "/api/mcp/oauth/authorize/requests/req-1/deny",
+            {},
         );
     });
 

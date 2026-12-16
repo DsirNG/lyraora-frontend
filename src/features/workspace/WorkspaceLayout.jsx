@@ -132,17 +132,16 @@ const WorkspaceLayoutInner = () => {
         setProjectKnowledge(null);
     }, []);
 
-    const hasMcpOAuthRequest = useMemo(
-        () =>
-            Boolean(
-                new URLSearchParams(location.search).get("mcpOAuthRequest"),
-            ),
-        [location.search],
-    );
-
+    // Legacy consent links (/app?mcpOAuthRequest=...) now open the standalone OAuth page.
     useEffect(() => {
-        if (hasMcpOAuthRequest) setSettingsOpen(true);
-    }, [hasMcpOAuthRequest]);
+        const requestId = new URLSearchParams(location.search).get(
+            "mcpOAuthRequest",
+        );
+        if (!requestId) return;
+        navigate(`/oauth/authorize?request=${encodeURIComponent(requestId)}`, {
+            replace: true,
+        });
+    }, [location.search, navigate]);
 
     useEffect(() => {
         if (activeView === "authenticator") {
@@ -478,7 +477,7 @@ const WorkspaceLayoutInner = () => {
             <ProfileModal
                 open={settingsOpen}
                 onClose={() => setSettingsOpen(false)}
-                initialTab={hasMcpOAuthRequest ? "mcp" : settingsTab}
+                initialTab={settingsTab}
                 themeMode={themeMode}
                 resolvedTheme={resolvedTheme}
                 onThemeModeChange={handleThemeModeChange}

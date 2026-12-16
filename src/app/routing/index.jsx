@@ -8,6 +8,7 @@ import { createBrowserRouter } from "react-router-dom";
 import RouteSEOLayout from "@app/seo/RouteSEOLayout";
 import { RouteErrorPage } from "@app/update";
 import { adminRoute } from "@app/routing/adminRoute";
+import { ProtectedRoute } from "@features/auth";
 import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
@@ -25,6 +26,9 @@ const WorkspaceLayout = React.lazy(
 );
 const CreatorCenterPage = React.lazy(
     () => import("@features/workspace/pages/CreatorCenterPage"),
+);
+const McpOAuthAuthorizePage = React.lazy(
+    () => import("@features/profile/pages/McpOAuthAuthorizePage"),
 );
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
@@ -71,6 +75,16 @@ export const appRoutes = [
                     element: (
                         <LazyPage variant="auth">
                             <LegalDocumentPage kind="terms" />
+                        </LazyPage>
+                    ),
+                },
+                {
+                    path: "/oauth/authorize",
+                    element: (
+                        <LazyPage variant="auth">
+                            <ProtectedRoute>
+                                <McpOAuthAuthorizePage />
+                            </ProtectedRoute>
                         </LazyPage>
                     ),
                 },

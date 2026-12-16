@@ -3146,18 +3146,104 @@ export default {
             copyFailed: "无法复制 MCP 端点",
             unifiedEndpoint: "DinQorAI 统一 MCP",
             unifiedCapabilitiesHint: "单一入口已聚合：历史对话读取、项目与知识库读写/分集归档、本站博客管理及公众号/CSDN/掘金多端同步。",
-            scopeLabels: {
-                "workspace:read": "查看我的对话、项目列表与项目知识库文档",
-                "workspace:write": "新建项目、归档分集对话与写入/定稿项目知识库文档",
-                "blog:read": "读取本站博客文章与草稿",
-                "blog:write": "创建、修改与发布本站博客文章",
-                "csdn:status": "查看 CSDN 绑定状态",
-                "csdn:publish": "同步发布文章到 CSDN",
-                "juejin:status": "查看掘金绑定状态",
-                "juejin:publish": "同步发布文章到掘金",
-                "wechat_mp:status": "查看微信公众号绑定状态",
-                "wechat_mp:publish": "同步文章到微信公众号草稿箱",
-                "publish:dual": "一键双端发布（本站 + CSDN）",
+            consent: {
+                loading: "正在加载授权请求…",
+                invalidTitle: "授权请求无效或已过期",
+                invalidHint: "这个授权链接已失效（有效期 10 分钟）或已被使用。请回到你的 AI 应用，重新点击连接。",
+                missingHint: "缺少授权请求参数。请从 AI 应用发起的连接中打开本页。",
+                title: "允许「{{client}}」访问你的 DinQorAI 账号？",
+                subtitle: "这是一个外部 AI 应用。授权后，它可以通过 MCP 代表你调用下面这些能力，你可以只勾选需要的部分。",
+                signedInAs: "当前登录账号：{{name}}",
+                permissionsTitle: "它请求的权限",
+                presetReadOnly: "仅只读",
+                presetAll: "全选",
+                access: {
+                    read: "只读",
+                    write: "可修改",
+                    publish: "对外发布",
+                },
+                groups: {
+                    workspace: {
+                        title: "工作区：对话与项目知识库",
+                        description: "你在 DinQorAI 里的历史对话、项目、分集与知识库文档",
+                    },
+                    blog: {
+                        title: "本站博客",
+                        description: "你在 DinQorAI 上的文章与草稿",
+                    },
+                    wechat_mp: {
+                        title: "微信公众号",
+                        description: "你绑定的微信公众号",
+                    },
+                    csdn: {
+                        title: "CSDN",
+                        description: "你绑定的 CSDN 账号",
+                    },
+                    juejin: {
+                        title: "稀土掘金",
+                        description: "你绑定的掘金账号",
+                    },
+                    dual: {
+                        title: "一键双端发布",
+                        description: "同时发布到本站和 CSDN",
+                    },
+                    other: {
+                        title: "其他权限",
+                        description: "客户端请求了本页无法识别的权限",
+                    },
+                },
+                scopes: {
+                    workspace_read: {
+                        title: "查看对话与知识库",
+                        description: "读取你的历史对话、项目列表和项目知识库文档，方便在其他 AI 应用里接着创作。",
+                    },
+                    workspace_write: {
+                        title: "整理项目与知识库",
+                        description: "新建项目、把对话归档为分集、写入或定稿知识库文档。会修改你在 DinQorAI 里的内容。",
+                    },
+                    blog_read: {
+                        title: "读取博客文章与草稿",
+                        description: "查看你在本站的文章和草稿内容，不会做任何修改。",
+                    },
+                    blog_write: {
+                        title: "创建与修改博客文章",
+                        description: "新建草稿、编辑、发布或删除你在本站的文章。",
+                    },
+                    wechat_mp_status: {
+                        title: "查看公众号绑定状态",
+                        description: "只检查公众号是否已绑定、能否发布，不会发布任何内容。",
+                    },
+                    wechat_mp_publish: {
+                        title: "发布到公众号",
+                        description: "把文章同步到公众号草稿箱；账号已认证时可直接发布，发布后读者可见。",
+                    },
+                    csdn_status: {
+                        title: "查看 CSDN 绑定状态",
+                        description: "只检查是否已登录 CSDN，不会发布任何内容。",
+                    },
+                    csdn_publish: {
+                        title: "发布到 CSDN",
+                        description: "把你的文章同步发布到 CSDN，发布后对外可见。",
+                    },
+                    juejin_status: {
+                        title: "查看掘金绑定状态",
+                        description: "只检查是否已登录掘金，不会发布任何内容。",
+                    },
+                    juejin_publish: {
+                        title: "发布到掘金",
+                        description: "把你的文章同步发布到掘金，发布后对外可见。",
+                    },
+                    publish_dual: {
+                        title: "一键双端发布",
+                        description: "同时发布到本站和 CSDN，发布后对外可见。",
+                    },
+                },
+                unknownScope: "未识别的权限，请谨慎授权。",
+                publishWarning: "已选中发布类权限：该应用可以代表你向公众号、CSDN、掘金等平台发布内容，发布后对外可见。不确定时请取消勾选。",
+                summary: "已选择：{{read}} 项只读 · {{write}} 项可修改 · {{publish}} 项对外发布",
+                redirectNotice: "授权后将返回到：{{origin}}",
+                revokeHint: "你可以随时在「设置 → MCP 授权」中撤销该应用的授权。",
+                returning: "正在返回应用…",
             },
         },
         csdn: {

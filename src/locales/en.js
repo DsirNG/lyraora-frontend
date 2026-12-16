@@ -3199,18 +3199,104 @@ export default {
             copyFailed: "Unable to copy MCP endpoint",
             unifiedEndpoint: "DinQorAI Unified MCP",
             unifiedCapabilitiesHint: "One endpoint includes conversation history, project knowledge base & episode management, blog CRUD, and WeChat/CSDN/Juejin publishing.",
-            scopeLabels: {
-                "workspace:read": "Read conversations, projects, and project knowledge documents",
-                "workspace:write": "Create projects, organize episode chats, and write/finalize project documents",
-                "blog:read": "Read local blog posts and drafts",
-                "blog:write": "Create, update, and publish local blog posts",
-                "csdn:status": "Check CSDN connection status",
-                "csdn:publish": "Sync and publish posts to CSDN",
-                "juejin:status": "Check Juejin connection status",
-                "juejin:publish": "Sync and publish posts to Juejin",
-                "wechat_mp:status": "Check WeChat Official Account status",
-                "wechat_mp:publish": "Sync posts to WeChat Official Account drafts",
-                "publish:dual": "Dual-publish to local blog and CSDN",
+            consent: {
+                loading: "Loading authorization request…",
+                invalidTitle: "Authorization request is invalid or expired",
+                invalidHint: "This authorization link has expired (it is valid for 10 minutes) or was already used. Go back to your AI app and click connect again.",
+                missingHint: "The authorization request parameter is missing. Open this page from the connection started in your AI app.",
+                title: "Allow “{{client}}” to access your DinQorAI account?",
+                subtitle: "This is an external AI app. Once authorized, it can use the capabilities below on your behalf through MCP. You can grant only the parts you need.",
+                signedInAs: "Signed in as: {{name}}",
+                permissionsTitle: "Permissions requested",
+                presetReadOnly: "Read only",
+                presetAll: "Select all",
+                access: {
+                    read: "Read only",
+                    write: "Can modify",
+                    publish: "Publishes publicly",
+                },
+                groups: {
+                    workspace: {
+                        title: "Workspace: chats and project knowledge",
+                        description: "Your DinQorAI conversations, projects, episodes and knowledge-base documents",
+                    },
+                    blog: {
+                        title: "Blog on this site",
+                        description: "Your articles and drafts on DinQorAI",
+                    },
+                    wechat_mp: {
+                        title: "WeChat Official Account",
+                        description: "The WeChat Official Account you linked",
+                    },
+                    csdn: {
+                        title: "CSDN",
+                        description: "The CSDN account you linked",
+                    },
+                    juejin: {
+                        title: "Juejin",
+                        description: "The Juejin account you linked",
+                    },
+                    dual: {
+                        title: "One-click dual publishing",
+                        description: "Publish to this site and CSDN at the same time",
+                    },
+                    other: {
+                        title: "Other permissions",
+                        description: "The client requested permissions this page does not recognize",
+                    },
+                },
+                scopes: {
+                    workspace_read: {
+                        title: "View chats and knowledge base",
+                        description: "Read your past conversations, project list and project knowledge documents so you can continue creating in another AI app.",
+                    },
+                    workspace_write: {
+                        title: "Organize projects and knowledge base",
+                        description: "Create projects, file conversations as episodes, and write or finalize knowledge documents. This changes content in your DinQorAI account.",
+                    },
+                    blog_read: {
+                        title: "Read blog posts and drafts",
+                        description: "View your articles and drafts on this site. Nothing is modified.",
+                    },
+                    blog_write: {
+                        title: "Create and edit blog posts",
+                        description: "Create drafts, edit, publish or delete your articles on this site.",
+                    },
+                    wechat_mp_status: {
+                        title: "View Official Account link status",
+                        description: "Only checks whether the account is linked and can publish. Nothing is published.",
+                    },
+                    wechat_mp_publish: {
+                        title: "Publish to Official Account",
+                        description: "Sync articles to the account’s draft box; verified accounts can publish directly, and readers can then see it.",
+                    },
+                    csdn_status: {
+                        title: "View CSDN link status",
+                        description: "Only checks whether you are signed in to CSDN. Nothing is published.",
+                    },
+                    csdn_publish: {
+                        title: "Publish to CSDN",
+                        description: "Publish your articles to CSDN. They become publicly visible.",
+                    },
+                    juejin_status: {
+                        title: "View Juejin link status",
+                        description: "Only checks whether you are signed in to Juejin. Nothing is published.",
+                    },
+                    juejin_publish: {
+                        title: "Publish to Juejin",
+                        description: "Publish your articles to Juejin. They become publicly visible.",
+                    },
+                    publish_dual: {
+                        title: "One-click dual publishing",
+                        description: "Publish to this site and CSDN at once. The article becomes publicly visible.",
+                    },
+                },
+                unknownScope: "Unrecognized permission. Grant it with care.",
+                publishWarning: "Publishing permissions are selected: this app can publish content on your behalf to platforms such as WeChat Official Accounts, CSDN and Juejin, where it becomes public. Uncheck them if unsure.",
+                summary: "Selected: {{read}} read-only · {{write}} can modify · {{publish}} publish publicly",
+                redirectNotice: "After authorizing you will return to: {{origin}}",
+                revokeHint: "You can revoke this app anytime in Settings → MCP authorization.",
+                returning: "Returning to the app…",
             },
         },
         csdn: {

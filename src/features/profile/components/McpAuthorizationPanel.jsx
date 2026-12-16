@@ -1,23 +1,10 @@
-import { Check, Copy, Plug, ShieldCheck, Unplug, X } from "lucide-react";
+import { Check, Copy, Plug, Unplug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ENV_CONFIG } from "@config/env";
 import { useToast } from "@shared/hooks/useToast";
 import { mcpOAuthService } from "../services/mcpOAuthService";
-
-const KNOWN_SCOPES = new Set([
-    "workspace:read",
-    "workspace:write",
-    "blog:read",
-    "blog:write",
-    "csdn:status",
-    "csdn:publish",
-    "juejin:status",
-    "juejin:publish",
-    "wechat_mp:status",
-    "wechat_mp:publish",
-    "publish:dual",
-]);
+import { scopeKey } from "../utils/mcpScopes";
 
 const resolveMcpGatewayOrigin = () => {
     const raw = (ENV_CONFIG.CANONICAL_API_URL ?? ENV_CONFIG.BASE_URL)?.trim();
@@ -36,9 +23,6 @@ const McpAuthorizationPanel = () => {
     const { t } = useTranslation();
     const toast = useToast();
     const [copiedEndpoint, setCopiedEndpoint] = useState(null);
-    const [oauthRequest, setOauthRequest] = useState(null);
-    const [selectedScopes, setSelectedScopes] = useState([]);
-    const [oauthBusy, setOauthBusy] = useState(false);
     const [clients, setClients] = useState([]);
     const [revokingClient, setRevokingClient] = useState(null);
     const baseUrl = resolveMcpGatewayOrigin();
@@ -49,49 +33,6 @@ const McpAuthorizationPanel = () => {
             url: `${baseUrl}/mcp`,
         },
     ];
-
-    const scopeDescription = (scope) =>
-        KNOWN_SCOPES.has(scope)
-            ? t(`profile.mcp.scopeLabels.${scope}`)
-            : scope;
-
-    // Preselect scopes granted previously; a fresh client defaults to everything it requested.
-    const preselectScopes = (requested, previouslyGranted) => {
-        const requestedScopes = Array.isArray(requested) ? [...requested] : [];
-        if (!requestedScopes.length) return [];
-        const prior = Array.isArray(previouslyGranted) ? previouslyGranted : [];
-        const inherited = prior.length
-            ? requestedScopes.filter((scope) => prior.includes(scope))
-            : [];
-        return inherited.length ? inherited : requestedScopes;
-    };
-
-    useEffect(() => {
-        const requestId = new URLSearchParams(window.location.search).get(
-            "mcpOAuthRequest",
-        );
-        if (!requestId) return undefined;
-        let active = true;
-        mcpOAuthService
-            .getAuthorizationRequest(requestId)
-            .then((request) => {
-                if (!active) return;
-                setOauthRequest({ ...request, requestId });
-                setSelectedScopes(
-                    preselectScopes(request.scopes, request.previouslyGranted),
-                );
-            })
-            .catch(
-                (error) =>
-                    active &&
-                    toast.error(
-                        error?.message || t("profile.mcp.consentLoadFailed"),
-                    ),
-            );
-        return () => {
-            active = false;
-        };
-    }, [t, toast]);
 
     useEffect(() => {
         let active = true;
@@ -108,34 +49,6 @@ const McpAuthorizationPanel = () => {
             active = false;
         };
     }, []);
-
-    const toggleScope = (scope) => {
-        setSelectedScopes((current) =>
-            current.includes(scope)
-                ? current.filter((item) => item !== scope)
-                : [...current, scope],
-        );
-    };
-
-    const completeOAuthRequest = async (approve) => {
-        if (!oauthRequest || oauthBusy || (approve && !selectedScopes.length))
-            return;
-        setOauthBusy(true);
-        try {
-            const result = approve
-                ? await mcpOAuthService.approveAuthorization(
-                      oauthRequest.requestId,
-                      selectedScopes,
-                  )
-                : await mcpOAuthService.denyAuthorization(
-                      oauthRequest.requestId,
-                  );
-            window.location.assign(result.redirectUrl);
-        } catch (error) {
-            toast.error(error?.message || t("profile.mcp.consentFailed"));
-            setOauthBusy(false);
-        }
-    };
 
     const revokeClient = async (clientId) => {
         setRevokingClient(clientId);
@@ -184,76 +97,6 @@ const McpAuthorizationPanel = () => {
                     <Plug className="h-4 w-4" />
                 </span>
             </div>
-
-            {oauthRequest && (
-                <div className="rounded-card border border-border-strong bg-surface p-5 shadow-subtle">
-                    <div className="flex items-start gap-3">
-                        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
-                        <div className="min-w-0 flex-1">
-                            <div className="text-body font-semibold text-ink">
-                                {t("profile.mcp.consentTitle")}
-                            </div>
-                            <div className="mt-1 text-caption text-ink-muted">
-                                {t("profile.mcp.consentDescription", {
-                                    client: oauthRequest.clientName,
-                                })}
-                            </div>
-                            <div className="mt-3 space-y-2">
-                                {[...oauthRequest.scopes].map((scope) => (
-                                    <label
-                                        key={scope}
-                                        className="flex cursor-pointer items-center justify-between gap-3 rounded-control border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-ink"
-                                    >
-                                        <span className="flex min-w-0 items-center gap-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedScopes.includes(
-                                                    scope,
-                                                )}
-                                                onChange={() =>
-                                                    toggleScope(scope)
-                                                }
-                                                className="h-4 w-4 shrink-0 rounded border-border accent-ink outline-none"
-                                            />
-                                            <span className="min-w-0 break-words">
-                                                {scopeDescription(scope)}
-                                            </span>
-                                        </span>
-                                        <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink-muted">
-                                            {scope}
-                                        </span>
-                                    </label>
-                                ))}
-                            </div>
-                            <div className="mt-2 text-micro text-ink-muted">
-                                {t("profile.mcp.consentScopeHint")}
-                            </div>
-                            <div className="mt-4 flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => completeOAuthRequest(true)}
-                                    disabled={
-                                        oauthBusy || !selectedScopes.length
-                                    }
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-caption font-medium text-canvas transition-colors hover:bg-ink-secondary disabled:opacity-50"
-                                >
-                                    <Check className="h-4 w-4" />
-                                    {t("profile.mcp.consentApprove")}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => completeOAuthRequest(false)}
-                                    disabled={oauthBusy}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
-                                >
-                                    <X className="h-4 w-4" />
-                                    {t("profile.mcp.consentDeny")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             <div className="space-y-3">
                 <div className="text-body font-semibold text-ink">
@@ -314,7 +157,14 @@ const McpAuthorizationPanel = () => {
                                         {client.clientName}
                                     </div>
                                     <div className="mt-0.5 truncate font-mono text-micro text-ink-faint">
-                                        {client.scopes?.join(" ")}
+                                        {(client.scopes ?? [])
+                                            .map((scope) =>
+                                                t(
+                                                    `profile.mcp.consent.scopes.${scopeKey(scope)}.title`,
+                                                    { defaultValue: scope },
+                                                ),
+                                            )
+                                            .join(" · ")}
                                     </div>
                                 </div>
                                 <button
