@@ -14,7 +14,11 @@ import {
     QuizMessage,
     ThinkingIndicator,
 } from "./AgentMessageParts";
-import { AgentTraceCard, SelfCheckCard } from "./AgentTraceCard";
+import {
+    AgentTraceCard,
+    ContextCompactionCard,
+    SelfCheckCard,
+} from "./AgentTraceCard";
 import { parseToolPayload } from "../services/agentConversationService";
 import {
     formatImageReplyContent,
@@ -30,11 +34,23 @@ import { arrangePresentationTimeline } from "./presentationTimeline";
 
 const quizSubmission = (messages, message) => {
     const quiz = parseQuizPayload(message);
-    return quiz && messages.filter(entry => entry.role === "user").map(entry => objectPayload(entry.content)).find(value => value.type === "submit_quiz" && String(value.quiz_id) === String(quiz.id));
+    return (
+        quiz &&
+        messages
+            .filter((entry) => entry.role === "user")
+            .map((entry) => objectPayload(entry.content))
+            .find(
+                (value) =>
+                    value.type === "submit_quiz" &&
+                    String(value.quiz_id) === String(quiz.id),
+            )
+    );
 };
 const userText = (content, t) => {
     const value = objectPayload(content);
-    return value.type === "submit_quiz" && Array.isArray(value.answers) ? `${t("agentCards.submitted")}\n${value.answers.map(row => `${row.question_id}: ${Array.isArray(row.answer) ? row.answer.join(", ") : row.answer ?? "—"}`).join("\n")}` : content;
+    return value.type === "submit_quiz" && Array.isArray(value.answers)
+        ? `${t("agentCards.submitted")}\n${value.answers.map((row) => `${row.question_id}: ${Array.isArray(row.answer) ? row.answer.join(", ") : (row.answer ?? "—")}`).join("\n")}`
+        : content;
 };
 const formatFailureReply = (message, t) => {
     const detail = String(message || "").trim();
@@ -121,136 +137,302 @@ const AgentConversationTimeline = memo(
                 <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
                     {(() => {
                         const presentationIds = new Set();
-                        const turnActive = Boolean(isActive || creating || running);
-                        const hasLivePlan = steps.some((entry) => entry.type === "plan");
-                        const latestPlanId = [...timeline].reverse().find((entry) => entry?.kind === "plan")?.id;
-                        return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
-                        if (message.imageGroup !== undefined) return message.imageGroup ? <ImageToolResult key={message.id} group={message.imageGroup} /> : null;
-                        if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
-                        if (message.presentationDelivery) {
-                            const value=presentationResult(message.result || objectPayload(message.content));
-                            if (!value || presentationIds.has(value.id)) return null;
-                            presentationIds.add(value.id);
-                            return <AgentResultCard key={message.id} tool={message.tool || message.toolName || objectPayload(message.content).tool} result={message.result || objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
-                        }
-                        if (message.kind === "trace") {
-                            if (message.tool !== "run_python" && message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
-                            return (
-                                <AgentTraceCard
-                                    key={message.id}
-                                    trace={message}
-                                />
-                            );
-                        }
-                        if (
-                            message.kind === "quiz" ||
-                            parseQuizPayload(message)
-                        ) {
-                            return (
-                                <QuizMessage
-                                    key={message.id}
-                                    message={message}
-                                    onSubmit={handleQuizSubmit}
-                                    disabled={cardsDisabled}
-                                    answered={Boolean(quizSubmission(messages, message))}
-                                    submission={quizSubmission(messages, message)}
-                                />
-                            );
-                        }
-                        if (message.kind === "artifact") {
-                            return (
-                                <div key={message.id} id={message.gallerySource}>
-                                    <ArtifactMessage message={message} />
-                                </div>
-                            );
-                        }
-                        if (message.role === "user") {
-                            return (
-                                <MessageComponent
-                                    key={message.id}
-                                    role="user"
-                                    content={userText(message.content, t)}
-                                    attachments={message.attachments}
-                                    createdAt={message.createdAt}
-                                    editDisabled={cardsDisabled || editPending}
-                                    editPending={editPending}
-                                    onEdit={cardsDisabled || editPending || !Number.isSafeInteger(Number(message.id)) || Number(message.id) <= 0 || objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
-                                    editing={String(editingMessageId) === String(message.id)}
-                                    editValue={editingText}
-                                    onEditChange={onEditingTextChange}
-                                    onEditCancel={onCancelEdit}
-                                    onEditSubmit={onSubmitEdit}
-                                />
-                            );
-                        }
-                        if (message.kind === "thought") {
-                            return (
-                                <ThoughtComponent
-                                    key={message.id}
-                                    content={message.content}
-                                    durationMs={message.durationMs}
-                                />
-                            );
-                        }
-                        if (message.kind === "reflection") return <SelfCheckCard key={message.id} content={message.content} round={message.round} />;
-                        if (message.kind === "tool_result") {
-                            const payload = objectPayload(message.content);
-                            const toolName = message.toolName || payload.tool || '';
-                            if (presentationTools.has(toolName)) {
-                                const presentation = presentationResult(payload);
-                                if (presentation) {
-                                    if (presentationIds.has(presentation.id)) return null;
-                                    presentationIds.add(presentation.id);
-                                    return <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
-                                }
+                        const turnActive = Boolean(
+                            isActive || creating || running,
+                        );
+                        const hasLivePlan = steps.some(
+                            (entry) => entry.type === "plan",
+                        );
+                        const latestPlanId = [...timeline]
+                            .reverse()
+                            .find((entry) => entry?.kind === "plan")?.id;
+                        return arrangePresentationTimeline(
+                            timeline,
+                            isActive &&
+                                !steps.some((step) => step.type === "user"),
+                        ).map((message) => {
+                            if (message.imageGroup !== undefined)
+                                return message.imageGroup ? (
+                                    <ImageToolResult
+                                        key={message.id}
+                                        group={message.imageGroup}
+                                    />
+                                ) : null;
+                            if (message.presentationProgress)
+                                return (
+                                    <p
+                                        key={message.id}
+                                        className="text-body leading-6 text-ink-secondary"
+                                    >
+                                        {message.presentationProgress}
+                                    </p>
+                                );
+                            if (message.presentationDelivery) {
+                                const value = presentationResult(
+                                    message.result ||
+                                        objectPayload(message.content),
+                                );
+                                if (!value || presentationIds.has(value.id))
+                                    return null;
+                                presentationIds.add(value.id);
+                                return (
+                                    <AgentResultCard
+                                        key={message.id}
+                                        tool={
+                                            message.tool ||
+                                            message.toolName ||
+                                            objectPayload(message.content).tool
+                                        }
+                                        result={
+                                            message.result ||
+                                            objectPayload(message.content)
+                                        }
+                                        onPrompt={onCardPrompt}
+                                        disabled={cardsDisabled}
+                                    />
+                                );
                             }
-                            const result = imageToolResult(message);
-                            return result ? (
-                                <ImageToolResult
-                                    key={message.id}
-                                    url={result.url}
-                                    title={result.title}
-                                    images={result.images}
-                                />
-                            ) : <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
-                        }
-                        if (message.kind === "plan")
-                            return (
-                                <PlanCard
-                                    key={message.id}
-                                    items={parseToolPayload(message.content)}
-                                    active={turnActive && !hasLivePlan && message.id === latestPlanId}
-                                />
-                            );
-                        if (
-                            message.kind === "answer" ||
-                            message.kind === "message"
-                        ) {
-                            const displayContent = formatImageReplyContent(
-                                message.content,
-                                historicalImageUrls,
-                            );
+                            if (message.kind === "trace") {
+                                if (
+                                    message.tool !== "run_python" &&
+                                    message.result &&
+                                    message.status !== "running"
+                                )
+                                    return (
+                                        <AgentResultCard
+                                            key={message.id}
+                                            tool={message.tool}
+                                            result={message.result}
+                                            onPrompt={onCardPrompt}
+                                            disabled={cardsDisabled}
+                                        />
+                                    );
+                                return (
+                                    <AgentTraceCard
+                                        key={message.id}
+                                        trace={message}
+                                    />
+                                );
+                            }
                             if (
-                                !message.presentationDeliveries?.length &&
-                                !displayContent
-                            )
-                                return null;
-                            return (
-                                <MessageComponent
-                                    key={message.id}
-                                    role="assistant"
-                                    content={displayContent}
-                                    imageUrls={historicalImageUrls}
-                                    createdAt={message.createdAt}
-                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage(message.id) : undefined}
-                                >
-                                    {message.presentationDeliveries?.map(delivery => (
-                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
-                                    ))}
-                                </MessageComponent>
-                            );
-                        }
-                        return null;
+                                message.kind === "quiz" ||
+                                parseQuizPayload(message)
+                            ) {
+                                return (
+                                    <QuizMessage
+                                        key={message.id}
+                                        message={message}
+                                        onSubmit={handleQuizSubmit}
+                                        disabled={cardsDisabled}
+                                        answered={Boolean(
+                                            quizSubmission(messages, message),
+                                        )}
+                                        submission={quizSubmission(
+                                            messages,
+                                            message,
+                                        )}
+                                    />
+                                );
+                            }
+                            if (message.kind === "artifact") {
+                                return (
+                                    <div
+                                        key={message.id}
+                                        id={message.gallerySource}
+                                    >
+                                        <ArtifactMessage message={message} />
+                                    </div>
+                                );
+                            }
+                            if (message.role === "user") {
+                                return (
+                                    <MessageComponent
+                                        key={message.id}
+                                        role="user"
+                                        content={userText(message.content, t)}
+                                        attachments={message.attachments}
+                                        createdAt={message.createdAt}
+                                        editDisabled={
+                                            cardsDisabled || editPending
+                                        }
+                                        editPending={editPending}
+                                        onEdit={
+                                            cardsDisabled ||
+                                            editPending ||
+                                            !Number.isSafeInteger(
+                                                Number(message.id),
+                                            ) ||
+                                            Number(message.id) <= 0 ||
+                                            objectPayload(message.content)
+                                                .type === "submit_quiz"
+                                                ? undefined
+                                                : () =>
+                                                      onEditMessage(
+                                                          message.id,
+                                                          message.content,
+                                                      )
+                                        }
+                                        editing={
+                                            String(editingMessageId) ===
+                                            String(message.id)
+                                        }
+                                        editValue={editingText}
+                                        onEditChange={onEditingTextChange}
+                                        onEditCancel={onCancelEdit}
+                                        onEditSubmit={onSubmitEdit}
+                                    />
+                                );
+                            }
+                            if (message.kind === "thought") {
+                                return (
+                                    <ThoughtComponent
+                                        key={message.id}
+                                        content={message.content}
+                                        durationMs={message.durationMs}
+                                    />
+                                );
+                            }
+                            if (message.kind === "reflection")
+                                return (
+                                    <SelfCheckCard
+                                        key={message.id}
+                                        content={message.content}
+                                        round={message.round}
+                                    />
+                                );
+                            if (message.kind === "compaction")
+                                return (
+                                    <ContextCompactionCard
+                                        key={message.id}
+                                        status="done"
+                                        summary={message.content}
+                                        archivedMessages={
+                                            message.compactionMeta
+                                                ?.archivedMessages
+                                        }
+                                        beforeTokens={
+                                            message.compactionMeta?.beforeTokens
+                                        }
+                                        afterTokens={
+                                            message.compactionMeta?.afterTokens
+                                        }
+                                        durationMs={
+                                            message.compactionMeta?.elapsedMs
+                                        }
+                                    />
+                                );
+                            if (message.kind === "tool_result") {
+                                const payload = objectPayload(message.content);
+                                const toolName =
+                                    message.toolName || payload.tool || "";
+                                if (presentationTools.has(toolName)) {
+                                    const presentation =
+                                        presentationResult(payload);
+                                    if (presentation) {
+                                        if (
+                                            presentationIds.has(presentation.id)
+                                        )
+                                            return null;
+                                        presentationIds.add(presentation.id);
+                                        return (
+                                            <AgentResultCard
+                                                key={message.id}
+                                                tool={toolName}
+                                                result={payload}
+                                                onPrompt={onCardPrompt}
+                                                disabled={cardsDisabled}
+                                            />
+                                        );
+                                    }
+                                }
+                                const result = imageToolResult(message);
+                                return result ? (
+                                    <ImageToolResult
+                                        key={message.id}
+                                        url={result.url}
+                                        title={result.title}
+                                        images={result.images}
+                                    />
+                                ) : (
+                                    <AgentResultCard
+                                        key={message.id}
+                                        tool={toolName}
+                                        result={payload}
+                                        onPrompt={onCardPrompt}
+                                        disabled={cardsDisabled}
+                                    />
+                                );
+                            }
+                            if (message.kind === "plan")
+                                return (
+                                    <PlanCard
+                                        key={message.id}
+                                        items={parseToolPayload(
+                                            message.content,
+                                        )}
+                                        active={
+                                            turnActive &&
+                                            !hasLivePlan &&
+                                            message.id === latestPlanId
+                                        }
+                                    />
+                                );
+                            if (
+                                message.kind === "answer" ||
+                                message.kind === "message"
+                            ) {
+                                const displayContent = formatImageReplyContent(
+                                    message.content,
+                                    historicalImageUrls,
+                                );
+                                if (
+                                    !message.presentationDeliveries?.length &&
+                                    !displayContent
+                                )
+                                    return null;
+                                return (
+                                    <MessageComponent
+                                        key={message.id}
+                                        role="assistant"
+                                        content={displayContent}
+                                        imageUrls={historicalImageUrls}
+                                        createdAt={message.createdAt}
+                                        onRegenerate={
+                                            !cardsDisabled &&
+                                            onRegenerateMessage
+                                                ? () =>
+                                                      onRegenerateMessage(
+                                                          message.id,
+                                                      )
+                                                : undefined
+                                        }
+                                    >
+                                        {message.presentationDeliveries?.map(
+                                            (delivery) => (
+                                                <AgentResultCard
+                                                    key={delivery.id}
+                                                    tool={
+                                                        delivery.tool ||
+                                                        delivery.toolName ||
+                                                        objectPayload(
+                                                            delivery.content,
+                                                        ).tool
+                                                    }
+                                                    result={
+                                                        delivery.result ||
+                                                        objectPayload(
+                                                            delivery.content,
+                                                        )
+                                                    }
+                                                    onPrompt={onCardPrompt}
+                                                    disabled={cardsDisabled}
+                                                />
+                                            ),
+                                        )}
+                                    </MessageComponent>
+                                );
+                            }
+                            return null;
                         });
                     })()}
                     {approvals.map((approval) => (
@@ -261,11 +443,36 @@ const AgentConversationTimeline = memo(
                             onDecision={handleApprovalDecision}
                         />
                     ))}
-                    {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
-                        if (step.imageGroup !== undefined) return step.imageGroup ? <ImageToolResult key={`live-${index}`} group={step.imageGroup} /> : null;
-                        if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
+                    {arrangePresentationTimeline(
+                        steps,
+                        isActive || creating || running,
+                    ).map((step, index) => {
+                        if (step.imageGroup !== undefined)
+                            return step.imageGroup ? (
+                                <ImageToolResult
+                                    key={`live-${index}`}
+                                    group={step.imageGroup}
+                                />
+                            ) : null;
+                        if (step.presentationProgress)
+                            return (
+                                <p
+                                    key={`live-${index}`}
+                                    className="text-body leading-6 text-ink-secondary"
+                                >
+                                    {step.presentationProgress}
+                                </p>
+                            );
                         if (step.presentationDelivery) {
-                            return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
+                            return (
+                                <AgentResultCard
+                                    key={`delivery-${index}`}
+                                    tool={step.tool}
+                                    result={step.result}
+                                    onPrompt={onCardPrompt}
+                                    disabled={cardsDisabled}
+                                />
+                            );
                         }
                         if (step.type === "user")
                             return (
@@ -279,8 +486,9 @@ const AgentConversationTimeline = memo(
                         if (step.type === "thought") {
                             const thoughtIndex = steps
                                 .slice(0, index)
-                                .filter((entry) => entry.type === "thought")
-                                .length;
+                                .filter(
+                                    (entry) => entry.type === "thought",
+                                ).length;
                             return (
                                 <ThoughtComponent
                                     key={`live-${index}`}
@@ -294,12 +502,50 @@ const AgentConversationTimeline = memo(
                                 <PlanCard
                                     key={`live-${index}`}
                                     items={step.items}
-                                    active={Boolean(isActive || creating || running)}
+                                    active={Boolean(
+                                        isActive || creating || running,
+                                    )}
                                 />
                             );
-                        if (step.type === "reflection") return <SelfCheckCard key={`live-${index}`} content={step.content} round={step.round} />;
+                        if (step.type === "reflection")
+                            return (
+                                <SelfCheckCard
+                                    key={`live-${index}`}
+                                    content={step.content}
+                                    round={step.round}
+                                />
+                            );
+                        if (step.type === "compaction")
+                            return (
+                                <ContextCompactionCard
+                                    key={`live-compaction-${step.compactionId || index}`}
+                                    status={step.status}
+                                    continuing={Boolean(
+                                        isActive || creating || running,
+                                    )}
+                                    summary={step.summary}
+                                    archivedMessages={step.archivedMessages}
+                                    beforeTokens={step.beforeTokens}
+                                    afterTokens={step.afterTokens}
+                                    startedAt={step.startedAt}
+                                    durationMs={step.durationMs}
+                                />
+                            );
                         if (step.type === "trace") {
-                            if (step.tool !== "run_python" && step.result && step.status !== 'running') return <AgentResultCard key={`live-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                            if (
+                                step.tool !== "run_python" &&
+                                step.result &&
+                                step.status !== "running"
+                            )
+                                return (
+                                    <AgentResultCard
+                                        key={`live-${index}`}
+                                        tool={step.tool}
+                                        result={step.result}
+                                        onPrompt={onCardPrompt}
+                                        disabled={cardsDisabled}
+                                    />
+                                );
                             return (
                                 <AgentTraceCard
                                     key={`live-${index}`}
@@ -309,7 +555,10 @@ const AgentConversationTimeline = memo(
                         }
                         if (step.type === "artifact") {
                             return (
-                                <div key={`live-${index}`} id={step.gallerySource}>
+                                <div
+                                    key={`live-${index}`}
+                                    id={step.gallerySource}
+                                >
                                     <ArtifactMessage message={step} />
                                 </div>
                             );
@@ -321,15 +570,36 @@ const AgentConversationTimeline = memo(
                                     message={step}
                                     onSubmit={handleQuizSubmit}
                                     disabled={cardsDisabled}
-                                    answered={Boolean(quizSubmission(messages, step))}
+                                    answered={Boolean(
+                                        quizSubmission(messages, step),
+                                    )}
                                     submission={quizSubmission(messages, step)}
                                 />
                             );
                         }
                         if (step.type === "image_preview") {
-                            if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && isImageTool(item.tool) && item.invocationId === step.invocationId)) return null;
-                            return <ImageToolResult key={`live-${index}`} url={step.result.url}
-                                title={step.result.title} images={step.result.images} storageStatus={errorMessage ? "failed" : "saving"} />;
+                            if (
+                                step.invocationId &&
+                                steps.some(
+                                    (item) =>
+                                        item.type === "tool" &&
+                                        item.phase === "end" &&
+                                        isImageTool(item.tool) &&
+                                        item.invocationId === step.invocationId,
+                                )
+                            )
+                                return null;
+                            return (
+                                <ImageToolResult
+                                    key={`live-${index}`}
+                                    url={step.result.url}
+                                    title={step.result.title}
+                                    images={step.result.images}
+                                    storageStatus={
+                                        errorMessage ? "failed" : "saving"
+                                    }
+                                />
+                            );
                         }
                         if (step.type === "tool") {
                             const result = liveImageStepResult(step);
@@ -340,7 +610,15 @@ const AgentConversationTimeline = memo(
                                     title={result.title}
                                     images={result.images}
                                 />
-                            ) : step.phase === 'error' ? <AgentResultCard key={`live-${index}`} tool={step.tool} result={{ ok: false, error: step.error }} onPrompt={onCardPrompt} disabled={cardsDisabled} /> : null;
+                            ) : step.phase === "error" ? (
+                                <AgentResultCard
+                                    key={`live-${index}`}
+                                    tool={step.tool}
+                                    result={{ ok: false, error: step.error }}
+                                    onPrompt={onCardPrompt}
+                                    disabled={cardsDisabled}
+                                />
+                            ) : null;
                         }
                         if (
                             step.type === "answer" ||
@@ -354,7 +632,10 @@ const AgentConversationTimeline = memo(
                                 step.content,
                                 combinedUrls,
                             );
-                            if (!step.presentationDeliveries?.length && !displayContent)
+                            if (
+                                !step.presentationDeliveries?.length &&
+                                !displayContent
+                            )
                                 return null;
                             return (
                                 <MessageComponent
@@ -363,11 +644,34 @@ const AgentConversationTimeline = memo(
                                     content={displayContent}
                                     imageUrls={combinedUrls}
                                     isStreaming={step.type === "answer_delta"}
-                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
+                                    onRegenerate={
+                                        !cardsDisabled && onRegenerateMessage
+                                            ? () => onRegenerateMessage()
+                                            : undefined
+                                    }
                                 >
-                                    {step.presentationDeliveries?.map(delivery => (
-                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
-                                    ))}
+                                    {step.presentationDeliveries?.map(
+                                        (delivery) => (
+                                            <AgentResultCard
+                                                key={delivery.id}
+                                                tool={
+                                                    delivery.tool ||
+                                                    delivery.toolName ||
+                                                    objectPayload(
+                                                        delivery.content,
+                                                    ).tool
+                                                }
+                                                result={
+                                                    delivery.result ||
+                                                    objectPayload(
+                                                        delivery.content,
+                                                    )
+                                                }
+                                                onPrompt={onCardPrompt}
+                                                disabled={cardsDisabled}
+                                            />
+                                        ),
+                                    )}
                                 </MessageComponent>
                             );
                         }
@@ -380,7 +684,11 @@ const AgentConversationTimeline = memo(
                                         step.message,
                                         t,
                                     )}
-                                    onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
+                                    onRegenerate={
+                                        !cardsDisabled && onRegenerateMessage
+                                            ? () => onRegenerateMessage()
+                                            : undefined
+                                    }
                                 />
                             );
                         }
@@ -391,12 +699,18 @@ const AgentConversationTimeline = memo(
                             <button
                                 type="button"
                                 onClick={onOpenArticle}
-                                aria-label={t("workspace.agent.openGeneratedArticle")}
+                                aria-label={t(
+                                    "workspace.agent.openGeneratedArticle",
+                                )}
                                 className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg px-2 text-left text-xs text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
                             >
-                                <FileText className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                                <FileText
+                                    className="h-4 w-4 shrink-0 text-ink-muted"
+                                    aria-hidden="true"
+                                />
                                 <span className="truncate font-medium">
-                                    {articleOutput.title || t("blog.agent.article")}
+                                    {articleOutput.title ||
+                                        t("blog.agent.article")}
                                 </span>
                                 <span className="shrink-0 text-ink-faint">
                                     {t("workspace.agent.openGeneratedArticle")}
@@ -408,19 +722,25 @@ const AgentConversationTimeline = memo(
                         <ImageToolProgressPanel
                             message={activeImageGeneration.message}
                             progress={activeImageGeneration.progress}
-                            requestedCount={activeImageGeneration.requestedCount}
+                            requestedCount={
+                                activeImageGeneration.requestedCount
+                            }
                             currentIndex={activeImageGeneration.currentIndex}
-                            completedCount={activeImageGeneration.completedCount}
+                            completedCount={
+                                activeImageGeneration.completedCount
+                            }
                         />
                     ) : null}
                     {(isActive || creating || (loading && steps.length > 0)) &&
-                        !reconnecting && !cancelling &&
+                        !reconnecting &&
+                        !cancelling &&
                         !streamingAnswer &&
                         !activeImageGeneration &&
                         !steps.some((step) => step.type === "image_preview") &&
                         !steps.some(
                             (step) =>
-                                step.type === "trace" &&
+                                (step.type === "trace" ||
+                                    step.type === "compaction") &&
                                 step.status === "running",
                         ) && (
                             <ThinkingIndicator
@@ -437,11 +757,19 @@ const AgentConversationTimeline = memo(
                             <MessageComponent
                                 role="assistant"
                                 content={formatFailureReply(errorMessage, t)}
-                                onRegenerate={!cardsDisabled && onRegenerateMessage ? () => onRegenerateMessage() : undefined}
+                                onRegenerate={
+                                    !cardsDisabled && onRegenerateMessage
+                                        ? () => onRegenerateMessage()
+                                        : undefined
+                                }
                             />
                         )}
                     {reconnecting && !cancelling && (
-                        <ThinkingIndicator label={statusLine || t("blog.agentChat.reconnecting")} />
+                        <ThinkingIndicator
+                            label={
+                                statusLine || t("blog.agentChat.reconnecting")
+                            }
+                        />
                     )}
                     {cancelling && (
                         <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3 text-body font-semibold text-ink-secondary">

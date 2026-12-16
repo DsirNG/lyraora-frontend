@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AgentConversationTimeline from "./AgentConversationTimeline";
 
@@ -36,11 +36,25 @@ const baseProps = () => ({
 
 describe("AgentConversationTimeline conversational error replies", () => {
     it("shows saved and live reviews as collapsed rows", () => {
-        render(<AgentConversationTimeline {...baseProps()}
-            timeline={[{ id: 1, role: "assistant", kind: "reflection", content: "saved review" }]}
-            steps={[{ type: "reflection", content: "live review", round: 1 }]}
-        />);
-        expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(2);
+        render(
+            <AgentConversationTimeline
+                {...baseProps()}
+                timeline={[
+                    {
+                        id: 1,
+                        role: "assistant",
+                        kind: "reflection",
+                        content: "saved review",
+                    },
+                ]}
+                steps={[
+                    { type: "reflection", content: "live review", round: 1 },
+                ]}
+            />,
+        );
+        expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(
+            2,
+        );
         expect(screen.queryByText(/saved review|live review/)).toBeNull();
     });
 
@@ -77,20 +91,73 @@ describe("AgentConversationTimeline conversational error replies", () => {
     });
 
     it("replaces thinking with one inline reconnecting indicator", () => {
-        render(<AgentConversationTimeline {...baseProps()} isActive reconnecting />);
-        expect(screen.getByRole("status")).toHaveAccessibleName("blog.agentChat.reconnecting");
+        render(
+            <AgentConversationTimeline
+                {...baseProps()}
+                isActive
+                reconnecting
+            />,
+        );
+        expect(screen.getByRole("status")).toHaveAccessibleName(
+            "blog.agentChat.reconnecting",
+        );
         expect(screen.queryByText("blog.agentChat.thinking")).toBeNull();
     });
 
     it("keeps neutral status indicator for cancelling", () => {
-        render(
-            <AgentConversationTimeline
-                {...baseProps()}
-                cancelling
-            />,
-        );
+        render(<AgentConversationTimeline {...baseProps()} cancelling />);
 
         expect(screen.getByText("blog.agentChat.stopping")).toBeInTheDocument();
         expect(screen.queryByTestId("message-assistant")).toBeNull();
+    });
+
+    it("renders live compacting status without duplicate thinking indicator and expands handoff summary once compacted", () => {
+        const { rerender } = render(
+            <AgentConversationTimeline
+                {...baseProps()}
+                isActive
+                running
+                steps={[
+                    {
+                        type: "compaction",
+                        compactionId: "c1",
+                        status: "running",
+                        archivedMessages: 24,
+                    },
+                ]}
+            />,
+        );
+
+        expect(
+            screen.getByText(/上下文压缩中|Compacting context|compactingCount/),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("blog.agentChat.thinking")).toBeNull();
+
+        rerender(
+            <AgentConversationTimeline
+                {...baseProps()}
+                isActive
+                running
+                steps={[
+                    {
+                        type: "compaction",
+                        compactionId: "c1",
+                        status: "done",
+                        archivedMessages: 24,
+                        beforeTokens: 210000,
+                        afterTokens: 96000,
+                        summary: "【主要目标与意图】\n用户目标：继续创作第三集",
+                    },
+                ]}
+            />,
+        );
+
+        const toggle = screen.getByRole("button", { expanded: false });
+        expect(toggle).toHaveTextContent(
+            /上下文已压缩|Context compacted|compactedContinueCount/,
+        );
+        expect(screen.getByText("210k → 96k")).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.getByText(/继续创作第三集/)).toBeInTheDocument();
     });
 });

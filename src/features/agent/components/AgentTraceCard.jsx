@@ -7,6 +7,7 @@ import {
     ChevronDown,
     ChevronRight,
     Loader2,
+    Minimize2,
     ShieldAlert,
 } from "lucide-react";
 import AgentActivityDuration from "./AgentActivityDuration";
@@ -74,7 +75,9 @@ const CollapsibleCard = ({
                 </span>
             </button>
             {open ? (
-                <div className={`ml-2 mt-1 border-l py-1 pl-4 ${tone || "border-border"}`}>
+                <div
+                    className={`ml-2 mt-1 border-l py-1 pl-4 ${tone || "border-border"}`}
+                >
                     {children}
                 </div>
             ) : null}
@@ -96,43 +99,96 @@ export const AgentTraceCard = ({ trace }) => {
     const { Icon } = status;
     const active = trace.status === "running";
     const web = isWebResearchTool(trace.tool);
-    const audio = trace.tool === "read_audio" || trace.tool === "transcribe_music";
+    const audio =
+        trace.tool === "read_audio" || trace.tool === "transcribe_music";
     const sandbox = trace.tool === "run_python";
     const receipt = trace.result?.result ?? trace.result;
-    const details = sandbox && receipt ? {
-        stage: trace.stage || undefined,
-        errorCode: receipt.errorCode,
-        inspectedImageCount: receipt.inspectedImageCount,
-        expectedCount: receipt.expectedCount,
-        resolvedCount: receipt.resolvedCount,
-        missingCount: receipt.missingCount,
-        fileCount: receipt.fileCount ?? receipt.deliveredFiles?.length,
-        exitCode: receipt.exitCode,
-    } : null;
-    const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
-    const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
-        : audio ? t(`audioTools.${trace.tool}`)
-        : sandbox ? t("codeSandbox.toolName")
-        : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
-    const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
-        value: trace.args?.query || trace.args?.url || "",
-    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.message || trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
-    const sandboxInspectedCount = sandbox && trace.status === "done"
-        ? Number(trace.result?.result?.inspectedImageCount ?? trace.result?.inspectedImageCount ?? 0)
-        : 0;
+    const details =
+        sandbox && receipt
+            ? {
+                  stage: trace.stage || undefined,
+                  errorCode: receipt.errorCode,
+                  inspectedImageCount: receipt.inspectedImageCount,
+                  expectedCount: receipt.expectedCount,
+                  resolvedCount: receipt.resolvedCount,
+                  missingCount: receipt.missingCount,
+                  fileCount:
+                      receipt.fileCount ?? receipt.deliveredFiles?.length,
+                  exitCode: receipt.exitCode,
+              }
+            : null;
+    const presentation =
+        presentationTools.has(trace.tool) ||
+        presentationSupportTools.has(trace.tool);
+    const tool = presentation
+        ? t(`presentation.tools.${trace.tool}`)
+        : web
+          ? t(
+                trace.tool === "search_web"
+                    ? "webResearch.search"
+                    : "webResearch.read",
+            )
+          : audio
+            ? t(`audioTools.${trace.tool}`)
+            : sandbox
+              ? t("codeSandbox.toolName")
+              : CARD_TOOLS[trace.tool]
+                ? t(`agentCards.${CARD_TOOLS[trace.tool]}`)
+                : trace.tool || t("blog.agentChat.unknownTool");
+    const progress = active
+        ? presentation
+            ? t(`presentation.progress.${trace.tool}`)
+            : web
+              ? t(
+                    trace.tool === "search_web"
+                        ? "webResearch.searching"
+                        : "webResearch.reading",
+                    {
+                        value: trace.args?.query || trace.args?.url || "",
+                    },
+                )
+              : audio
+                ? t(`audioTools.progress.${trace.tool}`)
+                : sandbox
+                  ? trace.message ||
+                    trace.args?.purpose ||
+                    t("codeSandbox.running")
+                  : trace.message
+        : "";
+    const sandboxInspectedCount =
+        sandbox && trace.status === "done"
+            ? Number(
+                  trace.result?.result?.inspectedImageCount ??
+                      trace.result?.inspectedImageCount ??
+                      0,
+              )
+            : 0;
     const baseToolLabel = active
         ? t("blog.agentChat.toolUsing", { tool })
         : trace.status === "done"
           ? t("blog.agentChat.toolUsed", { tool })
           : tool;
-    const receiptProgress = sandbox && !active && Number.isInteger(receipt?.resolvedCount) && receipt.resolvedCount >= 0 && Number.isInteger(receipt.expectedCount) && receipt.expectedCount > 0
-        ? t("codeSandbox.receiptProgress", { count: receipt.resolvedCount, total: receipt.expectedCount }) : "";
-    const toolLabel = receiptProgress ? `${tool} · ${receiptProgress}` : sandboxInspectedCount > 0
-        ? `${baseToolLabel} · ${t("codeSandbox.inspectedCount", { count: sandboxInspectedCount })}`
-        : baseToolLabel;
-    const accessibleLabel = active || trace.status === "done"
-        ? toolLabel
-        : `${toolLabel} · ${t(`blog.agentChat.${status.label}`)}`;
+    const receiptProgress =
+        sandbox &&
+        !active &&
+        Number.isInteger(receipt?.resolvedCount) &&
+        receipt.resolvedCount >= 0 &&
+        Number.isInteger(receipt.expectedCount) &&
+        receipt.expectedCount > 0
+            ? t("codeSandbox.receiptProgress", {
+                  count: receipt.resolvedCount,
+                  total: receipt.expectedCount,
+              })
+            : "";
+    const toolLabel = receiptProgress
+        ? `${tool} · ${receiptProgress}`
+        : sandboxInspectedCount > 0
+          ? `${baseToolLabel} · ${t("codeSandbox.inspectedCount", { count: sandboxInspectedCount })}`
+          : baseToolLabel;
+    const accessibleLabel =
+        active || trace.status === "done"
+            ? toolLabel
+            : `${toolLabel} · ${t(`blog.agentChat.${status.label}`)}`;
     const Chevron = open ? ChevronDown : ChevronRight;
 
     return (
@@ -190,11 +246,20 @@ export const AgentTraceCard = ({ trace }) => {
                 <div className="ml-2 mt-1 border-l border-border py-1 pl-4">
                     <DetailSection
                         title={t("blog.agentChat.traceArgs")}
-                        body={formatTracePayload(sandbox ? trace.args?.purpose : trace.args)}
+                        body={formatTracePayload(
+                            sandbox ? trace.args?.purpose : trace.args,
+                        )}
                     />
                     <DetailSection
                         title={t("blog.agentChat.traceOutput")}
-                        body={formatTracePayload(sandbox ? (details && Object.values(details).some(v => v != null) ? details : null) : trace.output || trace.result)}
+                        body={formatTracePayload(
+                            sandbox
+                                ? details &&
+                                  Object.values(details).some((v) => v != null)
+                                    ? details
+                                    : null
+                                : trace.output || trace.result,
+                        )}
                     />
                     <DetailSection
                         title={t("blog.agentChat.traceError")}
@@ -228,6 +293,103 @@ export const SelfCheckCard = ({ content, round }) => {
             <DetailSection
                 title={t("blog.agentChat.traceDetail")}
                 body={content}
+            />
+        </CollapsibleCard>
+    );
+};
+
+const formatCompactTokens = (tokens) => {
+    const num = Number(tokens);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 0 : 1)}k`;
+    return String(Math.round(num));
+};
+
+export const ContextCompactionCard = ({
+    status = "done",
+    continuing = false,
+    summary = "",
+    archivedMessages,
+    beforeTokens,
+    afterTokens,
+    startedAt,
+    durationMs,
+}) => {
+    const { t } = useTranslation();
+    const running = status === "running";
+    const count = Number(archivedMessages);
+    const hasCount = Number.isSafeInteger(count) && count > 0;
+    const label = running
+        ? hasCount
+            ? t("workspace.agent.context.compactingCount", { count })
+            : t("workspace.agent.context.compacting")
+        : continuing
+          ? hasCount
+              ? t("workspace.agent.context.compactedContinueCount", { count })
+              : t("workspace.agent.context.compactedContinue")
+          : hasCount
+            ? t("workspace.agent.context.compactedDoneCount", { count })
+            : t("workspace.agent.context.compactedDone");
+
+    if (running) {
+        return (
+            <div className="my-1 flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-border/80 bg-surface-muted/60 px-3 py-2 text-caption leading-5 text-ink-secondary">
+                <Loader2
+                    className="h-3.5 w-3.5 shrink-0 animate-spin text-accent"
+                    aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate font-medium">
+                    {label}
+                </span>
+                <AgentActivityDuration startedAt={startedAt} active />
+            </div>
+        );
+    }
+
+    const beforeFormatted = formatCompactTokens(beforeTokens);
+    const afterFormatted = formatCompactTokens(afterTokens);
+    const tokenBadge =
+        beforeFormatted &&
+        afterFormatted &&
+        Number(beforeTokens) > Number(afterTokens) ? (
+            <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-micro tabular-nums text-ink-faint">
+                {`${beforeFormatted} → ${afterFormatted}`}
+            </span>
+        ) : null;
+
+    const badge = (
+        <span className="inline-flex shrink-0 items-center gap-2">
+            {tokenBadge}
+            <AgentActivityDuration durationMs={durationMs} />
+        </span>
+    );
+
+    if (!summary) {
+        return (
+            <div className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-caption leading-5 text-ink-muted">
+                <Minimize2
+                    className="h-3.5 w-3.5 shrink-0 text-success"
+                    aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {badge}
+            </div>
+        );
+    }
+
+    return (
+        <CollapsibleCard
+            HeaderIcon={Minimize2}
+            headerTone="text-success"
+            tone="border-accent/25"
+            summary={
+                <span className="font-medium text-ink-secondary">{label}</span>
+            }
+            badge={badge}
+        >
+            <DetailSection
+                title={t("workspace.agent.context.compactedDetail")}
+                body={summary}
             />
         </CollapsibleCard>
     );

@@ -27,11 +27,24 @@ function projectReplay(rows, steps, durations) {
     const reasoning = rows.filter(
         (row) => row.kind === "thought" || row.kind === "reflection",
     );
+    const compactedRows = rows.filter((row) => row.kind === "compaction");
     const answered = rows.some((row) => row.kind === "answer");
     let matched = 0;
+    let matchedCompactions = 0;
     let thought = 0;
     const visibleDurations = [];
     const visible = steps.filter((step) => {
+        if (step.type === "compaction") {
+            if (
+                step.status === "done" &&
+                step.trigger !== "loop" &&
+                matchedCompactions < compactedRows.length
+            ) {
+                matchedCompactions++;
+                return false;
+            }
+            return true;
+        }
         if (step.type === "thought" || step.type === "reflection") {
             const duration =
                 step.type === "thought" ? durations[thought++] : null;

@@ -820,7 +820,10 @@ describe("useAgentConversation approvals", () => {
                 "42",
                 undefined,
                 expect.any(Function),
-                expect.objectContaining({ _silent: true, params: { runVersion: "3" } }),
+                expect.objectContaining({
+                    _silent: true,
+                    params: { runVersion: "3" },
+                }),
             ),
         );
         expect(result.current.running).toBe(true);
@@ -958,10 +961,13 @@ describe("useAgentConversation cancellation state", () => {
             await cancelRequest;
         });
         expect(result.current.cancelling).toBe(true);
-        const sent = agentConversationService.sendMessageStream.mock.calls[0][4];
+        const sent =
+            agentConversationService.sendMessageStream.mock.calls[0][4];
         expect(sent.clientTurnId).toEqual(expect.any(String));
         expect(agentConversationService.cancel).toHaveBeenCalledWith(
-            "42", { clientTurnId: sent.clientTurnId }, expect.any(Object),
+            "42",
+            { clientTurnId: sent.clientTurnId },
+            expect.any(Object),
         );
 
         await act(async () => {
@@ -1015,96 +1021,221 @@ it("keeps existing messages and an active stream when the UI language changes", 
 
 describe("approval snapshot reconciliation", () => {
     it("removes optimistic user messages and running traces after the durable approval snapshot", async () => {
-        const { useAgentConversation } = await import("./useAgentConversation.js");
-        const shell = { conversation: { id: 42, status: "ready", runVersion: 0 }, messages: [] };
+        const { useAgentConversation } =
+            await import("./useAgentConversation.js");
+        const shell = {
+            conversation: { id: 42, status: "ready", runVersion: 0 },
+            messages: [],
+        };
         let listener;
         let finish;
         agentConversationService.create.mockResolvedValue(shell);
         agentConversationService.get.mockResolvedValue(shell);
-        agentConversationService.listApprovals.mockResolvedValue([{ id: 9, status: "PENDING", toolName: "activate_plan_series" }]);
-        agentConversationService.sendMessageStream.mockImplementation((_id, _text, _files, onEvent) => {
-            listener = onEvent;
-            return new Promise(resolve => { finish = resolve; });
+        agentConversationService.listApprovals.mockResolvedValue([
+            { id: 9, status: "PENDING", toolName: "activate_plan_series" },
+        ]);
+        agentConversationService.sendMessageStream.mockImplementation(
+            (_id, _text, _files, onEvent) => {
+                listener = onEvent;
+                return new Promise((resolve) => {
+                    finish = resolve;
+                });
+            },
+        );
+        const { result, rerender } = renderHook(
+            ({ conversationId }) => useAgentConversation({ conversationId }),
+            { initialProps: { conversationId: null } },
+        );
+        await act(async () => {
+            await result.current.createConversation("Activate the series");
         });
-        const { result, rerender } = renderHook(({ conversationId }) => useAgentConversation({ conversationId }), { initialProps: { conversationId: null } });
-        await act(async () => { await result.current.createConversation("Activate the series"); });
         rerender({ conversationId: "42" });
         await waitFor(() => expect(typeof listener).toBe("function"));
         await act(async () => {
             listener({ id: 1, event: "started", data: { runVersion: 1 } });
-            listener({ id: 2, event: "tool_start", data: { tool: "activate_plan_series", invocationId: "approval-tool" } });
+            listener({
+                id: 2,
+                event: "tool_start",
+                data: {
+                    tool: "activate_plan_series",
+                    invocationId: "approval-tool",
+                },
+            });
         });
-        expect(result.current.liveSteps.some(step => step.type === "tool")).toBe(true);
-        agentConversationService.get.mockResolvedValue({ conversation: { id: 42, status: "awaiting_approval", runVersion: 1 }, messages: [{ id: 11, role: "user", content: "Activate the series" }] });
+        expect(
+            result.current.liveSteps.some((step) => step.type === "tool"),
+        ).toBe(true);
+        agentConversationService.get.mockResolvedValue({
+            conversation: {
+                id: 42,
+                status: "awaiting_approval",
+                runVersion: 1,
+            },
+            messages: [
+                { id: 11, role: "user", content: "Activate the series" },
+            ],
+        });
         await act(async () => {
-            listener({ id: 3, event: "approval_required", data: { approvalId: 9, tool: "activate_plan_series" } });
+            listener({
+                id: 3,
+                event: "approval_required",
+                data: { approvalId: 9, tool: "activate_plan_series" },
+            });
             finish();
         });
-        await waitFor(() => expect(result.current.conversation.status).toBe("awaiting_approval"));
-        await waitFor(() => expect(result.current.liveSteps.filter(step => ["user", "tool", "tool_delta"].includes(step.type))).toEqual([]));
-        expect(result.current.messages.filter(message => message.role === "user")).toHaveLength(1);
+        await waitFor(() =>
+            expect(result.current.conversation.status).toBe(
+                "awaiting_approval",
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                result.current.liveSteps.filter((step) =>
+                    ["user", "tool", "tool_delta"].includes(step.type),
+                ),
+            ).toEqual([]),
+        );
+        expect(
+            result.current.messages.filter(
+                (message) => message.role === "user",
+            ),
+        ).toHaveLength(1);
         expect(result.current.running).toBe(false);
     });
 });
 
-
 describe("durable turn identity", () => {
     it("stops the acknowledged version rather than the last loaded version", async () => {
-        const { useAgentConversation } = await import("./useAgentConversation.js");
-        const ready = { conversation: { id: 42, status: "ready", runVersion: 5 }, messages: [] };
+        const { useAgentConversation } =
+            await import("./useAgentConversation.js");
+        const ready = {
+            conversation: { id: 42, status: "ready", runVersion: 5 },
+            messages: [],
+        };
         agentConversationService.get.mockResolvedValue(ready);
         let finish;
-        agentConversationService.sendMessageStream.mockImplementationOnce((_id, _text, _files, emit) => {
-            emit({ event: "accepted", data: { runVersion: 6 } });
-            return new Promise(resolve => { finish = resolve; });
+        agentConversationService.sendMessageStream.mockImplementationOnce(
+            (_id, _text, _files, emit) => {
+                emit({ event: "accepted", data: { runVersion: 6 } });
+                return new Promise((resolve) => {
+                    finish = resolve;
+                });
+            },
+        );
+        agentConversationService.cancel.mockResolvedValueOnce({
+            id: 42,
+            status: "ready",
+            runVersion: 6,
         });
-        agentConversationService.cancel.mockResolvedValueOnce({ id: 42, status: "ready", runVersion: 6 });
-        const { result } = renderHook(() => useAgentConversation({ conversationId: "42" }));
+        const { result } = renderHook(() =>
+            useAgentConversation({ conversationId: "42" }),
+        );
         await waitFor(() => expect(result.current.loading).toBe(false));
         let sending;
-        act(() => { sending = result.current.sendMessage("run"); });
-        await act(async () => { await result.current.cancelTurn(); });
-        expect(agentConversationService.cancel).toHaveBeenCalledWith("42", { runVersion: 6 }, expect.any(Object));
-        await act(async () => { finish(); await sending; });
+        act(() => {
+            sending = result.current.sendMessage("run");
+        });
+        await act(async () => {
+            await result.current.cancelTurn();
+        });
+        expect(agentConversationService.cancel).toHaveBeenCalledWith(
+            "42",
+            { runVersion: 6 },
+            expect.any(Object),
+        );
+        await act(async () => {
+            finish();
+            await sending;
+        });
     });
 
     it("retries a stop that overtook the submit only on that stream's acknowledgement", async () => {
-        const { useAgentConversation } = await import("./useAgentConversation.js");
-        agentConversationService.get.mockResolvedValue({ conversation: { id: 42, status: "ready", runVersion: 2 }, messages: [] });
-        let finish, emit;
-        agentConversationService.sendMessageStream.mockImplementationOnce((_id, _text, _files, listener) => {
-            emit = listener;
-            return new Promise(resolve => { finish = resolve; });
+        const { useAgentConversation } =
+            await import("./useAgentConversation.js");
+        agentConversationService.get.mockResolvedValue({
+            conversation: { id: 42, status: "ready", runVersion: 2 },
+            messages: [],
         });
-        agentConversationService.cancel.mockRejectedValueOnce({ status: 409 }).mockResolvedValueOnce({ id: 42, status: "ready", runVersion: 3 });
-        const { result } = renderHook(() => useAgentConversation({ conversationId: "42" }));
+        let finish, emit;
+        agentConversationService.sendMessageStream.mockImplementationOnce(
+            (_id, _text, _files, listener) => {
+                emit = listener;
+                return new Promise((resolve) => {
+                    finish = resolve;
+                });
+            },
+        );
+        agentConversationService.cancel
+            .mockRejectedValueOnce({ status: 409 })
+            .mockResolvedValueOnce({ id: 42, status: "ready", runVersion: 3 });
+        const { result } = renderHook(() =>
+            useAgentConversation({ conversationId: "42" }),
+        );
         await waitFor(() => expect(result.current.loading).toBe(false));
         let sending, stopping;
-        act(() => { sending = result.current.sendMessage("run"); stopping = result.current.cancelTurn(); });
-        const { clientTurnId } = agentConversationService.sendMessageStream.mock.calls[0][4];
+        act(() => {
+            sending = result.current.sendMessage("run");
+            stopping = result.current.cancelTurn();
+        });
+        const { clientTurnId } =
+            agentConversationService.sendMessageStream.mock.calls[0][4];
         expect(agentConversationService.cancel).toHaveBeenCalledTimes(1);
-        await act(async () => { emit({ event: "accepted", data: { runVersion: 3 } }); await stopping; });
-        expect(agentConversationService.cancel).toHaveBeenLastCalledWith("42", { clientTurnId, runVersion: 3 }, expect.any(Object));
-        await act(async () => { finish(); await sending; });
+        await act(async () => {
+            emit({ event: "accepted", data: { runVersion: 3 } });
+            await stopping;
+        });
+        expect(agentConversationService.cancel).toHaveBeenLastCalledWith(
+            "42",
+            { clientTurnId, runVersion: 3 },
+            expect.any(Object),
+        );
+        await act(async () => {
+            finish();
+            await sending;
+        });
     });
 
     it("never rewrites the original on a 402 and reuses the fork on retry", async () => {
-        const { useAgentConversation } = await import("./useAgentConversation.js");
-        const original = { conversation: { id: 42, status: "ready", runVersion: 3 }, messages: [{ id: 12, role: "user", content: "original" }] };
+        const { useAgentConversation } =
+            await import("./useAgentConversation.js");
+        const original = {
+            conversation: { id: 42, status: "ready", runVersion: 3 },
+            messages: [{ id: 12, role: "user", content: "original" }],
+        };
         agentConversationService.get.mockResolvedValue(original);
-        agentConversationService.fork.mockResolvedValue({ conversation: { id: 88, status: "ready" } });
-        agentConversationService.sendMessageStream.mockRejectedValueOnce(Object.assign(new Error("unavailable"), { status: 402 }))
-            .mockImplementationOnce(async (_id, _text, _files, emit) => emit({ event: "accepted", data: { runVersion: 4 } }));
-        const { result } = renderHook(() => useAgentConversation({ conversationId: "42" }));
+        agentConversationService.fork.mockResolvedValue({
+            conversation: { id: 88, status: "ready" },
+        });
+        agentConversationService.sendMessageStream
+            .mockRejectedValueOnce(
+                Object.assign(new Error("unavailable"), { status: 402 }),
+            )
+            .mockImplementationOnce(async (_id, _text, _files, emit) =>
+                emit({ event: "accepted", data: { runVersion: 4 } }),
+            );
+        const { result } = renderHook(() =>
+            useAgentConversation({ conversationId: "42" }),
+        );
         await waitFor(() => expect(result.current.loading).toBe(false));
-        await act(async () => { await expect(result.current.forkConversation(12, "edit", [])).rejects.toMatchObject({ status: 402 }); });
+        await act(async () => {
+            await expect(
+                result.current.forkConversation(12, "edit", []),
+            ).rejects.toMatchObject({ status: 402 });
+        });
         expect(result.current.conversation.id).toBe(42);
         expect(result.current.messages[0].content).toBe("original");
-        await act(async () => { expect(await result.current.forkConversation(12, "edit", [])).toBe(88); });
+        await act(async () => {
+            expect(await result.current.forkConversation(12, "edit", [])).toBe(
+                88,
+            );
+        });
         const key = agentConversationService.fork.mock.calls[0][2];
         expect(agentConversationService.fork.mock.calls[1][2]).toBe(key);
-        expect(agentConversationService.sendMessageStream).toHaveBeenCalledTimes(2);
-        for (const call of agentConversationService.sendMessageStream.mock.calls) {
+        expect(
+            agentConversationService.sendMessageStream,
+        ).toHaveBeenCalledTimes(2);
+        for (const call of agentConversationService.sendMessageStream.mock
+            .calls) {
             expect(call[0]).toBe(88);
             expect(call[4].clientTurnId).toBe(key);
         }
@@ -1114,16 +1245,167 @@ describe("durable turn identity", () => {
 it("discards a slow project draft response after switching folders before the first send", async () => {
     const { useAgentConversation } = await import("./useAgentConversation.js");
     let resolve;
-    agentConversationService.create.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-    const { result, rerender } = renderHook(projectId => useAgentConversation({ conversationId: null, projectId }), { initialProps: 11 });
+    agentConversationService.create.mockImplementationOnce(
+        () =>
+            new Promise((done) => {
+                resolve = done;
+            }),
+    );
+    const { result, rerender } = renderHook(
+        (projectId) =>
+            useAgentConversation({ conversationId: null, projectId }),
+        { initialProps: 11 },
+    );
     let pending;
-    act(() => { pending = result.current.createConversation("first"); });
-    expect(agentConversationService.create).toHaveBeenCalledWith("first", expect.objectContaining({ projectId: 11, requestId: expect.any(String) }));
+    act(() => {
+        pending = result.current.createConversation("first");
+    });
+    expect(agentConversationService.create).toHaveBeenCalledWith(
+        "first",
+        expect.objectContaining({
+            projectId: 11,
+            requestId: expect.any(String),
+        }),
+    );
     rerender(12);
     await act(async () => {
-        resolve({conversation:{id:8,projectId:11},messages:[]});
+        resolve({ conversation: { id: 8, projectId: 11 }, messages: [] });
         expect(await pending).toBeNull();
     });
     expect(result.current.liveSteps).toEqual([]);
     expect(agentConversationService.sendMessageStream).not.toHaveBeenCalled();
+});
+
+it("streams compaction_start into compaction_end before continuing answer output and deduplicates durable compaction rows on replay", async () => {
+    const { useAgentConversation } = await import("./useAgentConversation.js");
+    agentConversationService.get.mockResolvedValueOnce({
+        conversation: { id: 42, status: "ready", runVersion: 18 },
+        messages: [],
+    });
+    let emit, finishStream;
+    agentConversationService.sendMessageStream.mockImplementationOnce(
+        (_id, _text, _files, listener) => {
+            emit = listener;
+            return new Promise((resolve) => {
+                finishStream = resolve;
+            });
+        },
+    );
+
+    const { result } = renderHook(() =>
+        useAgentConversation({ conversationId: "42" }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let pendingSend;
+    act(() => {
+        pendingSend = result.current.sendMessage("继续第19轮");
+    });
+
+    await act(async () => {
+        emit({ id: 1, event: "accepted", data: { runVersion: 19 } });
+        emit({ id: 2, event: "started", data: { runVersion: 19 } });
+        emit({
+            id: 3,
+            event: "compaction_start",
+            data: {
+                compactionId: "compact-19-turn",
+                trigger: "turn",
+                beforeMessages: 38,
+                archivedMessages: 22,
+                beforeTokens: 64000,
+            },
+        });
+    });
+
+    expect(result.current.liveSteps).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                type: "compaction",
+                compactionId: "compact-19-turn",
+                status: "running",
+                archivedMessages: 22,
+            }),
+        ]),
+    );
+
+    await act(async () => {
+        emit({
+            id: 4,
+            event: "compaction_end",
+            data: {
+                compactionId: "compact-19-turn",
+                trigger: "turn",
+                mode: "semantic",
+                archivedMessages: 22,
+                beforeTokens: 64000,
+                afterTokens: 18000,
+                summary: "【主要目标与意图】\n用户目标：继续推进项目",
+                elapsedMs: 1200,
+            },
+        });
+        emit({
+            id: 5,
+            event: "answer",
+            data: "压缩完成，继续处理第19轮内容。",
+        });
+    });
+
+    expect(result.current.liveSteps).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                type: "compaction",
+                compactionId: "compact-19-turn",
+                status: "done",
+                afterTokens: 18000,
+                summary: "【主要目标与意图】\n用户目标：继续推进项目",
+            }),
+            expect.objectContaining({
+                type: "answer",
+                content: "压缩完成，继续处理第19轮内容。",
+            }),
+        ]),
+    );
+
+    agentConversationService.get.mockResolvedValueOnce({
+        conversation: { id: 42, status: "ready", runVersion: 19 },
+        messages: [
+            {
+                id: 101,
+                runVersion: 19,
+                role: "user",
+                kind: "message",
+                content: "继续第19轮",
+            },
+            {
+                id: 102,
+                runVersion: 19,
+                role: "assistant",
+                kind: "compaction",
+                content: "【主要目标与意图】\n用户目标：继续推进项目",
+                compactionMeta: {
+                    archivedMessages: 22,
+                    beforeTokens: 64000,
+                    afterTokens: 18000,
+                },
+            },
+            {
+                id: 103,
+                runVersion: 19,
+                role: "assistant",
+                kind: "answer",
+                content: "压缩完成，继续处理第19轮内容。",
+            },
+        ],
+    });
+
+    await act(async () => {
+        finishStream();
+        await pendingSend;
+    });
+
+    expect(result.current.liveSteps).toEqual([]);
+    expect(result.current.messages.some((m) => m.kind === "compaction")).toBe(
+        true,
+    );
 });

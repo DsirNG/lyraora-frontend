@@ -44,7 +44,12 @@ import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
 import ProjectKnowledgePanel from "../components/ProjectKnowledgePanel";
 import { ProjectKnowledgeOpenerContext } from "../components/projectKnowledgeTree";
 import { conversationImages } from "../components/conversationImages";
-import { GalleryEntry, AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
+import {
+    GalleryEntry,
+    AgentImagePreviewProvider,
+    AgentImagePreviewPanel,
+    useAgentImagePreview,
+} from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -67,7 +72,10 @@ const readStoredSidePanelWidth = () => {
         if (!raw) return null;
         const parsed = Number(raw);
         if (!Number.isFinite(parsed)) return null;
-        return Math.min(MAX_SIDE_PANEL_PCT, Math.max(MIN_SIDE_PANEL_PCT, parsed));
+        return Math.min(
+            MAX_SIDE_PANEL_PCT,
+            Math.max(MIN_SIDE_PANEL_PCT, parsed),
+        );
     } catch {
         return null;
     }
@@ -88,7 +96,16 @@ const clampSidePanelWidth = (pct, containerWidth) => {
 };
 
 const WorkspaceAgentChatContent = () => {
-    const { image, file, artifact: previewArtifact, post: previewPost, openPost, openFile, openImage, openArtifact } = useAgentImagePreview();
+    const {
+        image,
+        file,
+        artifact: previewArtifact,
+        post: previewPost,
+        openPost,
+        openFile,
+        openImage,
+        openArtifact,
+    } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -141,7 +158,9 @@ const WorkspaceAgentChatContent = () => {
     const editVersion = useRef(null);
     const [editPending, setEditPending] = useState(false);
     const [editingText, setEditingText] = useState("");
-    const [sidePanelWidth, setSidePanelWidth] = useState(readStoredSidePanelWidth);
+    const [sidePanelWidth, setSidePanelWidth] = useState(
+        readStoredSidePanelWidth,
+    );
     const [resizingSplit, setResizingSplit] = useState(false);
 
     const splitContainerRef = useRef(null);
@@ -166,7 +185,9 @@ const WorkspaceAgentChatContent = () => {
     const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
     const handleScrollPositionChange = useCallback((nearBottom) => {
-        setShowScrollToBottom((prev) => (prev === !nearBottom ? prev : !nearBottom));
+        setShowScrollToBottom((prev) =>
+            prev === !nearBottom ? prev : !nearBottom,
+        );
     }, []);
 
     const handleScrollToBottom = useCallback(() => {
@@ -213,8 +234,7 @@ const WorkspaceAgentChatContent = () => {
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
         : !conversation?.id;
-    const visibleMessages = useMemo(() => conversationMatchesRoute
-        ? messages.filter(message => message.kind !== "compaction") : EMPTY_ITEMS, [conversationMatchesRoute, messages]);
+    const visibleMessages = conversationMatchesRoute ? messages : EMPTY_ITEMS;
     const visibleWorkspaceResults = conversationMatchesRoute
         ? workspaceResults
         : EMPTY_ITEMS;
@@ -230,13 +250,23 @@ const WorkspaceAgentChatContent = () => {
     const visibleReconnecting = conversationMatchesRoute && reconnecting;
     const restoredFailure = useRef(null);
     useEffect(() => {
-        if (!failedSubmission || failedSubmission.id !== String(conversationId) ||
-            restoredFailure.current === failedSubmission) return;
+        if (
+            !failedSubmission ||
+            failedSubmission.id !== String(conversationId) ||
+            restoredFailure.current === failedSubmission
+        )
+            return;
         restoredFailure.current = failedSubmission;
         if (input || attachmentItems.length) return;
         setInput(failedSubmission.content);
         restoreAttachments(failedSubmission.attachments);
-    }, [failedSubmission, conversationId, input, attachmentItems, restoreAttachments]);
+    }, [
+        failedSubmission,
+        conversationId,
+        input,
+        attachmentItems,
+        restoreAttachments,
+    ]);
 
     const visibleErrorMessage = conversationMatchesRoute ? errorMessage : null;
     const visibleCancelling = conversationMatchesRoute && cancelling;
@@ -244,10 +274,21 @@ const WorkspaceAgentChatContent = () => {
         conversationMatchesRoute &&
         (running || conversation?.status === "running");
     const awaitingApproval =
-        conversationMatchesRoute && conversation?.status === "awaiting_approval";
-    const locked = isActive || awaitingApproval || creating || pageLoading || conversation?.status === "load_failed";
+        conversationMatchesRoute &&
+        conversation?.status === "awaiting_approval";
+    const locked =
+        isActive ||
+        awaitingApproval ||
+        creating ||
+        pageLoading ||
+        conversation?.status === "load_failed";
     const outputs = useMemo(
-        () => workspaceOutputs(visibleMessages, visibleWorkspaceResults, visibleLiveSteps),
+        () =>
+            workspaceOutputs(
+                visibleMessages,
+                visibleWorkspaceResults,
+                visibleLiveSteps,
+            ),
         [visibleMessages, visibleWorkspaceResults, visibleLiveSteps],
     );
     const blogTaskId =
@@ -272,21 +313,24 @@ const WorkspaceAgentChatContent = () => {
         setEditPending(false);
         setEditingMessageId(null);
         setEditingText("");
-        setSearchParams((current) => {
-            if (
-                !current.has("blogTaskId") &&
-                !current.has("closedTaskId") &&
-                !current.has("draftPostId") &&
-                !current.has("presentation")
-            )
-                return current;
-            const next = new URLSearchParams(current);
-            next.delete("blogTaskId");
-            next.delete("closedTaskId");
-            next.delete("draftPostId");
-            next.delete("presentation");
-            return next;
-        }, { replace: true });
+        setSearchParams(
+            (current) => {
+                if (
+                    !current.has("blogTaskId") &&
+                    !current.has("closedTaskId") &&
+                    !current.has("draftPostId") &&
+                    !current.has("presentation")
+                )
+                    return current;
+                const next = new URLSearchParams(current);
+                next.delete("blogTaskId");
+                next.delete("closedTaskId");
+                next.delete("draftPostId");
+                next.delete("presentation");
+                return next;
+            },
+            { replace: true },
+        );
     }, [conversationId, setSearchParams]);
     const contextFiles = useMemo(() => {
         const files = new Map();
@@ -352,7 +396,10 @@ const WorkspaceAgentChatContent = () => {
         [visibleMessages],
     );
 
-    const gallery = useMemo(() => conversationImages(timeline, steps), [timeline, steps]);
+    const gallery = useMemo(
+        () => conversationImages(timeline, steps),
+        [timeline, steps],
+    );
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
     const activeImageGeneration = useMemo(
         () => getActiveImageGeneration(steps),
@@ -379,13 +426,24 @@ const WorkspaceAgentChatContent = () => {
             });
     }, [visibleApprovals, visibleMessages, steps]);
 
-    const showingTimeline = pageLoading || Boolean(visibleMessages.length || steps.length || visibleApprovals.length || visibleErrorMessage);
+    const showingTimeline =
+        pageLoading ||
+        Boolean(
+            visibleMessages.length ||
+            steps.length ||
+            visibleApprovals.length ||
+            visibleErrorMessage,
+        );
     // Images and file previews can resize after the message commit.
     useEffect(() => {
         const content = chatEndRef.current?.parentElement;
         if (!content || typeof ResizeObserver === "undefined") return;
         const observer = new ResizeObserver(() => {
-            if (stickToBottomRef.current) chatEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+            if (stickToBottomRef.current)
+                chatEndRef.current?.scrollIntoView({
+                    block: "end",
+                    behavior: "auto",
+                });
         });
         observer.observe(content);
         return () => observer.disconnect();
@@ -399,7 +457,6 @@ const WorkspaceAgentChatContent = () => {
             stickToBottomRef.current = true;
             setShowScrollToBottom(false);
 
-
             if (!conversationId) {
                 try {
                     const detail = await createConversation(
@@ -410,7 +467,7 @@ const WorkspaceAgentChatContent = () => {
                     navigate(`/app/${detail.conversation.id}`, {
                         replace: true,
                     });
-                    setInput((current) => current === text ? "" : current);
+                    setInput((current) => (current === text ? "" : current));
                     clearAttachments(selectedAttachments);
                 } catch (error) {
                     toast.error(
@@ -419,20 +476,27 @@ const WorkspaceAgentChatContent = () => {
                 }
                 return;
             }
-            setInput(current => current === text ? "" : current);
+            setInput((current) => (current === text ? "" : current));
             clearAttachments(selectedAttachments);
             // A new user turn owns a new result surface. Do not keep the previous
             // generated-article panel visible while this turn is running.
-            setSearchParams((current) => {
-                if (!current.has("blogTaskId") && !current.has("draftPostId") && !current.has("closedTaskId")) {
-                    return current;
-                }
-                const next = new URLSearchParams(current);
-                next.delete("blogTaskId");
-                next.delete("draftPostId");
-                next.delete("closedTaskId");
-                return next;
-            }, { replace: true });
+            setSearchParams(
+                (current) => {
+                    if (
+                        !current.has("blogTaskId") &&
+                        !current.has("draftPostId") &&
+                        !current.has("closedTaskId")
+                    ) {
+                        return current;
+                    }
+                    const next = new URLSearchParams(current);
+                    next.delete("blogTaskId");
+                    next.delete("draftPostId");
+                    next.delete("closedTaskId");
+                    return next;
+                },
+                { replace: true },
+            );
             await sendMessage(trimmed, { attachments: selectedAttachments });
         },
         [
@@ -447,48 +511,86 @@ const WorkspaceAgentChatContent = () => {
         ],
     );
 
-    const handleEditMessage = useCallback((id, content) => {
-        editVersion.current = conversation?.runVersion;
-        setEditingMessageId(id);
-        setEditingText(content || "");
-    }, [conversation?.runVersion]);
+    const handleEditMessage = useCallback(
+        (id, content) => {
+            editVersion.current = conversation?.runVersion;
+            setEditingMessageId(id);
+            setEditingText(content || "");
+        },
+        [conversation?.runVersion],
+    );
 
-    const handleSubmitEdit = useCallback(async (confirmed = false) => {
-        const text = editingText.trim();
-        if (!text || locked || editPending) return;
-        const index = visibleMessages.findIndex(message => String(message.id) === String(editingMessageId));
-        const original = visibleMessages[index];
-        const version = editVersion.current;
-        if (!original || !Number.isSafeInteger(version) || version !== conversation?.runVersion) {
+    const handleSubmitEdit = useCallback(
+        async (confirmed = false) => {
+            const text = editingText.trim();
+            if (!text || locked || editPending) return;
+            const index = visibleMessages.findIndex(
+                (message) => String(message.id) === String(editingMessageId),
+            );
+            const original = visibleMessages[index];
+            const version = editVersion.current;
+            if (
+                !original ||
+                !Number.isSafeInteger(version) ||
+                version !== conversation?.runVersion
+            ) {
+                setConfirmEdit(false);
+                toast.error(t("blog.agentChat.editStale"));
+                return;
+            }
+            const hasLaterMessages = visibleMessages
+                .slice(index + 1)
+                .some((message) => message.kind !== "compaction");
+            if (
+                confirmed !== true &&
+                (hasLaterMessages ||
+                    visibleWorkspaceResults.some(
+                        (item) => item.runVersion >= original.runVersion,
+                    ))
+            ) {
+                setConfirmEdit(true);
+                return;
+            }
             setConfirmEdit(false);
-            toast.error(t("blog.agentChat.editStale"));
-            return;
-        }
-        if (confirmed !== true && (index < visibleMessages.length - 1 || visibleWorkspaceResults.some(item => item.runVersion >= original.runVersion))) {
-            setConfirmEdit(true);
-            return;
-        }
-        setConfirmEdit(false);
-        setEditPending(true);
-        const accepted = () => {
-            if (routeConversationRef.current !== conversationId) return;
-            stickToBottomRef.current = true;
-            setEditingMessageId(null);
-            setEditingText("");
-            setEditPending(false);
-        };
-        try {
-            await sendMessage(text, {
-                edit: { messageId: Number(original.id), version, anchorVersion: original.runVersion },
-                attachments: original.attachments || [],
-                onEditAccepted: accepted,
-            });
-        } catch (error) {
-            toast.error(error.message || t("blog.agentChat.sendFailed"));
-        } finally {
-            if (routeConversationRef.current === conversationId) setEditPending(false);
-        }
-    }, [conversationId, conversation?.runVersion, editPending, editingText, editingMessageId, visibleMessages, visibleWorkspaceResults, locked, sendMessage, t, toast]);
+            setEditPending(true);
+            const accepted = () => {
+                if (routeConversationRef.current !== conversationId) return;
+                stickToBottomRef.current = true;
+                setEditingMessageId(null);
+                setEditingText("");
+                setEditPending(false);
+            };
+            try {
+                await sendMessage(text, {
+                    edit: {
+                        messageId: Number(original.id),
+                        version,
+                        anchorVersion: original.runVersion,
+                    },
+                    attachments: original.attachments || [],
+                    onEditAccepted: accepted,
+                });
+            } catch (error) {
+                toast.error(error.message || t("blog.agentChat.sendFailed"));
+            } finally {
+                if (routeConversationRef.current === conversationId)
+                    setEditPending(false);
+            }
+        },
+        [
+            conversationId,
+            conversation?.runVersion,
+            editPending,
+            editingText,
+            editingMessageId,
+            visibleMessages,
+            visibleWorkspaceResults,
+            locked,
+            sendMessage,
+            t,
+            toast,
+        ],
+    );
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -498,20 +600,49 @@ const WorkspaceAgentChatContent = () => {
     const handleRegenerateMessage = useCallback(
         (answerId) => {
             if (locked) return;
-            const index = answerId == null ? visibleMessages.length
-                : visibleMessages.findIndex(message => message.id === answerId);
+            const index =
+                answerId == null
+                    ? visibleMessages.length
+                    : visibleMessages.findIndex(
+                          (message) => message.id === answerId,
+                      );
             if (index < 0) return;
-            const retry = answerId == null && failedSubmission?.id === String(conversationId) ? failedSubmission : null;
-            const question = retry || visibleMessages.slice(0, index).findLast(message => message.role === "user");
+            const retry =
+                answerId == null &&
+                failedSubmission?.id === String(conversationId)
+                    ? failedSubmission
+                    : null;
+            const question =
+                retry ||
+                visibleMessages
+                    .slice(0, index)
+                    .findLast((message) => message.role === "user");
             if (!question?.content) return;
-            if (retry && input === retry.content && attachments.length === retry.attachments.length &&
-                attachments.every((file, i) => file.url === retry.attachments[i].url)) {
+            if (
+                retry &&
+                input === retry.content &&
+                attachments.length === retry.attachments.length &&
+                attachments.every(
+                    (file, i) => file.url === retry.attachments[i].url,
+                )
+            ) {
                 void submitText(input, attachments);
             } else {
-                void sendMessage(question.content, { attachments: question.attachments || [] });
+                void sendMessage(question.content, {
+                    attachments: question.attachments || [],
+                });
             }
         },
-        [locked, visibleMessages, failedSubmission, conversationId, input, attachments, submitText, sendMessage],
+        [
+            locked,
+            visibleMessages,
+            failedSubmission,
+            conversationId,
+            input,
+            attachments,
+            submitText,
+            sendMessage,
+        ],
     );
 
     const handleSubmit = async () => {
@@ -604,29 +735,29 @@ const WorkspaceAgentChatContent = () => {
     );
     const hasProjectKnowledgePanel = Boolean(
         projectKnowledge &&
-            !image &&
-            !file &&
-            !previewArtifact &&
-            !previewPost &&
-            !hasPresentationPanel,
+        !image &&
+        !file &&
+        !previewArtifact &&
+        !previewPost &&
+        !hasPresentationPanel,
     );
     const hasArticlePanel = Boolean(
         blogTaskId &&
-            !image &&
-            !file &&
-            !previewArtifact &&
-            !previewPost &&
-            !hasProjectKnowledgePanel &&
-            !searchParams.has("presentation"),
+        !image &&
+        !file &&
+        !previewArtifact &&
+        !previewPost &&
+        !hasProjectKnowledgePanel &&
+        !searchParams.has("presentation"),
     );
     const hasSidePanel = Boolean(
         previewArtifact ||
-            previewPost ||
-            file ||
-            image ||
-            hasPresentationPanel ||
-            hasProjectKnowledgePanel ||
-            hasArticlePanel,
+        previewPost ||
+        file ||
+        image ||
+        hasPresentationPanel ||
+        hasProjectKnowledgePanel ||
+        hasArticlePanel,
     );
 
     const persistSidePanelWidth = useCallback((nextWidth) => {
@@ -703,8 +834,7 @@ const WorkspaceAgentChatContent = () => {
         (event) => {
             const containerWidth =
                 splitContainerRef.current?.getBoundingClientRect().width || 0;
-            const current =
-                sidePanelWidth ?? (hasArticlePanel ? 48 : 60);
+            const current = sidePanelWidth ?? (hasArticlePanel ? 48 : 60);
             if (event.key === "ArrowLeft") {
                 event.preventDefault();
                 setSidePanelWidth(
@@ -757,358 +887,50 @@ const WorkspaceAgentChatContent = () => {
                 confirmText={t("blog.agentChat.editConfirmSend")}
             />
             {/* Main Chat Content Area */}
-            <ProjectKnowledgeOpenerContext.Provider value={openProjectKnowledge ? handleOpenProjectKnowledgeFromChat : null}>
-            <GallerySources.Provider value={gallery.images}><main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-                {workspaceView === "chat" && gallery.images.length > 0 && <GalleryEntry images={gallery.images} />}
-                {workspaceView !== "chat" ? (
-                    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
-                        <span className="text-caption font-medium text-ink-muted">
-                            {workspaceView === "writing"
-                                ? t("workspace.agent.nav.writing")
-                                : workspaceView === "documents"
-                                  ? t("workspace.agent.nav.documents")
-                                  : workspaceView === "memory"
-                                    ? t("workspace.agent.nav.memory")
-                                    : t("workspace.agent.workspaceTitle")}
-                        </span>
-                    </header>
-                ) : null}
-
-                {["writing", "documents", "memory"].includes(workspaceView) ? (
-                    <>
-                        <WorkspaceAgentLibraryView
-                            view={workspaceView}
-                            files={contextFiles}
-                            memories={outputs.memories}
-                            locked={locked}
-                            fileInputRef={fileInputRef}
-                            onChoosePrompt={chooseWorkspacePrompt}
-                            onOpenFile={setFilePreview}
-                            onAskFile={askAboutFile}
-                            onCorrectMemory={(memory) =>
-                                chooseWorkspacePrompt(
-                                    t("workspace.agent.correctMemoryPrompt", {
-                                        key: memory.memoryKey,
-                                        content: memory.content,
-                                    }),
-                                )
-                            }
-                            onDeleteMemory={deleteMemory}
-                            onRecallMemory={() =>
-                                chooseWorkspacePrompt(
-                                    t("workspace.agent.nav.recallMemoryPrompt"),
-                                )
-                            }
-                        />
-                        <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
-                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
-                                <AgentComposer
-                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
-                                    input={input}
-                                    attachments={attachments}
-                                    attachmentItems={attachmentItems}
-                                    locked={locked}
-                                    uploadingAttachments={uploadingAttachments}
-                                    canSend={canSend}
-                                    isActive={isActive}
-                                    isCancelling={visibleCancelling}
-                                    fileInputRef={fileInputRef}
-                                    textareaRef={textareaRef}
-                                    onInputChange={setInput}
-                                    onFilesSelected={handleFilesSelected}
-                                    onRemoveAttachment={handleRemoveAttachment}
-                                    onRetryAttachment={handleRetryAttachment}
-                                    onSubmit={handleSubmit}
-                                    onCancel={cancelTurn}
-                                    deepThinking={deepThinking}
-                                    onToggleDeepThinking={() =>
-                                        setDeepThinking((current) => !current)
-                                    }
-                                    plugins={plugins}
-                                    t={t}
-                                />
-                                <div className="mt-2 text-center text-micro text-ink-faint/75">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
-                            </div>
-                        </div>
-                    </>
-                ) : !showingTimeline ? (
-                    <WorkspaceAgentWelcome
-                        displayName={displayName}
-                        input={input}
-                        attachments={attachments}
-                        attachmentItems={attachmentItems}
-                        locked={locked}
-                        uploadingAttachments={uploadingAttachments}
-                        canSend={canSend}
-                        isActive={isActive}
-                        isCancelling={visibleCancelling}
-                        fileInputRef={fileInputRef}
-                        textareaRef={textareaRef}
-                        onInputChange={setInput}
-                        onFilesSelected={handleFilesSelected}
-                        onRemoveAttachment={handleRemoveAttachment}
-                        onRetryAttachment={handleRetryAttachment}
-                        onSubmit={handleSubmit}
-                        onCancel={cancelTurn}
-                        deepThinking={deepThinking}
-                        onToggleDeepThinking={() =>
-                            setDeepThinking((current) => !current)
-                        }
-                        plugins={plugins}
-                        onPluginPreview={setPreviewPlugin}
-                    />
-                ) : (
-                    /* Active Chat Stream State */
-                    <>
-                        <AgentConversationTimeline
-                            onCardPrompt={text => locked ? false : sendMessage(text)}
-                            cardsDisabled={locked}
-                            chatScrollRef={chatScrollRef}
-                            stickToBottomRef={stickToBottomRef}
-                            chatEndRef={chatEndRef}
-                            onScrollPositionChange={handleScrollPositionChange}
-                            loading={pageLoading}
-                            creating={creating}
-                            running={isActive}
-                            steps={gallery.steps}
-                            messages={visibleMessages}
-                            timeline={gallery.timeline}
-                            approvals={visibleApprovals}
-                            decidingApprovalId={decidingApprovalId}
-                            handleApprovalDecision={handleApprovalDecision}
-                            handleQuizSubmit={handleQuizSubmit}
-                            historicalImageUrls={historicalImageUrls}
-                            liveImageUrls={liveImageUrls}
-                            activeImageGeneration={activeImageGeneration}
-                            isActive={isActive}
-                            cancelling={visibleCancelling}
-                            streamingAnswer={streamingAnswer}
-                            articleOutput={outputs.article}
-                            onOpenArticle={reopenArticle}
-                            thoughtDurations={visibleThoughtDurations}
-                            thinkingStartedAt={visibleThinkingStartedAt}
-                            reconnecting={visibleReconnecting}
-                            errorMessage={visibleErrorMessage}
-                            onEditMessage={handleEditMessage}
-                                    editPending={editPending}
-                                    editingMessageId={editingMessageId}
-                                    editingText={editingText}
-                                    onEditingTextChange={setEditingText}
-                                    onCancelEdit={handleCancelEdit}
-                                    onSubmitEdit={handleSubmitEdit}
-                            onRegenerateMessage={handleRegenerateMessage}
-                            statusLine={t("blog.agentChat.reconnecting")}
-                            t={t}
-                            messageComponent={WorkspaceAgentConversationMessage}
-                            thoughtComponent={WorkspaceAgentThoughtCard}
-                            loadingContent={<WorkspaceAgentSkeleton />}
-                            scrollClassName="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8"
-                        />
-
-                        {conversation?.status === "load_failed" && (
-                            <Button className="mx-auto" onClick={agent.retryOpen} loading={loading}>
-                                {t("blog.agentImages.retry")}
-                            </Button>
-                        )}
-                        {/* Bottom Input Bar for Active Chat */}
-                        <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
-                            {showScrollToBottom ? (
-                                <button
-                                    type="button"
-                                    onClick={handleScrollToBottom}
-                                    aria-label={t("blog.agentChat.scrollToBottom")}
-                                    title={t("blog.agentChat.scrollToBottom")}
-                                    className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas/95 text-ink-secondary shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-95"
-                                >
-                                    <ArrowDown className="h-4 w-4" />
-                                </button>
-                            ) : null}
-                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
-                                <AgentComposer
-                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
-                                    input={input}
-                                    attachments={attachments}
-                                    attachmentItems={attachmentItems}
-                                    locked={locked}
-                                    uploadingAttachments={uploadingAttachments}
-                                    canSend={canSend}
-                                    isActive={isActive}
-                                    isCancelling={visibleCancelling}
-                                    fileInputRef={fileInputRef}
-                                    textareaRef={textareaRef}
-                                    onInputChange={setInput}
-                                    onFilesSelected={handleFilesSelected}
-                                    onRemoveAttachment={handleRemoveAttachment}
-                                    onRetryAttachment={handleRetryAttachment}
-                                    onSubmit={handleSubmit}
-                                    onCancel={cancelTurn}
-                                    deepThinking={deepThinking}
-                                    onToggleDeepThinking={() =>
-                                        setDeepThinking((current) => !current)
-                                    }
-                                    plugins={plugins}
-                                    t={t}
-                                />
-                                <div className="mt-2 text-center text-micro text-ink-faint/75">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
-                            </div>
-                        </div>
-                    </>
-                )}
-            </main></GallerySources.Provider>
-            {hasSidePanel ? (
-                <div
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label={t("workspace.agent.resizePreviewPanel")}
-                    aria-valuemin={MIN_SIDE_PANEL_PCT}
-                    aria-valuemax={MAX_SIDE_PANEL_PCT}
-                    aria-valuenow={Math.round(
-                        sidePanelWidth ?? (hasArticlePanel ? 48 : 60),
-                    )}
-                    tabIndex={0}
-                    title={t("workspace.agent.resizePreviewPanelHint")}
-                    onPointerDown={handleSplitPointerDown}
-                    onDoubleClick={handleSplitReset}
-                    onKeyDown={handleSplitKeyDown}
-                    className="group relative z-30 -mx-[5px] hidden w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
-                >
-                    <span
-                        className={`h-full w-[2px] transition-colors duration-150 ${
-                            resizingSplit
-                                ? "bg-accent"
-                                : "bg-transparent group-hover:bg-border-strong group-focus-visible:bg-accent"
-                        }`}
-                    />
-                    <span
-                        className={`pointer-events-none absolute h-8 w-1 rounded-full transition-colors duration-150 ${
-                            resizingSplit
-                                ? "bg-accent"
-                                : "bg-border-strong/0 group-hover:bg-border-strong group-focus-visible:bg-accent"
-                        }`}
-                    />
-                </div>
-            ) : null}
-            {resizingSplit ? (
-                <div
-                    aria-hidden="true"
-                    className="fixed inset-0 z-50 cursor-col-resize"
-                />
-            ) : null}
-            {previewArtifact ? (
-                <AgentArtifactPreviewPanel
-                    key={previewArtifact.id || previewArtifact.name || "artifact"}
-                    artifact={previewArtifact}
-                />
-            ) : previewPost ? (
-                <AgentPostPreviewPanel
-                    key={previewPost.id}
-                    post={previewPost}
-                />
-            ) : file ? (
-                <AgentDocumentPreviewPanel key={file.id || file.url} file={file} />
-            ) : image ? (
-                <AgentImagePreviewPanel images={gallery.images} chatRef={chatScrollRef} />
-            ) : (
-                <AgentPresentationDialog />
-            )}
-            <AnimatePresence>
-                {hasProjectKnowledgePanel ? (
-                    <motion.aside
-                        key={`pkb-${projectKnowledge.projectId}`}
-                        initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                        transition={{ duration: reduceMotion ? 0 : 0.22 }}
-                        aria-label={t("workspace.projects.kb.panelTitle")}
-                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
-                    >
-                        <ProjectKnowledgePanel
-                            projectId={projectKnowledge.projectId}
-                            projectName={projectKnowledge.projectName}
-                            initialPath={projectKnowledge.path}
-                            initialVersion={projectKnowledge.version}
-                            conversationId={conversationId}
-                            refreshToken={visibleWorkspaceResults.length}
-                            onClose={closeProjectKnowledge}
-                            onPreviewFile={openFile}
-                            onOpenConversation={(cid) => navigate(`/app/${cid}`)}
-                            onInsertAssetRef={(tag) => {
-                                setInput((prev) =>
-                                    prev ? `${prev.trimEnd()} ${tag}` : tag,
-                                );
-                                requestAnimationFrame(() =>
-                                    textareaRef.current?.focus(),
-                                );
-                            }}
-                        />
-                    </motion.aside>
-                ) : hasArticlePanel ? (
-                    <motion.aside
-                        key={blogTaskId}
-                        initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                        transition={{ duration: reduceMotion ? 0 : 0.22 }}
-                        aria-label={t("blog.agent.article")}
-                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
-                    >
-                        <AgentArtifactPanel
-                            editable
-                            onEditingChange={setArticleEditing}
-                            loading={artifact.artifactLoading}
-                            error={artifact.artifactError}
-                            taskData={artifact.artifactData}
-                            selectedVersionId={artifact.selectedVersionId}
-                            isPublishing={locked}
-                            isSavingDraft={artifact.isSavingDraft}
-                            onPublish={() => setPublishOpen(true)}
-                            onCreateDraft={artifact.handleCreateArtifactDraft}
-                            onViewPublished={() => setPublishOpen(true)}
-                            onSelectVersion={artifact.setSelectedVersionId}
-                            onClose={artifact.handleCloseArtifact}
-                        />
-                    </motion.aside>
-                ) : null}
-            </AnimatePresence>
-            {draggingFile ? (
-                <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-border-strong bg-canvas/95 text-title text-ink">
-                    {t("workspace.agent.dropFile")}
-                </div>
-            ) : null}
-            <Modal
-                isOpen={memoryOpen}
-                onClose={() => setMemoryOpen(false)}
-                title={t("workspace.agent.memoryReferenced")}
-                width="max-w-xl"
+            <ProjectKnowledgeOpenerContext.Provider
+                value={
+                    openProjectKnowledge
+                        ? handleOpenProjectKnowledgeFromChat
+                        : null
+                }
             >
-                <div className="space-y-4">
-                    <div className="text-caption leading-6 text-ink-muted">
-                        {t("workspace.agent.memorySourceHint")}
-                    </div>
-                    {outputs.memories.map((memory) => (
-                        <div
-                            key={memory.memoryKey}
-                            className="border-b border-border pb-4"
-                        >
-                            <div className="text-caption font-semibold text-ink">
-                                {memory.memoryKey}
-                            </div>
-                            <div className="mt-2 whitespace-pre-wrap text-body text-ink-secondary">
-                                {memory.content}
-                            </div>
-                            <div className="mt-2 text-micro text-ink-muted">
-                                {memory.updatedAt}
-                            </div>
-                            <div className="mt-3 flex gap-2">
-                                <button
-                                    type="button"
-                                    disabled={locked}
-                                    onClick={() => {
-                                        setInput(
+                <GallerySources.Provider value={gallery.images}>
+                    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+                        {workspaceView === "chat" &&
+                            gallery.images.length > 0 && (
+                                <GalleryEntry images={gallery.images} />
+                            )}
+                        {workspaceView !== "chat" ? (
+                            <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
+                                <span className="text-caption font-medium text-ink-muted">
+                                    {workspaceView === "writing"
+                                        ? t("workspace.agent.nav.writing")
+                                        : workspaceView === "documents"
+                                          ? t("workspace.agent.nav.documents")
+                                          : workspaceView === "memory"
+                                            ? t("workspace.agent.nav.memory")
+                                            : t(
+                                                  "workspace.agent.workspaceTitle",
+                                              )}
+                                </span>
+                            </header>
+                        ) : null}
+
+                        {["writing", "documents", "memory"].includes(
+                            workspaceView,
+                        ) ? (
+                            <>
+                                <WorkspaceAgentLibraryView
+                                    view={workspaceView}
+                                    files={contextFiles}
+                                    memories={outputs.memories}
+                                    locked={locked}
+                                    fileInputRef={fileInputRef}
+                                    onChoosePrompt={chooseWorkspacePrompt}
+                                    onOpenFile={setFilePreview}
+                                    onAskFile={askAboutFile}
+                                    onCorrectMemory={(memory) =>
+                                        chooseWorkspacePrompt(
                                             t(
                                                 "workspace.agent.correctMemoryPrompt",
                                                 {
@@ -1116,229 +938,641 @@ const WorkspaceAgentChatContent = () => {
                                                     content: memory.content,
                                                 },
                                             ),
-                                        );
-                                        setMemoryOpen(false);
-                                        requestAnimationFrame(() =>
-                                            textareaRef.current?.focus(),
-                                        );
-                                    }}
-                                    className="rounded-lg border border-border px-3 py-1.5 text-caption text-ink"
-                                >
-                                    {t("blog.edit")}
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={locked}
-                                    onClick={async () => {
-                                        setMemoryOpen(false);
-                                        await submitText(
+                                        )
+                                    }
+                                    onDeleteMemory={deleteMemory}
+                                    onRecallMemory={() =>
+                                        chooseWorkspacePrompt(
                                             t(
-                                                "workspace.agent.deleteMemoryPrompt",
-                                                { key: memory.memoryKey },
+                                                "workspace.agent.nav.recallMemoryPrompt",
                                             ),
-                                        );
-                                    }}
-                                    className="rounded-lg px-3 py-1.5 text-caption text-ink-muted"
-                                >
-                                    {t("common.delete")}
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </Modal>
-            <Modal
-                isOpen={publishOpen}
-                onClose={() => setPublishOpen(false)}
-                title={t("workspace.agent.publishChannels")}
-                width="max-w-lg"
-            >
-                <div className="space-y-4">
-                    <div className="text-body text-ink">
-                        {artifact.artifactData?.task?.title}
-                    </div>
-                    <div className="text-caption leading-6 text-ink-muted">
-                        {t("workspace.agent.publishApprovalHint")}
-                    </div>
-                    <CustomSelect
-                        value={publishPlatform}
-                        onChange={setPublishPlatform}
-                        options={[
-                            { value: "csdn", label: "CSDN" },
-                            {
-                                value: "juejin",
-                                label: t("workspace.agent.juejinPlatform"),
-                            },
-                        ]}
-                    />
-                    <button
-                        type="button"
-                        disabled={locked || !artifact.draftPostId}
-                        onClick={async () => {
-                            const postId = artifact.draftPostId;
-                            setPublishOpen(false);
-                            await submitText(
-                                t("workspace.agent.publishPrompt", {
-                                    postId,
-                                    title:
-                                        artifact.artifactData?.task?.title ||
-                                        "",
-                                    platform:
-                                        publishPlatform === "juejin"
-                                            ? t(
-                                                  "workspace.agent.juejinPlatform",
-                                              )
-                                            : "CSDN",
-                                }),
-                            );
-                        }}
-                        className="rounded-lg bg-ink px-4 py-2 text-caption font-semibold text-white disabled:opacity-50"
-                    >
-                        {t("workspace.agent.requestPublish")}
-                    </button>
-                    {visibleApprovals
-                        .filter(
-                            (approval) => approval.toolName === "publish_post",
-                        )
-                        .map((approval) => (
-                            <AgentApprovalCard
-                                key={approval.id}
-                                approval={approval}
-                                deciding={decidingApprovalId === approval.id}
-                                onDecision={handleApprovalDecision}
-                            />
-                        ))}
-                    {outputs.publications.map((result, index) => (
-                        <div
-                            key={index}
-                            className="border-t border-border pt-3 text-caption text-ink-secondary"
-                        >
-                            <div>
-                                {result.platform ||
-                                    t("workspace.agent.publishChannels")}{" "}
-                                ·{" "}
-                                {result.ok
-                                    ? t("workspace.agent.publicationSucceeded")
-                                    : result.outcomeUnknown
-                                      ? t("blog.publishStatusUnknown")
-                                      : t("blog.agent.failed")}
-                            </div>
-                            {result.error ? (
-                                <div className="mt-2 text-caption leading-6 text-ink-muted">
-                                    {result.error}
+                                        )
+                                    }
+                                />
+                                <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                                    <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
+                                        <AgentComposer
+                                            onOpenContext={
+                                                conversationId &&
+                                                conversationMatchesRoute
+                                                    ? () => setContextOpen(true)
+                                                    : undefined
+                                            }
+                                            input={input}
+                                            attachments={attachments}
+                                            attachmentItems={attachmentItems}
+                                            locked={locked}
+                                            uploadingAttachments={
+                                                uploadingAttachments
+                                            }
+                                            canSend={canSend}
+                                            isActive={isActive}
+                                            isCancelling={visibleCancelling}
+                                            fileInputRef={fileInputRef}
+                                            textareaRef={textareaRef}
+                                            onInputChange={setInput}
+                                            onFilesSelected={
+                                                handleFilesSelected
+                                            }
+                                            onRemoveAttachment={
+                                                handleRemoveAttachment
+                                            }
+                                            onRetryAttachment={
+                                                handleRetryAttachment
+                                            }
+                                            onSubmit={handleSubmit}
+                                            onCancel={cancelTurn}
+                                            deepThinking={deepThinking}
+                                            onToggleDeepThinking={() =>
+                                                setDeepThinking(
+                                                    (current) => !current,
+                                                )
+                                            }
+                                            plugins={plugins}
+                                            t={t}
+                                        />
+                                        <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                            {t("blog.agentChat.multiTurnHint")}
+                                        </div>
+                                    </div>
                                 </div>
-                            ) : null}
-                            {typeof result.url === "string" &&
-                            /^https?:\/\//.test(result.url) ? (
-                                <a
-                                    className="mt-2 inline-block underline"
-                                    href={result.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    {t("blog.agent.viewArticle")}
-                                </a>
-                            ) : null}
-                        </div>
-                    ))}
-                </div>
-            </Modal>
-            {contextOpen && conversationId && conversationMatchesRoute ? (
-                <AgentContextDialog key={conversationId} conversationId={conversationId} locked={locked} onClose={() => setContextOpen(false)} />
-            ) : null}
-            <Modal
-                isOpen={Boolean(filePreview)}
-                onClose={() => setFilePreview(null)}
-                title={
-                    filePreview?.name ||
-                    t("workspace.agent.actions.analyzeDocument")
-                }
-                width="max-w-3xl"
-            >
-                {filePreview ? (
-                    <div className="space-y-4">
-                        <div className="text-caption leading-6 text-ink-muted">
-                            {t("workspace.agent.fileContextHint")}
-                        </div>
-                        {filePreview.contentType?.startsWith("image/") ? (
-                            <img
-                                src={filePreview.url}
-                                alt={filePreview.name}
-                                className="max-h-80 w-full object-contain"
+                            </>
+                        ) : !showingTimeline ? (
+                            <WorkspaceAgentWelcome
+                                displayName={displayName}
+                                input={input}
+                                attachments={attachments}
+                                attachmentItems={attachmentItems}
+                                locked={locked}
+                                uploadingAttachments={uploadingAttachments}
+                                canSend={canSend}
+                                isActive={isActive}
+                                isCancelling={visibleCancelling}
+                                fileInputRef={fileInputRef}
+                                textareaRef={textareaRef}
+                                onInputChange={setInput}
+                                onFilesSelected={handleFilesSelected}
+                                onRemoveAttachment={handleRemoveAttachment}
+                                onRetryAttachment={handleRetryAttachment}
+                                onSubmit={handleSubmit}
+                                onCancel={cancelTurn}
+                                deepThinking={deepThinking}
+                                onToggleDeepThinking={() =>
+                                    setDeepThinking((current) => !current)
+                                }
+                                plugins={plugins}
+                                onPluginPreview={setPreviewPlugin}
                             />
                         ) : (
-                            <div className="flex items-center gap-3 rounded-xl border border-border p-5">
-                                <FileText className="h-6 w-6 text-ink-muted" />
-                                <span className="text-body text-ink">
-                                    {filePreview.name}
-                                </span>
-                            </div>
+                            /* Active Chat Stream State */
+                            <>
+                                <AgentConversationTimeline
+                                    onCardPrompt={(text) =>
+                                        locked ? false : sendMessage(text)
+                                    }
+                                    cardsDisabled={locked}
+                                    chatScrollRef={chatScrollRef}
+                                    stickToBottomRef={stickToBottomRef}
+                                    chatEndRef={chatEndRef}
+                                    onScrollPositionChange={
+                                        handleScrollPositionChange
+                                    }
+                                    loading={pageLoading}
+                                    creating={creating}
+                                    running={isActive}
+                                    steps={gallery.steps}
+                                    messages={visibleMessages}
+                                    timeline={gallery.timeline}
+                                    approvals={visibleApprovals}
+                                    decidingApprovalId={decidingApprovalId}
+                                    handleApprovalDecision={
+                                        handleApprovalDecision
+                                    }
+                                    handleQuizSubmit={handleQuizSubmit}
+                                    historicalImageUrls={historicalImageUrls}
+                                    liveImageUrls={liveImageUrls}
+                                    activeImageGeneration={
+                                        activeImageGeneration
+                                    }
+                                    isActive={isActive}
+                                    cancelling={visibleCancelling}
+                                    streamingAnswer={streamingAnswer}
+                                    articleOutput={outputs.article}
+                                    onOpenArticle={reopenArticle}
+                                    thoughtDurations={visibleThoughtDurations}
+                                    thinkingStartedAt={visibleThinkingStartedAt}
+                                    reconnecting={visibleReconnecting}
+                                    errorMessage={visibleErrorMessage}
+                                    onEditMessage={handleEditMessage}
+                                    editPending={editPending}
+                                    editingMessageId={editingMessageId}
+                                    editingText={editingText}
+                                    onEditingTextChange={setEditingText}
+                                    onCancelEdit={handleCancelEdit}
+                                    onSubmitEdit={handleSubmitEdit}
+                                    onRegenerateMessage={
+                                        handleRegenerateMessage
+                                    }
+                                    statusLine={t(
+                                        "blog.agentChat.reconnecting",
+                                    )}
+                                    t={t}
+                                    messageComponent={
+                                        WorkspaceAgentConversationMessage
+                                    }
+                                    thoughtComponent={WorkspaceAgentThoughtCard}
+                                    loadingContent={<WorkspaceAgentSkeleton />}
+                                    scrollClassName="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8"
+                                />
+
+                                {conversation?.status === "load_failed" && (
+                                    <Button
+                                        className="mx-auto"
+                                        onClick={agent.retryOpen}
+                                        loading={loading}
+                                    >
+                                        {t("blog.agentImages.retry")}
+                                    </Button>
+                                )}
+                                {/* Bottom Input Bar for Active Chat */}
+                                <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                                    {showScrollToBottom ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleScrollToBottom}
+                                            aria-label={t(
+                                                "blog.agentChat.scrollToBottom",
+                                            )}
+                                            title={t(
+                                                "blog.agentChat.scrollToBottom",
+                                            )}
+                                            className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas/95 text-ink-secondary shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-95"
+                                        >
+                                            <ArrowDown className="h-4 w-4" />
+                                        </button>
+                                    ) : null}
+                                    <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
+                                        <AgentComposer
+                                            onOpenContext={
+                                                conversationId &&
+                                                conversationMatchesRoute
+                                                    ? () => setContextOpen(true)
+                                                    : undefined
+                                            }
+                                            input={input}
+                                            attachments={attachments}
+                                            attachmentItems={attachmentItems}
+                                            locked={locked}
+                                            uploadingAttachments={
+                                                uploadingAttachments
+                                            }
+                                            canSend={canSend}
+                                            isActive={isActive}
+                                            isCancelling={visibleCancelling}
+                                            fileInputRef={fileInputRef}
+                                            textareaRef={textareaRef}
+                                            onInputChange={setInput}
+                                            onFilesSelected={
+                                                handleFilesSelected
+                                            }
+                                            onRemoveAttachment={
+                                                handleRemoveAttachment
+                                            }
+                                            onRetryAttachment={
+                                                handleRetryAttachment
+                                            }
+                                            onSubmit={handleSubmit}
+                                            onCancel={cancelTurn}
+                                            deepThinking={deepThinking}
+                                            onToggleDeepThinking={() =>
+                                                setDeepThinking(
+                                                    (current) => !current,
+                                                )
+                                            }
+                                            plugins={plugins}
+                                            t={t}
+                                        />
+                                        <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                            {t("blog.agentChat.multiTurnHint")}
+                                        </div>
+                                    </div>
+                                </div>
+                            </>
                         )}
-                        <div className="flex flex-wrap gap-3">
-                            <a
-                                href={filePreview.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-lg border border-border px-3 py-2 text-caption text-ink"
-                            >
-                                {t("workspace.agent.openFile")}
-                            </a>
-                            <button
-                                type="button"
-                                disabled={locked}
-                                onClick={() => {
-                                    setInput(
-                                        t(
-                                            "workspace.agent.fileQuestionPrompt",
-                                            { name: filePreview.name },
-                                        ),
+                    </main>
+                </GallerySources.Provider>
+                {hasSidePanel ? (
+                    <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={t("workspace.agent.resizePreviewPanel")}
+                        aria-valuemin={MIN_SIDE_PANEL_PCT}
+                        aria-valuemax={MAX_SIDE_PANEL_PCT}
+                        aria-valuenow={Math.round(
+                            sidePanelWidth ?? (hasArticlePanel ? 48 : 60),
+                        )}
+                        tabIndex={0}
+                        title={t("workspace.agent.resizePreviewPanelHint")}
+                        onPointerDown={handleSplitPointerDown}
+                        onDoubleClick={handleSplitReset}
+                        onKeyDown={handleSplitKeyDown}
+                        className="group relative z-30 -mx-[5px] hidden w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
+                    >
+                        <span
+                            className={`h-full w-[2px] transition-colors duration-150 ${
+                                resizingSplit
+                                    ? "bg-accent"
+                                    : "bg-transparent group-hover:bg-border-strong group-focus-visible:bg-accent"
+                            }`}
+                        />
+                        <span
+                            className={`pointer-events-none absolute h-8 w-1 rounded-full transition-colors duration-150 ${
+                                resizingSplit
+                                    ? "bg-accent"
+                                    : "bg-border-strong/0 group-hover:bg-border-strong group-focus-visible:bg-accent"
+                            }`}
+                        />
+                    </div>
+                ) : null}
+                {resizingSplit ? (
+                    <div
+                        aria-hidden="true"
+                        className="fixed inset-0 z-50 cursor-col-resize"
+                    />
+                ) : null}
+                {previewArtifact ? (
+                    <AgentArtifactPreviewPanel
+                        key={
+                            previewArtifact.id ||
+                            previewArtifact.name ||
+                            "artifact"
+                        }
+                        artifact={previewArtifact}
+                    />
+                ) : previewPost ? (
+                    <AgentPostPreviewPanel
+                        key={previewPost.id}
+                        post={previewPost}
+                    />
+                ) : file ? (
+                    <AgentDocumentPreviewPanel
+                        key={file.id || file.url}
+                        file={file}
+                    />
+                ) : image ? (
+                    <AgentImagePreviewPanel
+                        images={gallery.images}
+                        chatRef={chatScrollRef}
+                    />
+                ) : (
+                    <AgentPresentationDialog />
+                )}
+                <AnimatePresence>
+                    {hasProjectKnowledgePanel ? (
+                        <motion.aside
+                            key={`pkb-${projectKnowledge.projectId}`}
+                            initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                            aria-label={t("workspace.projects.kb.panelTitle")}
+                            className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
+                        >
+                            <ProjectKnowledgePanel
+                                projectId={projectKnowledge.projectId}
+                                projectName={projectKnowledge.projectName}
+                                initialPath={projectKnowledge.path}
+                                initialVersion={projectKnowledge.version}
+                                conversationId={conversationId}
+                                refreshToken={visibleWorkspaceResults.length}
+                                onClose={closeProjectKnowledge}
+                                onPreviewFile={openFile}
+                                onOpenConversation={(cid) =>
+                                    navigate(`/app/${cid}`)
+                                }
+                                onInsertAssetRef={(tag) => {
+                                    setInput((prev) =>
+                                        prev ? `${prev.trimEnd()} ${tag}` : tag,
                                     );
-                                    setFilePreview(null);
                                     requestAnimationFrame(() =>
                                         textareaRef.current?.focus(),
                                     );
                                 }}
-                                className="rounded-lg bg-ink px-3 py-2 text-caption text-white"
-                            >
-                                {t("workspace.agent.askFile")}
-                            </button>
-                        </div>
+                            />
+                        </motion.aside>
+                    ) : hasArticlePanel ? (
+                        <motion.aside
+                            key={blogTaskId}
+                            initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                            aria-label={t("blog.agent.article")}
+                            className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
+                        >
+                            <AgentArtifactPanel
+                                editable
+                                onEditingChange={setArticleEditing}
+                                loading={artifact.artifactLoading}
+                                error={artifact.artifactError}
+                                taskData={artifact.artifactData}
+                                selectedVersionId={artifact.selectedVersionId}
+                                isPublishing={locked}
+                                isSavingDraft={artifact.isSavingDraft}
+                                onPublish={() => setPublishOpen(true)}
+                                onCreateDraft={
+                                    artifact.handleCreateArtifactDraft
+                                }
+                                onViewPublished={() => setPublishOpen(true)}
+                                onSelectVersion={artifact.setSelectedVersionId}
+                                onClose={artifact.handleCloseArtifact}
+                            />
+                        </motion.aside>
+                    ) : null}
+                </AnimatePresence>
+                {draggingFile ? (
+                    <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-border-strong bg-canvas/95 text-title text-ink">
+                        {t("workspace.agent.dropFile")}
                     </div>
                 ) : null}
-            </Modal>
-            <Modal
-                isOpen={Boolean(previewPlugin)}
-                onClose={() => setPreviewPlugin(null)}
-                title={
-                    previewPlugin?.name || t("workspace.pluginsPage.preview")
-                }
-                width="max-w-xl"
-                footer={
-                    <button
-                        type="button"
-                        onClick={usePreviewPlugin}
-                        className="rounded-lg bg-ink px-4 py-2 text-caption font-semibold text-white"
-                    >
-                        {t("workspace.pluginsPage.usePlugin")}
-                    </button>
-                }
-            >
-                <div className="space-y-4">
-                    <div className="text-micro font-semibold uppercase tracking-[0.12em] text-accent">
-                        {previewPlugin?.type === "mcp" ? "MCP" : "Skill"}
-                        {previewPlugin?.key ? ` @${previewPlugin.key}` : ""}
+                <Modal
+                    isOpen={memoryOpen}
+                    onClose={() => setMemoryOpen(false)}
+                    title={t("workspace.agent.memoryReferenced")}
+                    width="max-w-xl"
+                >
+                    <div className="space-y-4">
+                        <div className="text-caption leading-6 text-ink-muted">
+                            {t("workspace.agent.memorySourceHint")}
+                        </div>
+                        {outputs.memories.map((memory) => (
+                            <div
+                                key={memory.memoryKey}
+                                className="border-b border-border pb-4"
+                            >
+                                <div className="text-caption font-semibold text-ink">
+                                    {memory.memoryKey}
+                                </div>
+                                <div className="mt-2 whitespace-pre-wrap text-body text-ink-secondary">
+                                    {memory.content}
+                                </div>
+                                <div className="mt-2 text-micro text-ink-muted">
+                                    {memory.updatedAt}
+                                </div>
+                                <div className="mt-3 flex gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={locked}
+                                        onClick={() => {
+                                            setInput(
+                                                t(
+                                                    "workspace.agent.correctMemoryPrompt",
+                                                    {
+                                                        key: memory.memoryKey,
+                                                        content: memory.content,
+                                                    },
+                                                ),
+                                            );
+                                            setMemoryOpen(false);
+                                            requestAnimationFrame(() =>
+                                                textareaRef.current?.focus(),
+                                            );
+                                        }}
+                                        className="rounded-lg border border-border px-3 py-1.5 text-caption text-ink"
+                                    >
+                                        {t("blog.edit")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={locked}
+                                        onClick={async () => {
+                                            setMemoryOpen(false);
+                                            await submitText(
+                                                t(
+                                                    "workspace.agent.deleteMemoryPrompt",
+                                                    { key: memory.memoryKey },
+                                                ),
+                                            );
+                                        }}
+                                        className="rounded-lg px-3 py-1.5 text-caption text-ink-muted"
+                                    >
+                                        {t("common.delete")}
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
                     </div>
-                    <p className="text-body leading-6 text-ink">
-                        {previewPlugin?.description ||
-                            t("workspace.pluginsPage.emptyHint")}
-                    </p>
-                    {previewPlugin?.instructions ? (
-                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-muted p-4 text-caption leading-6 text-ink-secondary">
-                            {previewPlugin.instructions}
-                        </pre>
+                </Modal>
+                <Modal
+                    isOpen={publishOpen}
+                    onClose={() => setPublishOpen(false)}
+                    title={t("workspace.agent.publishChannels")}
+                    width="max-w-lg"
+                >
+                    <div className="space-y-4">
+                        <div className="text-body text-ink">
+                            {artifact.artifactData?.task?.title}
+                        </div>
+                        <div className="text-caption leading-6 text-ink-muted">
+                            {t("workspace.agent.publishApprovalHint")}
+                        </div>
+                        <CustomSelect
+                            value={publishPlatform}
+                            onChange={setPublishPlatform}
+                            options={[
+                                { value: "csdn", label: "CSDN" },
+                                {
+                                    value: "juejin",
+                                    label: t("workspace.agent.juejinPlatform"),
+                                },
+                            ]}
+                        />
+                        <button
+                            type="button"
+                            disabled={locked || !artifact.draftPostId}
+                            onClick={async () => {
+                                const postId = artifact.draftPostId;
+                                setPublishOpen(false);
+                                await submitText(
+                                    t("workspace.agent.publishPrompt", {
+                                        postId,
+                                        title:
+                                            artifact.artifactData?.task
+                                                ?.title || "",
+                                        platform:
+                                            publishPlatform === "juejin"
+                                                ? t(
+                                                      "workspace.agent.juejinPlatform",
+                                                  )
+                                                : "CSDN",
+                                    }),
+                                );
+                            }}
+                            className="rounded-lg bg-ink px-4 py-2 text-caption font-semibold text-white disabled:opacity-50"
+                        >
+                            {t("workspace.agent.requestPublish")}
+                        </button>
+                        {visibleApprovals
+                            .filter(
+                                (approval) =>
+                                    approval.toolName === "publish_post",
+                            )
+                            .map((approval) => (
+                                <AgentApprovalCard
+                                    key={approval.id}
+                                    approval={approval}
+                                    deciding={
+                                        decidingApprovalId === approval.id
+                                    }
+                                    onDecision={handleApprovalDecision}
+                                />
+                            ))}
+                        {outputs.publications.map((result, index) => (
+                            <div
+                                key={index}
+                                className="border-t border-border pt-3 text-caption text-ink-secondary"
+                            >
+                                <div>
+                                    {result.platform ||
+                                        t(
+                                            "workspace.agent.publishChannels",
+                                        )}{" "}
+                                    ·{" "}
+                                    {result.ok
+                                        ? t(
+                                              "workspace.agent.publicationSucceeded",
+                                          )
+                                        : result.outcomeUnknown
+                                          ? t("blog.publishStatusUnknown")
+                                          : t("blog.agent.failed")}
+                                </div>
+                                {result.error ? (
+                                    <div className="mt-2 text-caption leading-6 text-ink-muted">
+                                        {result.error}
+                                    </div>
+                                ) : null}
+                                {typeof result.url === "string" &&
+                                /^https?:\/\//.test(result.url) ? (
+                                    <a
+                                        className="mt-2 inline-block underline"
+                                        href={result.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        {t("blog.agent.viewArticle")}
+                                    </a>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                </Modal>
+                {contextOpen && conversationId && conversationMatchesRoute ? (
+                    <AgentContextDialog
+                        key={conversationId}
+                        conversationId={conversationId}
+                        locked={locked}
+                        onCompacted={() =>
+                            agent.refreshMessages?.(conversationId, {
+                                dedupe: false,
+                            })
+                        }
+                        onClose={() => setContextOpen(false)}
+                    />
+                ) : null}
+                <Modal
+                    isOpen={Boolean(filePreview)}
+                    onClose={() => setFilePreview(null)}
+                    title={
+                        filePreview?.name ||
+                        t("workspace.agent.actions.analyzeDocument")
+                    }
+                    width="max-w-3xl"
+                >
+                    {filePreview ? (
+                        <div className="space-y-4">
+                            <div className="text-caption leading-6 text-ink-muted">
+                                {t("workspace.agent.fileContextHint")}
+                            </div>
+                            {filePreview.contentType?.startsWith("image/") ? (
+                                <img
+                                    src={filePreview.url}
+                                    alt={filePreview.name}
+                                    className="max-h-80 w-full object-contain"
+                                />
+                            ) : (
+                                <div className="flex items-center gap-3 rounded-xl border border-border p-5">
+                                    <FileText className="h-6 w-6 text-ink-muted" />
+                                    <span className="text-body text-ink">
+                                        {filePreview.name}
+                                    </span>
+                                </div>
+                            )}
+                            <div className="flex flex-wrap gap-3">
+                                <a
+                                    href={filePreview.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="rounded-lg border border-border px-3 py-2 text-caption text-ink"
+                                >
+                                    {t("workspace.agent.openFile")}
+                                </a>
+                                <button
+                                    type="button"
+                                    disabled={locked}
+                                    onClick={() => {
+                                        setInput(
+                                            t(
+                                                "workspace.agent.fileQuestionPrompt",
+                                                { name: filePreview.name },
+                                            ),
+                                        );
+                                        setFilePreview(null);
+                                        requestAnimationFrame(() =>
+                                            textareaRef.current?.focus(),
+                                        );
+                                    }}
+                                    className="rounded-lg bg-ink px-3 py-2 text-caption text-white"
+                                >
+                                    {t("workspace.agent.askFile")}
+                                </button>
+                            </div>
+                        </div>
                     ) : null}
-                </div>
-            </Modal>
+                </Modal>
+                <Modal
+                    isOpen={Boolean(previewPlugin)}
+                    onClose={() => setPreviewPlugin(null)}
+                    title={
+                        previewPlugin?.name ||
+                        t("workspace.pluginsPage.preview")
+                    }
+                    width="max-w-xl"
+                    footer={
+                        <button
+                            type="button"
+                            onClick={usePreviewPlugin}
+                            className="rounded-lg bg-ink px-4 py-2 text-caption font-semibold text-white"
+                        >
+                            {t("workspace.pluginsPage.usePlugin")}
+                        </button>
+                    }
+                >
+                    <div className="space-y-4">
+                        <div className="text-micro font-semibold uppercase tracking-[0.12em] text-accent">
+                            {previewPlugin?.type === "mcp" ? "MCP" : "Skill"}
+                            {previewPlugin?.key ? ` @${previewPlugin.key}` : ""}
+                        </div>
+                        <p className="text-body leading-6 text-ink">
+                            {previewPlugin?.description ||
+                                t("workspace.pluginsPage.emptyHint")}
+                        </p>
+                        {previewPlugin?.instructions ? (
+                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-muted p-4 text-caption leading-6 text-ink-secondary">
+                                {previewPlugin.instructions}
+                            </pre>
+                        ) : null}
+                    </div>
+                </Modal>
             </ProjectKnowledgeOpenerContext.Provider>
         </div>
     );
