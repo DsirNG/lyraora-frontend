@@ -3165,7 +3165,7 @@ export default {
         mcp: {
             title: "MCP Authorization",
             description:
-                "Authorize the MCP client to create, read, update, and publish your blog content.",
+                "Connect any external AI agent with one unified MCP URL to read your conversations & project knowledge base, organize episodes, and publish across your blog, WeChat, CSDN, and Juejin.",
             checking: "Checking authorization...",
             authorized: "Authorized",
             unavailable: "MCP server unavailable",
@@ -3174,7 +3174,7 @@ export default {
             notAuthorizedHint:
                 "Complete the one-time browser authorization before using MCP tools.",
             authorize: "Authorize MCP",
-            endpointsTitle: "MCP Connection URLs",
+            endpointsTitle: "Unified MCP Connection URL",
             blogEndpoint: "Blog MCP",
             csdnEndpoint: "CSDN MCP",
             juejinEndpoint: "Juejin MCP",
@@ -3197,6 +3197,21 @@ export default {
             copyEndpoint: "Copy endpoint",
             endpointCopied: "MCP endpoint copied",
             copyFailed: "Unable to copy MCP endpoint",
+            unifiedEndpoint: "DinQorAI Unified MCP",
+            unifiedCapabilitiesHint: "One endpoint includes conversation history, project knowledge base & episode management, blog CRUD, and WeChat/CSDN/Juejin publishing.",
+            scopeLabels: {
+                "workspace:read": "Read conversations, projects, and project knowledge documents",
+                "workspace:write": "Create projects, organize episode chats, and write/finalize project documents",
+                "blog:read": "Read local blog posts and drafts",
+                "blog:write": "Create, update, and publish local blog posts",
+                "csdn:status": "Check CSDN connection status",
+                "csdn:publish": "Sync and publish posts to CSDN",
+                "juejin:status": "Check Juejin connection status",
+                "juejin:publish": "Sync and publish posts to Juejin",
+                "wechat_mp:status": "Check WeChat Official Account status",
+                "wechat_mp:publish": "Sync posts to WeChat Official Account drafts",
+                "publish:dual": "Dual-publish to local blog and CSDN",
+            },
         },
         csdn: {
             title: "CSDN Publishing",

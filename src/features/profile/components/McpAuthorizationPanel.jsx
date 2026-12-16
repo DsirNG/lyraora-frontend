@@ -1,10 +1,37 @@
 import { Check, Copy, Plug, ShieldCheck, Unplug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ENV_CONFIG } from "@config/env";
 import { useToast } from "@shared/hooks/useToast";
 import { mcpOAuthService } from "../services/mcpOAuthService";
 
-/** Profile surface for user-owned CSDN authorization used by external MCP clients. */
+const KNOWN_SCOPES = new Set([
+    "workspace:read",
+    "workspace:write",
+    "blog:read",
+    "blog:write",
+    "csdn:status",
+    "csdn:publish",
+    "juejin:status",
+    "juejin:publish",
+    "wechat_mp:status",
+    "wechat_mp:publish",
+    "publish:dual",
+]);
+
+const resolveMcpGatewayOrigin = () => {
+    const raw = ENV_CONFIG.BASE_URL?.trim();
+    if (raw && /^https?:\/\//i.test(raw)) {
+        try {
+            return new URL(raw).origin;
+        } catch {
+            // Fall back to current origin when VITE_API_BASE_URL is relative.
+        }
+    }
+    return window.location.origin;
+};
+
+/** Profile surface for external MCP clients connecting via unified DinQorAI OAuth 2.1. */
 const McpAuthorizationPanel = () => {
     const { t } = useTranslation();
     const toast = useToast();
@@ -14,34 +41,19 @@ const McpAuthorizationPanel = () => {
     const [oauthBusy, setOauthBusy] = useState(false);
     const [clients, setClients] = useState([]);
     const [revokingClient, setRevokingClient] = useState(null);
-    const baseUrl = window.location.origin;
+    const baseUrl = resolveMcpGatewayOrigin();
     const endpoints = [
         {
-            id: "blog",
-            name: t("profile.mcp.blogEndpoint"),
-            url: `${baseUrl}/api/mcp`,
-        },
-        {
-            id: "csdn",
-            name: t("profile.mcp.csdnEndpoint"),
-            url: `${baseUrl}/api/mcp/csdn`,
-        },
-        {
-            id: "juejin",
-            name: t("profile.mcp.juejinEndpoint"),
-            url: `${baseUrl}/api/mcp/juejin`,
-        },
-        {
-            id: "wechat_mp",
-            name: t("profile.mcp.wechatMpEndpoint"),
-            url: `${baseUrl}/api/mcp/wechat_mp`,
-        },
-        {
-            id: "dual",
-            name: t("profile.mcp.dualEndpoint"),
-            url: `${baseUrl}/api/mcp/dual`,
+            id: "unified",
+            name: t("profile.mcp.unifiedEndpoint"),
+            url: `${baseUrl}/mcp`,
         },
     ];
+
+    const scopeDescription = (scope) =>
+        KNOWN_SCOPES.has(scope)
+            ? t(`profile.mcp.scopeLabels.${scope}`)
+            : scope;
 
     // Preselect scopes granted previously; a fresh client defaults to everything it requested.
     const preselectScopes = (requested, previouslyGranted) => {
@@ -190,17 +202,24 @@ const McpAuthorizationPanel = () => {
                                 {[...oauthRequest.scopes].map((scope) => (
                                     <label
                                         key={scope}
-                                        className="flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-ink"
+                                        className="flex cursor-pointer items-center justify-between gap-3 rounded-control border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-ink"
                                     >
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedScopes.includes(
-                                                scope,
-                                            )}
-                                            onChange={() => toggleScope(scope)}
-                                            className="h-4 w-4 rounded border-border accent-ink outline-none"
-                                        />
-                                        <span className="font-mono text-micro">
+                                        <span className="flex min-w-0 items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedScopes.includes(
+                                                    scope,
+                                                )}
+                                                onChange={() =>
+                                                    toggleScope(scope)
+                                                }
+                                                className="h-4 w-4 shrink-0 rounded border-border accent-ink outline-none"
+                                            />
+                                            <span className="min-w-0 break-words">
+                                                {scopeDescription(scope)}
+                                            </span>
+                                        </span>
+                                        <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink-muted">
                                             {scope}
                                         </span>
                                     </label>
@@ -239,6 +258,9 @@ const McpAuthorizationPanel = () => {
             <div className="space-y-3">
                 <div className="text-body font-semibold text-ink">
                     {t("profile.mcp.endpointsTitle")}
+                </div>
+                <div className="text-caption leading-5 text-ink-muted">
+                    {t("profile.mcp.unifiedCapabilitiesHint")}
                 </div>
                 <div className="overflow-hidden rounded-card border border-border-subtle bg-surface/50 divide-y divide-border-subtle">
                     {endpoints.map((endpoint) => {

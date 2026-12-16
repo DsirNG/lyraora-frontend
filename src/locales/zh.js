@@ -3112,7 +3112,7 @@ export default {
         mcp: {
             title: "MCP 授权",
             description:
-                "授权 MCP 客户端，支持对博客内容进行创建、读取、更新和发布。",
+                "只需配置一个统一 MCP 地址，即可在外部 Agent 中读取你的对话与项目知识库、整理分集文档，并一键发布到本站、公众号、CSDN 与掘金。",
             checking: "正在检查授权...",
             authorized: "已授权",
             unavailable: "MCP 服务不可用",
@@ -3121,7 +3121,7 @@ export default {
             notAuthorizedHint:
                 "在使用 MCP 工具之前，请先在浏览器中完成一次性授权。",
             authorize: "授权 MCP",
-            endpointsTitle: "MCP 连接地址",
+            endpointsTitle: "统一 MCP 连接地址",
             blogEndpoint: "本站 MCP",
             csdnEndpoint: "CSDN MCP",
             juejinEndpoint: "掘金 MCP",
@@ -3144,6 +3144,21 @@ export default {
             copyEndpoint: "复制端点",
             endpointCopied: "已复制 MCP 端点",
             copyFailed: "无法复制 MCP 端点",
+            unifiedEndpoint: "DinQorAI 统一 MCP",
+            unifiedCapabilitiesHint: "单一入口已聚合：历史对话读取、项目与知识库读写/分集归档、本站博客管理及公众号/CSDN/掘金多端同步。",
+            scopeLabels: {
+                "workspace:read": "查看我的对话、项目列表与项目知识库文档",
+                "workspace:write": "新建项目、归档分集对话与写入/定稿项目知识库文档",
+                "blog:read": "读取本站博客文章与草稿",
+                "blog:write": "创建、修改与发布本站博客文章",
+                "csdn:status": "查看 CSDN 绑定状态",
+                "csdn:publish": "同步发布文章到 CSDN",
+                "juejin:status": "查看掘金绑定状态",
+                "juejin:publish": "同步发布文章到掘金",
+                "wechat_mp:status": "查看微信公众号绑定状态",
+                "wechat_mp:publish": "同步文章到微信公众号草稿箱",
+                "publish:dual": "一键双端发布（本站 + CSDN）",
+            },
         },
         csdn: {
             title: "CSDN 自动同步",

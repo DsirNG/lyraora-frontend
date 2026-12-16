@@ -126,6 +126,10 @@ export const appRoutes = [
                     element: <LegacyContentRedirect />,
                 },
                 {
+                    path: "/profile",
+                    element: <LegacyContentRedirect />,
+                },
+                {
                     path: "/404",
                     element: (
                         <LazyPage>
