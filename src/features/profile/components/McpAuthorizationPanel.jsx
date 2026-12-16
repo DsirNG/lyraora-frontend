@@ -4,8 +4,6 @@ import {
     ChevronUp,
     Code2,
     Copy,
-    Plug,
-    ShieldCheck,
     Sparkles,
     Unplug,
 } from "lucide-react";
@@ -37,7 +35,10 @@ const resolveMcpGatewayOrigin = () => {
     return window.location.origin;
 };
 
-/** Profile surface for external MCP clients connecting via unified DinQorAI OAuth 2.1. */
+/**
+ * Profile settings panel for unified DinQorAI MCP (OAuth 2.1).
+ * Uses flat hairline sections consistent with the other ProfileModal panels (no nested shadow cards).
+ */
 const McpAuthorizationPanel = () => {
     const { t } = useTranslation();
     const toast = useToast();
@@ -128,84 +129,53 @@ const McpAuthorizationPanel = () => {
         }));
     };
 
-    const capabilities = [
-        t("profile.mcp.capabilityWorkspace"),
-        t("profile.mcp.capabilityBlog"),
-        t("profile.mcp.capabilityPublish"),
-    ];
-
     return (
-        <section className="min-w-0 space-y-6">
-            <div>
-                <h2 className="text-title font-semibold text-ink">
-                    {t("profile.mcp.title")}
-                </h2>
-                <p className="mt-1 text-caption leading-5 text-ink-muted">
-                    {t("profile.mcp.description")}
-                </p>
-            </div>
-
-            {/* Unified MCP Connection Card */}
-            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-subtle">
-                <div className="space-y-4 p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ink text-canvas">
-                                <Plug className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-body font-semibold text-ink">
-                                        {t("profile.mcp.unifiedEndpoint")}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                                        {t("profile.mcp.oauthBadge")}
-                                    </span>
-                                </div>
-                                <div className="mt-1 flex flex-wrap gap-1.5">
-                                    {capabilities.map((label) => (
-                                        <span
-                                            key={label}
-                                            className="rounded-md bg-surface-muted px-2 py-0.5 text-micro text-ink-secondary"
-                                        >
-                                            {label}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+        <section className="min-w-0 divide-y divide-border-subtle">
+            {/* Header & Unified Endpoint */}
+            <div className="space-y-4 pb-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 className="text-title font-semibold text-ink">
+                            {t("profile.mcp.title")}
+                        </h2>
+                        <p className="mt-1 text-caption leading-5 text-ink-muted">
+                            {t("profile.mcp.description")}
+                        </p>
                     </div>
-
-                    <div className="flex items-center gap-2 rounded-control border border-border-subtle bg-canvas px-3 py-2">
-                        <code
-                            className="min-w-0 flex-1 truncate font-mono text-caption text-ink"
-                            title={unifiedUrl}
-                        >
-                            {unifiedUrl}
-                        </code>
-                        <button
-                            type="button"
-                            onClick={copyEndpoint}
-                            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-micro font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
-                            aria-label={t("profile.mcp.copyEndpoint")}
-                        >
-                            {copiedId === "endpoint" ? (
-                                <>
-                                    <Check className="h-3.5 w-3.5 text-success" />
-                                    {t("profile.mcp.copied")}
-                                </>
-                            ) : (
-                                <>
-                                    <Copy className="h-3.5 w-3.5" />
-                                    {t("profile.mcp.copyUrl")}
-                                </>
-                            )}
-                        </button>
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-micro font-medium text-ink-secondary">
+                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                        {t("profile.mcp.oauthBadge")}
+                    </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle bg-canvas/60 px-5 py-3">
+                <div className="flex items-center gap-2 rounded-xl bg-surface-muted/60 px-3.5 py-2.5">
+                    <code
+                        className="min-w-0 flex-1 truncate font-mono text-caption text-ink"
+                        title={unifiedUrl}
+                    >
+                        {unifiedUrl}
+                    </code>
+                    <button
+                        type="button"
+                        onClick={copyEndpoint}
+                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-micro font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+                        aria-label={t("profile.mcp.copyEndpoint")}
+                    >
+                        {copiedId === "endpoint" ? (
+                            <>
+                                <Check className="h-3.5 w-3.5 text-success" />
+                                {t("profile.mcp.copied")}
+                            </>
+                        ) : (
+                            <>
+                                <Copy className="h-3.5 w-3.5" />
+                                {t("profile.mcp.copyUrl")}
+                            </>
+                        )}
+                    </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={copyAgentPrompt}
@@ -221,7 +191,7 @@ const McpAuthorizationPanel = () => {
                     <button
                         type="button"
                         onClick={copyConfigJson}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-subtle px-3.5 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
                     >
                         {copiedId === "config-json" ? (
                             <Check className="h-3.5 w-3.5 text-success" />
@@ -233,26 +203,23 @@ const McpAuthorizationPanel = () => {
                 </div>
             </div>
 
-            {/* Authorized Clients Section */}
-            <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-body font-semibold text-ink">
-                        <ShieldCheck className="h-4 w-4 text-ink-secondary" />
-                        <span>{t("profile.mcp.clientsTitle")}</span>
-                        {clients.length > 0 && (
-                            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
-                                {clients.length}
-                            </span>
-                        )}
-                    </div>
+            {/* Authorized Clients (flat hairline list) */}
+            <div className="pt-6">
+                <div className="flex items-center gap-2 text-body font-semibold text-ink">
+                    <span>{t("profile.mcp.clientsTitle")}</span>
+                    {clients.length > 0 && (
+                        <span className="text-micro font-normal text-ink-muted">
+                            ({clients.length})
+                        </span>
+                    )}
                 </div>
 
                 {clients.length === 0 ? (
-                    <div className="rounded-card border border-dashed border-border bg-canvas/40 px-4 py-6 text-center text-caption leading-5 text-ink-muted">
+                    <p className="mt-3 text-caption leading-5 text-ink-muted">
                         {t("profile.mcp.noClientsHint")}
-                    </div>
+                    </p>
                 ) : (
-                    <div className="space-y-3">
+                    <ul className="mt-2 divide-y divide-border-subtle">
                         {clients.map((client) => {
                             const scopes = Array.isArray(client.scopes)
                                 ? client.scopes
@@ -270,34 +237,26 @@ const McpAuthorizationPanel = () => {
                             ).toUpperCase();
 
                             return (
-                                <div
-                                    key={client.clientId}
-                                    className="rounded-card border border-border-subtle bg-surface p-4 shadow-subtle"
-                                >
-                                    <div className="flex items-start justify-between gap-3">
+                                <li key={client.clientId} className="py-4">
+                                    <div className="flex items-center justify-between gap-3">
                                         <div className="flex min-w-0 items-center gap-3">
-                                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-muted text-caption font-semibold text-ink">
+                                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-caption font-semibold text-ink">
                                                 {initial}
                                             </span>
                                             <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="truncate text-body font-semibold text-ink">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="truncate text-body font-medium text-ink">
                                                         {client.clientName}
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
-                                                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                                                    <span className="text-micro text-ink-muted">
+                                                        ·{" "}
                                                         {t(
-                                                            "profile.mcp.authorizedBadge",
+                                                            "profile.mcp.scopeCount",
+                                                            {
+                                                                count: scopes.length,
+                                                            },
                                                         )}
                                                     </span>
-                                                </div>
-                                                <div className="mt-0.5 text-micro text-ink-muted">
-                                                    {t(
-                                                        "profile.mcp.scopeCount",
-                                                        {
-                                                            count: scopes.length,
-                                                        },
-                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -307,7 +266,7 @@ const McpAuthorizationPanel = () => {
                                             onClick={() =>
                                                 setPendingRevoke(client)
                                             }
-                                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-micro font-medium text-ink-secondary transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger-fg"
+                                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-micro font-medium text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg"
                                             aria-label={t(
                                                 "profile.mcp.revokeClient",
                                             )}
@@ -318,11 +277,11 @@ const McpAuthorizationPanel = () => {
                                     </div>
 
                                     {scopes.length > 0 && (
-                                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-3">
+                                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-11">
                                             {visibleScopes.map((scope) => (
                                                 <span
                                                     key={scope}
-                                                    className={`rounded-md px-2 py-0.5 text-micro font-medium ${ACCESS_PILL_STYLES[accessOf(scope)]}`}
+                                                    className={`rounded-md px-2 py-0.5 text-micro ${ACCESS_PILL_STYLES[accessOf(scope)]}`}
                                                 >
                                                     {t(
                                                         `profile.mcp.consent.scopes.${scopeKey(scope)}.title`,
@@ -338,7 +297,7 @@ const McpAuthorizationPanel = () => {
                                                             client.clientId,
                                                         )
                                                     }
-                                                    className="inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-micro font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                                                    className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-micro text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                                                 >
                                                     {expanded ? (
                                                         <>
@@ -362,10 +321,10 @@ const McpAuthorizationPanel = () => {
                                             )}
                                         </div>
                                     )}
-                                </div>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 )}
             </div>
 
