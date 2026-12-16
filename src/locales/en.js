@@ -125,6 +125,12 @@ export default {
         is_default: "Global default",
         useDefault: "Use global default",
         inlineCredential: "Keep existing space credential",
+        provider: "Storage provider",
+        providers: {
+            aliyun_oss: "Alibaba Cloud OSS",
+            local_disk: "Local server disk",
+        },
+        localNoCredential: "Local disk (no credentials)",
         "writesEnabled": "Independent storage is enabled. New documents and nonimage attachments use these rules.",
         "writesDisabled": "New writes are not managed by the storage center yet. Configure and verify storage, then enable integration for each service in Services and runtime settings. Historical reads depend on cutover status; do not disable a service after cutover without verifying access.",
         "reconcile": "Reconcile upload",

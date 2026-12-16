@@ -125,6 +125,12 @@ export default {
         is_default: "全局默认",
         useDefault: "使用全局默认",
         inlineCredential: "保留空间原凭据",
+        provider: "存储方式",
+        providers: {
+            aliyun_oss: "阿里云 OSS",
+            local_disk: "服务器本地磁盘",
+        },
+        localNoCredential: "本地磁盘（无需凭据）",
         "writesEnabled": "独立存储已启用：新文档和非图片附件使用下方规则。",
         "writesDisabled": "独立存储尚未接管新写入。配置并验证存储中心后，在“服务与运行配置”中逐个服务启用接管；历史文件读取取决于接管状态，请勿直接关闭已启用的服务。",
         "reconcile": "核对恢复",

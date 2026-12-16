@@ -14,7 +14,7 @@ import { formInputCls } from "@shared/ui/forms/formStyles";
 import { storageService } from "../services/storageService";
 
 const tabs = ["spaces", "rules", "files", "directories", "audit"];
-const emptySpace = { id: "", name: "", region: "", bucket: "", endpoint: "", download_endpoint: "" };
+const emptySpace = { id: "", name: "", provider: "aliyun_oss", region: "", bucket: "", endpoint: "", download_endpoint: "" };
 const emptyRule = { purpose: "", name: "", space_id: "", prefix: "agent/documents/{owner}/{yyyy}/{mm}", max_bytes: 20971520, extensions: "pdf,docx", enabled: true };
 
 /** Storage configuration is write-only for credentials; rules never rewrite historical locations. */
@@ -111,10 +111,19 @@ export default function AdminStoragePage() {
         event.preventDefault();
         if (!editor) return;
         const { kind, values } = editor;
-        const payload = kind === "spaces" ? {
+        const provider = values.provider || "aliyun_oss";
+        const payload = kind === "spaces" ? (provider === "local_disk" ? {
+            provider: "local_disk",
+            name: values.name,
+            region: values.region || "local",
+            bucket: values.bucket,
+            endpoint: values.download_endpoint,
+            download_endpoint: values.download_endpoint,
+        } : {
+            provider: "aliyun_oss",
             name: values.name, region: values.region, bucket: values.bucket, endpoint: values.endpoint, download_endpoint: values.download_endpoint,
             ...(values.credential_id !== "@inline" && { credential_id: values.credential_id || null }),
-        } : { ...values, max_bytes: Number(values.max_bytes), extensions: values.extensions.split(",").map(value => value.trim().toLowerCase()).filter(Boolean) };
+        }) : { ...values, max_bytes: Number(values.max_bytes), extensions: values.extensions.split(",").map(value => value.trim().toLowerCase()).filter(Boolean) };
         action("save", async config => {
             await storageService.save(kind, kind === "rules" ? values.purpose : values.id, payload, config);
             if (!config.signal.aborted) setEditor(null);
@@ -143,8 +152,11 @@ export default function AdminStoragePage() {
             onClick={() => action("reconcile:" + row.id, config => storageService.reconcile(row.id, config))}>{t("storage.reconcile")}</Button>}
     </div>;
     let columns;
-    if (tab === "spaces") columns = ["id", "name", "region", "bucket", "endpoint", "credential_id"].map(key => ({ key, title: t("storage." + key),
-        render: row => <span className="break-all">{key !== "credential_id" ? row[key]
+    if (tab === "spaces") columns = ["id", "name", "provider", "region", "bucket", "endpoint", "credential_id"].map(key => ({ key, title: t("storage." + key),
+        render: row => <span className="break-all">{key === "provider"
+            ? t("storage.providers." + (row.provider === "local_disk" ? "local_disk" : "aliyun_oss"))
+            : key !== "credential_id" ? row[key]
+            : row.provider === "local_disk" ? t("storage.localNoCredential")
             : row.credential_id ? profiles.find(item => item.id === row.credential_id)?.name || row.credential_id
                 : t(row.credentialSource === "inline" ? "storage.inlineCredential" : "storage.useDefault")}</span> }));
     else if (tab === "rules") columns = ["purpose", "name", "space_id", "prefix", "max_bytes", "extensions", "enabled"].map(key => ({ key, title: t("storage." + key),
@@ -232,13 +244,40 @@ export default function AdminStoragePage() {
             {editor && <form id="storage-editor-form" onSubmit={save} className="space-y-4">
                 <div className="text-caption text-ink-secondary">{t(editor.kind === "rules" ? "storage.ruleHint" : "storage.credentialsHint")}</div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {editor.kind === "spaces" ? <>{field("id", "text", editor.existing)}{field("name")}{field("region", "text", editor.existing)}{field("bucket", "text", editor.existing)}
-                        {field("endpoint", "url")}{field("download_endpoint", "url")}
-                        <FormField label={t("storage.credential_id")}><CustomSelect value={editor.values.credential_id} disabled={!!pending}
-                            options={[{ value: "", label: t("storage.useDefault") },
-                                ...(editor.values.credentialSource === "inline" ? [{ value: "@inline", label: t("storage.inlineCredential") }] : []),
-                                ...profiles.map(item => ({ value: item.id, label: item.name }))]}
-                            onChange={value => setEditor(current => ({ ...current, values: { ...current.values, credential_id: value } }))} /></FormField>
+                    {editor.kind === "spaces" ? <>
+                        {!editor.existing ? (
+                            <FormField label={t("storage.provider")}>
+                                <CustomSelect value={editor.values.provider || "aliyun_oss"} disabled={!!pending}
+                                    options={[
+                                        { value: "aliyun_oss", label: t("storage.providers.aliyun_oss") },
+                                        { value: "local_disk", label: t("storage.providers.local_disk") },
+                                    ]}
+                                    onChange={value => setEditor(current => ({
+                                        ...current,
+                                        values: {
+                                            ...current.values,
+                                            provider: value,
+                                            ...(value === "local_disk" ? { region: "local", credential_id: "" } : { region: current.values.region === "local" ? "" : current.values.region }),
+                                        },
+                                    }))} />
+                            </FormField>
+                        ) : (
+                            <FormField label={t("storage.provider")}>
+                                <input className={formInputCls} value={t("storage.providers." + (editor.values.provider === "local_disk" ? "local_disk" : "aliyun_oss"))} disabled />
+                            </FormField>
+                        )}
+                        {field("id", "text", editor.existing)}{field("name")}
+                        {field("region", "text", editor.existing || editor.values.provider === "local_disk")}
+                        {field("bucket", "text", editor.existing)}
+                        {editor.values.provider !== "local_disk" && field("endpoint", "url")}
+                        {field("download_endpoint", "url")}
+                        {editor.values.provider !== "local_disk" && (
+                            <FormField label={t("storage.credential_id")}><CustomSelect value={editor.values.credential_id} disabled={!!pending}
+                                options={[{ value: "", label: t("storage.useDefault") },
+                                    ...(editor.values.credentialSource === "inline" ? [{ value: "@inline", label: t("storage.inlineCredential") }] : []),
+                                    ...profiles.map(item => ({ value: item.id, label: item.name }))]}
+                                onChange={value => setEditor(current => ({ ...current, values: { ...current.values, credential_id: value } }))} /></FormField>
+                        )}
                     </> : <>
                         {field("purpose", "text", editor.existing)}
                         {field("name")}

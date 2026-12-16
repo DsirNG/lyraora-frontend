@@ -96,6 +96,31 @@ describe("storage center", () => {
         await screen.findByText("No records");
         expect(screen.queryByText("Test space")).toBeNull();
     });
+
+    it("allows creating a local_disk space without OSS credentials", async () => {
+        const saveSpy = vi.spyOn(storageService, "save").mockResolvedValue({});
+        await mount();
+        fireEvent.click(screen.getByRole("button", { name: "Add" }));
+        fireEvent.click(screen.getAllByRole("combobox")[0]);
+        fireEvent.click(await screen.findByRole("option", { name: "Local server disk" }));
+        fireEvent.change(screen.getByLabelText("Space ID"), { target: { value: "local-dxd" } });
+        fireEvent.change(screen.getByLabelText("Name"), { target: { value: "DXD Local" } });
+        fireEvent.change(screen.getByLabelText("Bucket"), { target: { value: "dxd-media" } });
+        fireEvent.change(screen.getByLabelText(en.storage.download_endpoint), { target: { value: "https://api-ppt.dsircity.top" } });
+        fireEvent.submit(document.getElementById("storage-editor-form"));
+        await waitFor(() => expect(saveSpy).toHaveBeenCalledWith(
+            "spaces",
+            "local-dxd",
+            expect.objectContaining({
+                provider: "local_disk",
+                name: "DXD Local",
+                region: "local",
+                bucket: "dxd-media",
+                download_endpoint: "https://api-ppt.dsircity.top",
+            }),
+            expect.anything(),
+        ));
+    });
 });
 
 it("shows a configuration link and toast when storage is unconfigured", async () => {

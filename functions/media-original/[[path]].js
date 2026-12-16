@@ -17,11 +17,16 @@ export async function onRequestGet({ request }) {
     if (result.status === 302) {
         const target = new URL(result.headers.get("location"));
         await result.body?.cancel();
+        const allowedOss =
+            target.origin === "https://dinqor.oss-cn-beijing.aliyuncs.com" &&
+            target.pathname.startsWith("/photos/");
+        const allowedLocal =
+            target.origin === "https://api-ppt.dsircity.top" &&
+            target.pathname.startsWith("/v1/local-media/");
         if (
-            target.origin !== "https://dinqor.oss-cn-beijing.aliyuncs.com" ||
+            (!allowedOss && !allowedLocal) ||
             target.username ||
-            target.password ||
-            !target.pathname.startsWith("/photos/")
+            target.password
         )
             return new Response(null, { status: 502 });
         result = await fetch(target, options);
