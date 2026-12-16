@@ -6,13 +6,17 @@
 const env = import.meta.env;
 
 /** 国内入口域名：静态资源与 API 均由国内服务器（dxd）就近提供，海外仍走 Cloudflare。 */
-const CN_ENTRY_HOSTS = ["dinqor.cn", "www.dinqor.cn"];
-const CN_API_ORIGIN = "https://api.dinqor.cn";
+const CN_ENTRY_API_ORIGINS = {
+    "dinqor.cn": "https://api.dinqor.cn",
+    "www.dinqor.cn": "https://api.dinqor.cn",
+    "app.dsircity.top": "https://app.dsircity.top",
+};
 
 /** 按当前访问域名选择 API 地址；其它域名沿用构建时配置，SSR/测试环境无 window 时同样回退。 */
 export function resolveApiBaseUrl(configured, hostname) {
-    if (hostname && CN_ENTRY_HOSTS.includes(hostname.toLowerCase())) {
-        return CN_API_ORIGIN;
+    const key = hostname?.toLowerCase();
+    if (key && Object.hasOwn(CN_ENTRY_API_ORIGINS, key)) {
+        return CN_ENTRY_API_ORIGINS[key];
     }
     return configured;
 }

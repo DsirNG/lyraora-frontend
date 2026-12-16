@@ -4,9 +4,11 @@ import { resolveApiBaseUrl } from "./env";
 const CONFIGURED = "https://api.xiaodongding.dpdns.org";
 
 describe("resolveApiBaseUrl", () => {
-    it("uses the domestic API entry on dinqor.cn", () => {
+    it("uses the domestic API entry on dinqor.cn and app.dsircity.top", () => {
         expect(resolveApiBaseUrl(CONFIGURED, "dinqor.cn")).toBe("https://api.dinqor.cn");
         expect(resolveApiBaseUrl(CONFIGURED, "WWW.dinqor.cn")).toBe("https://api.dinqor.cn");
+        expect(resolveApiBaseUrl(CONFIGURED, "app.dsircity.top")).toBe("https://app.dsircity.top");
+        expect(resolveApiBaseUrl(CONFIGURED, "APP.DSIRCITY.TOP")).toBe("https://app.dsircity.top");
     });
 
     it("keeps the configured API for overseas and local hosts", () => {
