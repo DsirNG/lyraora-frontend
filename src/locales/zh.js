@@ -3156,6 +3156,23 @@ export default {
             copyAgentPrompt: "复制给 Agent 的提示词",
             agentPromptCopied: "已复制接入提示词，可直接发给外部 Agent",
             copyConfigJson: "复制 MCP 配置 JSON",
+            copied: "已复制",
+            copyUrl: "复制地址",
+            oauthBadge: "OAuth 2.1 · PKCE",
+            authorizedBadge: "已授权",
+            scopeCount: "{{count}} 项权限",
+            showMoreScopes: "展开其余 {{count}} 项",
+            collapseScopes: "收起",
+            revokeButton: "撤销",
+            revokeConfirmTitle: "撤销客户端授权",
+            revokeConfirmMessage:
+                "确认撤销「{{client}}」的授权吗？撤销后该客户端将立即失去对 DinQorAI 的访问权限，需重新授权后才能继续使用。",
+            revokeConfirmAction: "确认撤销",
+            noClientsHint:
+                "暂无已授权的外部客户端。复制上方提示词发给 Claude、Cursor 或 Muse，即可自动发起浏览器授权。",
+            capabilityWorkspace: "对话与知识库",
+            capabilityBlog: "本站博客",
+            capabilityPublish: "公众号 / CSDN / 掘金",
             configJsonCopied: "已复制 MCP 配置 JSON",
             agentPromptTemplate:
                 "请帮我接入 DinQorAI 的统一 MCP 服务：{{url}}\n\n该地址支持标准 MCP Streamable HTTP + OAuth 2.1（PKCE，支持动态客户端注册，无需手动填 Token 或 Client ID）。请直接发起连接并给出浏览器授权链接，我确认授权后你可以查看我的历史对话与项目知识库、整理分集文档，并在我确认后发布或同步文章到本站、微信公众号、CSDN 与掘金。",

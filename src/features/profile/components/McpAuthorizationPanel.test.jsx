@@ -63,4 +63,29 @@ describe("McpAuthorizationPanel", () => {
         });
         expect(toast.success).toHaveBeenCalledWith(zh.profile.mcp.configJsonCopied);
     });
+
+    it("requires explicit confirmation before revoking an authorized MCP client", async () => {
+        vi.spyOn(mcpOAuthService, "listClients").mockResolvedValue([
+            {
+                clientId: "client-muse",
+                clientName: "Muse",
+                scopes: ["blog:read", "blog:write", "csdn:publish", "juejin:publish", "workspace:read"],
+            },
+        ]);
+        const revokeSpy = vi.spyOn(mcpOAuthService, "revokeClient").mockResolvedValue(undefined);
+
+        await mount("zh");
+        expect(await screen.findByText("Muse")).toBeInTheDocument();
+
+        // Clicking Revoke opens the confirmation modal and must NOT revoke immediately.
+        fireEvent.click(screen.getByRole("button", { name: zh.profile.mcp.revokeClient }));
+        expect(revokeSpy).not.toHaveBeenCalled();
+        expect(await screen.findByText(zh.profile.mcp.revokeConfirmTitle)).toBeInTheDocument();
+
+        // Confirming performs the revocation and removes the client from the list.
+        fireEvent.click(screen.getByRole("button", { name: zh.profile.mcp.revokeConfirmAction }));
+        await waitFor(() => expect(revokeSpy).toHaveBeenCalledWith("client-muse"));
+        await waitFor(() => expect(screen.queryByText("Muse")).toBeNull());
+        expect(toast.success).toHaveBeenCalledWith(zh.profile.mcp.clientRevoked);
+    });
 });

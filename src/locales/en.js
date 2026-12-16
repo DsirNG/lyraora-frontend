@@ -3209,6 +3209,23 @@ export default {
             copyAgentPrompt: "Copy prompt for Agent",
             agentPromptCopied: "Copied setup prompt for your external Agent",
             copyConfigJson: "Copy MCP config JSON",
+            copied: "Copied",
+            copyUrl: "Copy URL",
+            oauthBadge: "OAuth 2.1 · PKCE",
+            authorizedBadge: "Authorized",
+            scopeCount: "{{count}} permissions",
+            showMoreScopes: "Show {{count}} more",
+            collapseScopes: "Collapse",
+            revokeButton: "Revoke",
+            revokeConfirmTitle: "Revoke client access",
+            revokeConfirmMessage:
+                "Revoke access for “{{client}}”? It will immediately lose access to your DinQorAI account and must re-authorize to reconnect.",
+            revokeConfirmAction: "Revoke access",
+            noClientsHint:
+                "No external clients authorized yet. Copy the prompt above and paste it into Claude, Cursor, or another Agent to start browser authorization.",
+            capabilityWorkspace: "Chats & Knowledge",
+            capabilityBlog: "Blog",
+            capabilityPublish: "WeChat / CSDN / Juejin",
             configJsonCopied: "Copied MCP config JSON",
             agentPromptTemplate:
                 "Please connect to my unified DinQorAI MCP server at {{url}}.\n\nIt supports standard MCP Streamable HTTP with OAuth 2.1 (PKCE + dynamic client registration; no manual token or client ID needed). Please start the connection and provide the browser authorization link so I can grant access to my conversations, project knowledge base, episodes, and blog/platform publishing tools.",

@@ -42,8 +42,8 @@ const ACCESS_STYLES = {
 
 const CardShell = ({ children }) => (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-        <div className="w-full max-w-xl rounded-card border border-border-subtle bg-surface p-6 shadow-subtle sm:p-8">
-            {children}
+        <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-subtle">
+            <div className="p-6 sm:p-8">{children}</div>
         </div>
     </main>
 );
@@ -162,25 +162,33 @@ const McpOAuthAuthorizePage = () => {
 
     return (
         <CardShell>
-            <header className="flex items-start gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink">
-                    <ShieldCheck className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                    <h1 className="text-title font-semibold leading-6 text-ink">
-                        {t("profile.mcp.consent.title", { client: clientName })}
-                    </h1>
-                    <p className="mt-1 text-caption leading-5 text-ink-muted">
-                        {t("profile.mcp.consent.subtitle")}
-                    </p>
+            <header className="flex flex-col items-center text-center">
+                <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 place-items-center rounded-2xl bg-ink text-body font-bold text-canvas shadow-subtle">
+                        D
+                    </span>
+                    <span className="text-caption text-ink-faint">⇄</span>
+                    <span className="grid h-11 w-11 place-items-center rounded-2xl border border-border-subtle bg-surface-muted text-body font-semibold text-ink">
+                        {(clientName.trim()[0] || "M").toUpperCase()}
+                    </span>
                 </div>
+                <h1 className="mt-4 text-title font-semibold leading-6 text-ink">
+                    {t("profile.mcp.consent.title", { client: clientName })}
+                </h1>
+                <p className="mt-1.5 max-w-md text-caption leading-5 text-ink-muted">
+                    {t("profile.mcp.consent.subtitle")}
+                </p>
+                {displayName && (
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro text-ink-secondary">
+                        <span className="grid h-4 w-4 place-items-center rounded-full bg-ink text-[10px] font-semibold text-canvas">
+                            {displayName[0].toUpperCase()}
+                        </span>
+                        {t("profile.mcp.consent.signedInAs", {
+                            name: displayName,
+                        })}
+                    </div>
+                )}
             </header>
-
-            {displayName && (
-                <div className="mt-5 rounded-control border border-border-subtle bg-canvas px-3 py-2 text-caption text-ink-secondary">
-                    {t("profile.mcp.consent.signedInAs", { name: displayName })}
-                </div>
-            )}
 
             <div className="mt-5 flex items-center justify-between gap-3">
                 <div className="text-body font-semibold text-ink">
