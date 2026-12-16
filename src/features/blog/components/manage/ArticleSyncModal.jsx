@@ -94,6 +94,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     const [progressNotes, setProgressNotes] = useState({});
     const [activeSyncId, setActiveSyncId] = useState("");
     const [localDeliveryMode, setLocalDeliveryMode] = useState("draft");
+    const [localFormats, setLocalFormats] = useState({ douyin: "imageText" });
     const [cloudDelivery, setCloudDelivery] = useState(() =>
         Object.fromEntries(
             CLOUD_PLATFORMS.map((item) => [item.id, item.defaultDelivery]),
@@ -344,6 +345,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                         fullArticle,
                         {
                             mode: localDeliveryMode,
+                            format: localFormats[id],
                             onProgress: (evt) => {
                                 if (evt?.message) {
                                     setProgressNotes((current) => ({
@@ -794,6 +796,62 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
                                             ) : null}
                                         </label>
+                                        {id === "douyin" &&
+                                        checked &&
+                                        !synced ? (
+                                            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface/60 px-2.5 py-1.5 text-micro">
+                                                <span className="text-ink-muted">
+                                                    {t(
+                                                        "articleSync.formatLabel",
+                                                    )}
+                                                </span>
+                                                <div className="inline-flex rounded-full border border-border-subtle bg-canvas p-0.5">
+                                                    {[
+                                                        {
+                                                            value: "imageText",
+                                                            label: t(
+                                                                "articleSync.formatImageText",
+                                                            ),
+                                                        },
+                                                        {
+                                                            value: "longArticle",
+                                                            label: t(
+                                                                "articleSync.formatLongArticle",
+                                                            ),
+                                                        },
+                                                    ].map((opt) => {
+                                                        const active =
+                                                            (localFormats[id] ||
+                                                                "imageText") ===
+                                                            opt.value;
+                                                        return (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                disabled={busy}
+                                                                onClick={() =>
+                                                                    setLocalFormats(
+                                                                        (
+                                                                            cur,
+                                                                        ) => ({
+                                                                            ...cur,
+                                                                            [id]: opt.value,
+                                                                        }),
+                                                                    )
+                                                                }
+                                                                className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                                                                    active
+                                                                        ? "bg-ink text-canvas"
+                                                                        : "text-ink-muted hover:text-ink"
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ) : null}
                                         {errors[id] ? (
                                             <div
                                                 role="alert"

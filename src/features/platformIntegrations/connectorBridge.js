@@ -142,7 +142,7 @@ export function requestConnector(payload, { onProgress } = {}) {
     const requestId = window.crypto.randomUUID();
     const timeoutMs =
         payload.type === "LOCAL_SYNC_ARTICLE"
-            ? 120000
+            ? null
             : payload.type === "READ_PROFILE"
               ? 30000
               : payload.type === "START" ||
@@ -162,10 +162,13 @@ export function requestConnector(payload, { onProgress } = {}) {
         "TAVILY_AUTHORIZE_CONSOLE_RESULT",
     ]);
     return new Promise((resolve, reject) => {
-        const timeout = window.setTimeout(() => {
-            window.removeEventListener("message", onMessage);
-            reject(new Error("Browser connector is not available"));
-        }, timeoutMs);
+        const timeout =
+            timeoutMs == null
+                ? null
+                : window.setTimeout(() => {
+                      window.removeEventListener("message", onMessage);
+                      reject(new Error("Browser connector is not available"));
+                  }, timeoutMs);
         const onMessage = (event) => {
             if (
                 event.source !== window ||
@@ -180,7 +183,7 @@ export function requestConnector(payload, { onProgress } = {}) {
                 return;
             }
             if (!expectedReplies.has(event.data.type)) return;
-            window.clearTimeout(timeout);
+            if (timeout !== null) window.clearTimeout(timeout);
             window.removeEventListener("message", onMessage);
             if (event.data.type === "PONG") {
                 resolve({
@@ -302,7 +305,7 @@ export const openLocalPlatformLogin = (platform) =>
 export const syncArticleViaLocalConnector = (
     platform,
     article,
-    { mode = "draft", onProgress } = {},
+    { mode = "draft", format, onProgress } = {},
 ) => {
     const markdown = article?.markdown ?? article?.content ?? "";
     const html = article?.html || markdownToBasicHtml(markdown);
@@ -316,6 +319,7 @@ export const syncArticleViaLocalConnector = (
             type: "LOCAL_SYNC_ARTICLE",
             platform,
             mode,
+            format,
             article: {
                 title: article?.title || "",
                 markdown,
