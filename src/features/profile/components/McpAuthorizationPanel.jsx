@@ -20,7 +20,7 @@ const KNOWN_SCOPES = new Set([
 ]);
 
 const resolveMcpGatewayOrigin = () => {
-    const raw = ENV_CONFIG.BASE_URL?.trim();
+    const raw = (ENV_CONFIG.CANONICAL_API_URL ?? ENV_CONFIG.BASE_URL)?.trim();
     if (raw && /^https?:\/\//i.test(raw)) {
         try {
             return new URL(raw).origin;

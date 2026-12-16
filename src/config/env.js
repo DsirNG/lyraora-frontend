@@ -5,6 +5,18 @@
 
 const env = import.meta.env;
 
+/** 国内入口域名：静态资源与 API 均由国内服务器（dxd）就近提供，海外仍走 Cloudflare。 */
+const CN_ENTRY_HOSTS = ["dinqor.cn", "www.dinqor.cn"];
+const CN_API_ORIGIN = "https://api.dinqor.cn";
+
+/** 按当前访问域名选择 API 地址；其它域名沿用构建时配置，SSR/测试环境无 window 时同样回退。 */
+export function resolveApiBaseUrl(configured, hostname) {
+    if (hostname && CN_ENTRY_HOSTS.includes(hostname.toLowerCase())) {
+        return CN_API_ORIGIN;
+    }
+    return configured;
+}
+
 export const ENV_CONFIG = {
     /** 是否为开发环境 */
     IS_DEV: env.DEV,
@@ -16,7 +28,13 @@ export const ENV_CONFIG = {
     MODE: env.MODE,
 
     /** API 基础路径 */
-    BASE_URL: import.meta.env.VITE_API_BASE_URL,
+    BASE_URL: resolveApiBaseUrl(
+        import.meta.env.VITE_API_BASE_URL,
+        typeof window === "undefined" ? undefined : window.location?.hostname,
+    ),
+
+    /** 对外规范 API 地址（MCP / OAuth 的 issuer 固定于此，与访问入口无关） */
+    CANONICAL_API_URL: import.meta.env.VITE_API_BASE_URL,
 
     /** 请求超时时间 */
     TIMEOUT: Number(env.VITE_REQUEST_TIMEOUT) || 15000,
