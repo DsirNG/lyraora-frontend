@@ -4234,6 +4234,8 @@ export default {
         localExtensionRequired: "请先下载安装并启用 DinQorAI 浏览器扩展（v0.5.0+）后再执行本地直连同步。",
         localSessionMissing: "当前浏览器尚未登录该平台，请先点击“去登录”完成平台登录后再重试。",
         localSyncFailed: "本地扩展同步未完成，请确认浏览器扩展已启用且站点权限已开启。",
+        cancelSync: "取消同步",
+        localSyncCancelled: "已取消同步",
         wechatMpSubtitle: "内联排版 + 自动传图推入草稿箱",
         csdnSubtitle: "每天最多 3 篇，草稿也计入额度",
         deliveryLabel: "投放形态",

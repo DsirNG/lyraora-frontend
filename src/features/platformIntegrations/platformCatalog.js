@@ -54,6 +54,7 @@ export const LOCAL_PUBLISHING_PLATFORMS = PUBLISHING_PLATFORMS.filter(
 );
 
 const LOCAL_SYNC_STORAGE_KEY = "dinqorai:localSyncedPlatforms";
+const LOCAL_SYNC_DETAILS_KEY = "dinqorai:localSyncDetails";
 
 export const getLocalSyncedPlatforms = (postId) => {
     if (!postId || typeof window === "undefined") return [];
@@ -67,7 +68,25 @@ export const getLocalSyncedPlatforms = (postId) => {
     }
 };
 
-export const markLocalPlatformSynced = (postId, platformId) => {
+export const getLocalSyncDetails = (postId) => {
+    if (!postId || typeof window === "undefined") return {};
+    try {
+        const raw = window.localStorage.getItem(LOCAL_SYNC_DETAILS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const details = parsed?.[String(postId)];
+        return details && typeof details === "object" && !Array.isArray(details)
+            ? details
+            : {};
+    } catch {
+        return {};
+    }
+};
+
+export const markLocalPlatformSynced = (
+    postId,
+    platformId,
+    { url = null, published = false } = {},
+) => {
     if (!postId || !platformId || typeof window === "undefined") return;
     try {
         const raw = window.localStorage.getItem(LOCAL_SYNC_STORAGE_KEY);
@@ -81,6 +100,26 @@ export const markLocalPlatformSynced = (postId, platformId) => {
                 JSON.stringify(parsed),
             );
         }
+
+        const rawDetails = window.localStorage.getItem(LOCAL_SYNC_DETAILS_KEY);
+        const parsedDetails = rawDetails ? JSON.parse(rawDetails) : {};
+        const postDetails =
+            parsedDetails[key] && typeof parsedDetails[key] === "object"
+                ? parsedDetails[key]
+                : {};
+        postDetails[platformId] = {
+            url:
+                typeof url === "string" && /^https?:\/\//i.test(url)
+                    ? url
+                    : postDetails[platformId]?.url || null,
+            published: Boolean(published),
+            syncedAt: Date.now(),
+        };
+        parsedDetails[key] = postDetails;
+        window.localStorage.setItem(
+            LOCAL_SYNC_DETAILS_KEY,
+            JSON.stringify(parsedDetails),
+        );
     } catch {
         // Ignore storage quota or private-mode failures.
     }

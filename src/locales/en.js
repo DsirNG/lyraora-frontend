@@ -4332,6 +4332,8 @@ export default {
         localExtensionRequired: "Install and enable the DinQorAI browser extension (v0.5.0+) before running local sync.",
         localSessionMissing: "Not signed in on this browser. Click Sign in on the platform first, then retry.",
         localSyncFailed: "Local extension sync did not complete. Verify the extension and site permissions are enabled.",
+        cancelSync: "Cancel sync",
+        localSyncCancelled: "Sync cancelled",
         wechatMpSubtitle: "Inline styling + image upload to Drafts",
         csdnSubtitle: "Up to 3 saves per day; drafts count too",
         deliveryLabel: "Delivery",

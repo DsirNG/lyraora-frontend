@@ -16,6 +16,7 @@ import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import {
     checkLocalPlatformAuthStatuses,
     EXTENSION_DOWNLOAD_URL,
+    getLocalSyncDetails,
     getLocalSyncedPlatforms,
     getPlatformConnectorInfo,
     getPlatformLogoSrc,
@@ -87,10 +88,24 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
             getLocalSyncedPlatforms(post?.id).map((id) => [id, true]),
         ),
     );
-    const [syncUrls, setSyncUrls] = useState({});
+    const [syncUrls, setSyncUrls] = useState(() => {
+        const details = getLocalSyncDetails(post?.id);
+        return Object.fromEntries(
+            Object.entries(details)
+                .filter(([, item]) => item?.url)
+                .map(([id, item]) => [id, item.url]),
+        );
+    });
     // 本次会话刚同步出来的形态；列表还没重载时 platformSync 是旧的，靠它才不会把新草稿误判成已发布。
     const [syncedDelivery, setSyncedDelivery] = useState({});
-    const [syncPublished, setSyncPublished] = useState({});
+    const [syncPublished, setSyncPublished] = useState(() => {
+        const details = getLocalSyncDetails(post?.id);
+        return Object.fromEntries(
+            Object.entries(details)
+                .filter(([, item]) => item?.published)
+                .map(([id]) => [id, true]),
+        );
+    });
     const [progressNotes, setProgressNotes] = useState({});
     const [activeSyncId, setActiveSyncId] = useState("");
     const [localDeliveryMode, setLocalDeliveryMode] = useState("draft");
@@ -112,6 +127,11 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     });
     const [localAuthMap, setLocalAuthMap] = useState({});
     const syncingRef = useRef(false);
+    const abortControllerRef = useRef(null);
+
+    const cancelSync = useCallback(() => {
+        abortControllerRef.current?.abort();
+    }, []);
 
     const probeConnector = useCallback(async (forceRefresh = false) => {
         setProbing(true);
@@ -238,6 +258,8 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     const confirm = async () => {
         if (syncingRef.current || !pending.length) return;
         syncingRef.current = true;
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
         setBusy(true);
         let changed = false;
         let resolvedArticle = null;
@@ -266,6 +288,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
 
         try {
             for (const id of pending) {
+                if (controller.signal.aborted) break;
                 const cloudPlatform = CLOUD_PLATFORMS.find(
                     (item) => item.id === id,
                 );
@@ -346,6 +369,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                         {
                             mode: localDeliveryMode,
                             format: localFormats[id],
+                            signal: controller.signal,
                             onProgress: (evt) => {
                                 if (evt?.message) {
                                     setProgressNotes((current) => ({
@@ -370,11 +394,28 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                         }));
                     }
                     setProgressNotes((current) => ({ ...current, [id]: "" }));
-                    markLocalPlatformSynced(post.id, id);
+                    markLocalPlatformSynced(post.id, id, {
+                        url: result?.url || null,
+                        published: result?.draftOnly === false,
+                    });
                     changed = true;
                     onSynced?.(id);
                 } catch (error) {
                     const code = error?.code || error?.message;
+                    if (
+                        code === "LOCAL_SYNC_CANCELLED" ||
+                        controller.signal.aborted
+                    ) {
+                        setProgressNotes((current) => ({
+                            ...current,
+                            [id]: "",
+                        }));
+                        setErrors((current) => ({
+                            ...current,
+                            [id]: t("articleSync.localSyncCancelled"),
+                        }));
+                        break;
+                    }
                     const msg =
                         code === "LOCAL_SESSION_MISSING"
                             ? t("articleSync.localSessionMissing")
@@ -395,6 +436,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
             }
             if (changed) await onCompleted?.();
         } finally {
+            abortControllerRef.current = null;
             syncingRef.current = false;
             setBusy(false);
         }
@@ -409,9 +451,19 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
             height={580}
             footer={
                 <>
-                    <Button variant="ghost" disabled={busy} onClick={close}>
-                        {t("common.close")}
-                    </Button>
+                    {busy ? (
+                        <Button
+                            variant="ghost"
+                            onClick={cancelSync}
+                            className="text-danger-fg hover:text-danger-fg"
+                        >
+                            {t("articleSync.cancelSync")}
+                        </Button>
+                    ) : (
+                        <Button variant="ghost" onClick={close}>
+                            {t("common.close")}
+                        </Button>
+                    )}
                     <Button
                         variant="ink"
                         loading={busy}

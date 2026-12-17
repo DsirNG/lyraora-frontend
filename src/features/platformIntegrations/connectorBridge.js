@@ -138,7 +138,7 @@ export const markdownToBasicHtml = (markdown = "") => {
     return out.join("\n");
 };
 
-export function requestConnector(payload, { onProgress } = {}) {
+export function requestConnector(payload, { onProgress, signal } = {}) {
     const requestId = window.crypto.randomUUID();
     const timeoutMs =
         payload.type === "LOCAL_SYNC_ARTICLE"
@@ -162,11 +162,38 @@ export function requestConnector(payload, { onProgress } = {}) {
         "TAVILY_AUTHORIZE_CONSOLE_RESULT",
     ]);
     return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            const err = new Error("LOCAL_SYNC_CANCELLED");
+            err.code = "LOCAL_SYNC_CANCELLED";
+            reject(err);
+            return;
+        }
+        const cleanup = () => {
+            if (timeout !== null) window.clearTimeout(timeout);
+            window.removeEventListener("message", onMessage);
+            if (signal) signal.removeEventListener("abort", onAbort);
+        };
+        const onAbort = () => {
+            cleanup();
+            if (payload.type === "LOCAL_SYNC_ARTICLE") {
+                window.postMessage(
+                    {
+                        channel: CONNECTOR_CHANNEL,
+                        type: "CANCEL_LOCAL_SYNC",
+                        requestId,
+                    },
+                    window.location.origin,
+                );
+            }
+            const err = new Error("LOCAL_SYNC_CANCELLED");
+            err.code = "LOCAL_SYNC_CANCELLED";
+            reject(err);
+        };
         const timeout =
             timeoutMs == null
                 ? null
                 : window.setTimeout(() => {
-                      window.removeEventListener("message", onMessage);
+                      cleanup();
                       reject(new Error("Browser connector is not available"));
                   }, timeoutMs);
         const onMessage = (event) => {
@@ -183,8 +210,7 @@ export function requestConnector(payload, { onProgress } = {}) {
                 return;
             }
             if (!expectedReplies.has(event.data.type)) return;
-            if (timeout !== null) window.clearTimeout(timeout);
-            window.removeEventListener("message", onMessage);
+            cleanup();
             if (event.data.type === "PONG") {
                 resolve({
                     available: event.data.available === true,
@@ -248,6 +274,7 @@ export function requestConnector(payload, { onProgress } = {}) {
             }
         };
         window.addEventListener("message", onMessage);
+        if (signal) signal.addEventListener("abort", onAbort, { once: true });
         window.postMessage(
             { channel: CONNECTOR_CHANNEL, ...payload, requestId },
             window.location.origin,
@@ -305,7 +332,7 @@ export const openLocalPlatformLogin = (platform) =>
 export const syncArticleViaLocalConnector = (
     platform,
     article,
-    { mode = "draft", format, onProgress } = {},
+    { mode = "draft", format, onProgress, signal } = {},
 ) => {
     const markdown = article?.markdown ?? article?.content ?? "";
     const html = article?.html || markdownToBasicHtml(markdown);
@@ -329,6 +356,6 @@ export const syncArticleViaLocalConnector = (
                 tags: rawTags.filter(Boolean),
             },
         },
-        { onProgress },
+        { onProgress, signal },
     );
 };
