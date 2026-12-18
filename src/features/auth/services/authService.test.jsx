@@ -78,7 +78,7 @@ describe("authService password management", () => {
 
         expect(apiMock.get).toHaveBeenCalledWith(
             "/api/auth/code",
-            { email: "user@example.com" },
+            { email: "user@example.com", purpose: "login" },
             { _sensitive: true },
         );
     });

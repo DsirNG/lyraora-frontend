@@ -59,8 +59,8 @@ export const authService = {
      * @param {string} email
      * @returns {Promise<void>}
      */
-    sendCode: (email) => {
-        return get(`${BASE}/code`, { email }, { _sensitive: true });
+    sendCode: (email, purpose = "login") => {
+        return get(`${BASE}/code`, { email, purpose }, { _sensitive: true });
     },
 
     /** Reset a forgotten password after the email verification code is checked. */

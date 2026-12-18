@@ -236,9 +236,9 @@ const LoginPage = ({ adminTarget }) => {
         setAuthMethod(nextMethod);
     };
 
-    const sendVerificationCode = async (email, requireConsent = false) => {
+    const sendVerificationCode = async (email, purpose) => {
         if (sendingCode || sendCodeLockRef.current || countdown > 0) return;
-        if (requireConsent && !consent) {
+        if (purpose === "login" && !consent) {
             toast.warning(t("auth.sms.consentRequired"));
             return;
         }
@@ -250,7 +250,7 @@ const LoginPage = ({ adminTarget }) => {
         sendCodeLockRef.current = true;
         setSendingCode(true);
         try {
-            await authService.sendCode(email.trim());
+            await authService.sendCode(email.trim(), purpose);
             setCountdown(60);
             toast.success(t("auth.login.codeSent"));
         } catch (err) {
@@ -261,8 +261,8 @@ const LoginPage = ({ adminTarget }) => {
         }
     };
 
-    const handleSendCode = () => sendVerificationCode(formData.account, true);
-    const handleSendResetCode = () => sendVerificationCode(resetEmail, false);
+    const handleSendCode = () => sendVerificationCode(formData.account, "login");
+    const handleSendResetCode = () => sendVerificationCode(resetEmail, "reset");
 
     const openPasswordReset = () => {
         setResetEmail(formData.account.includes("@") ? formData.account : "");
