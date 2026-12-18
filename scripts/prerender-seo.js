@@ -30,7 +30,9 @@ const API_BASE = process.env.SEO_API_BASE || "https://api.dinqor.cn/api";
 const SEO_PRERENDER_REQUIRED = process.env.SEO_PRERENDER_REQUIRED === "true";
 const API_TIMEOUT_MS = 15_000;
 const API_RETRY_COUNT = 3;
-const DIST_DIR = path.join(__dirname, "..", "dist");
+const DIST_DIR = process.env.SEO_DIST_DIR
+    ? path.resolve(process.env.SEO_DIST_DIR)
+    : path.join(__dirname, "..", "dist");
 const INDEX_HTML_PATH = path.join(DIST_DIR, "index.html");
 const OG_IMAGE = `${SITE_URL}/og-image.png?v=lyraora2`;
 const BRAND_KEYWORDS =
@@ -354,7 +356,7 @@ async function main() {
 
     // 检查 dist/index.html 是否存在
     if (!fs.existsSync(INDEX_HTML_PATH)) {
-        console.error("❌ dist/index.html 不存在，请先运行 vite build");
+        console.error(`❌ ${INDEX_HTML_PATH} 不存在，请先运行 vite build`);
         process.exit(1);
     }
 
