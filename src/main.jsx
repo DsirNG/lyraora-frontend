@@ -1,7 +1,7 @@
 /**
  * 应用入口文件
  * @module main
- * @author DinQorAI Team
+ * @author Lyraora Team
  * @created 2026-02-05
  */
 

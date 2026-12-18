@@ -239,7 +239,7 @@ const CreatorCenterInner = () => {
                             title={t("workspace.backToChat")}
                         >
                             <img
-                                src="/assets/workspace/workspace-logo.png"
+                                src="/lyraora-logo.svg"
                                 alt=""
                                 className="h-5 w-5 rounded-[5px] object-contain"
                             />

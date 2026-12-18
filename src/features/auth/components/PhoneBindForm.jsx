@@ -90,7 +90,7 @@ export default function PhoneBindForm({
                 if (result.needsConfirmLink && result.confirmLinkToken) {
                     setConfirmLinkState({
                         confirmLinkToken: result.confirmLinkToken,
-                        nickname: result.linkTarget?.nickname || "DinQor",
+                        nickname: result.linkTarget?.nickname || "Lyraora",
                         phoneMasked: result.linkTarget?.phoneMasked || phone,
                     });
                     return;

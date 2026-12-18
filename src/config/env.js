@@ -7,6 +7,8 @@ const env = import.meta.env;
 
 /** 国内入口域名：静态资源与 API 均由国内服务器（dxd）就近提供，海外仍走 Cloudflare。 */
 const CN_ENTRY_API_ORIGINS = {
+    "lyraora.com": "https://api.dinqor.cn",
+    "www.lyraora.com": "https://api.dinqor.cn",
     "dinqor.cn": "https://api.dinqor.cn",
     "www.dinqor.cn": "https://api.dinqor.cn",
     "app.dsircity.top": "https://app.dsircity.top",

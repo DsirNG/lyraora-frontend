@@ -433,14 +433,14 @@ const LoginPage = ({ adminTarget }) => {
             <div className={styles.ambientGlow} aria-hidden="true" />
 
             <header className={styles.topBar}>
-                <Link to="/" aria-label="DinQorAI" className={styles.brand}>
+                <Link to="/" aria-label="Lyraora" className={styles.brand}>
                     <img
-                        src={management ? "/logo-512.png" : "/assets/workspace/workspace-logo.png"}
+                        src={management ? "/logo-512.png" : "/lyraora-logo.svg"}
                         alt=""
                         className="h-8 w-8 rounded-lg object-contain"
                     />
                     <span className="text-title font-semibold tracking-tight text-ink">
-                        DinQor
+                        Lyraora
                     </span>
                 </Link>
             </header>
@@ -1023,7 +1023,7 @@ const LoginPage = ({ adminTarget }) => {
             </div>
 
             <footer className={styles.footerBar}>
-                <span className="text-micro text-ink-faint">© DinQorAI</span>
+                <span className="text-micro text-ink-faint">© Lyraora</span>
                 <span aria-hidden="true" className="text-micro text-ink-faint">
                     ·
                 </span>

@@ -231,7 +231,7 @@ describe("WorkspaceSidebar selection", () => {
         expect(workspaceNav.queryByRole("button", { name: "文档" })).not.toBeInTheDocument();
         expect(workspaceNav.queryByRole("button", { name: "记忆" })).not.toBeInTheDocument();
 
-        fireEvent.click(screen.getByTitle("DinQor"));
+        fireEvent.click(screen.getByTitle("Lyraora"));
         expect(onSelectView).toHaveBeenCalledWith("articles");
         expect(onNewConversation).not.toHaveBeenCalled();
     });

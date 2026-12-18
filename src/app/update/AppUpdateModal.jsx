@@ -18,8 +18,8 @@ export default function AppUpdateModal({ isOpen }) {
             <div className="w-full max-w-[340px] rounded-2xl border border-border bg-surface-elevated p-5 shadow-float">
                 <div className="flex items-start gap-3.5">
                     <img
-                        src="/assets/workspace/workspace-logo.png"
-                        alt="DinQor"
+                        src="/lyraora-logo.svg"
+                        alt="Lyraora"
                         className="h-10 w-10 shrink-0 rounded-xl object-contain"
                     />
                     <div className="min-w-0 flex-1">

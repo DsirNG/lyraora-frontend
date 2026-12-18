@@ -6,7 +6,7 @@
  * Every scope therefore maps to a colon-free key via `scopeKey`.
  */
 
-/** read: only looks at data · write: changes data inside DinQorAI · publish: acts on outside platforms. */
+/** read: only looks at data · write: changes data inside Lyraora · publish: acts on outside platforms. */
 export const ACCESS_LEVELS = ["read", "write", "publish"];
 
 export const MCP_SCOPE_GROUPS = [

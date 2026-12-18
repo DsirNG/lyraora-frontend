@@ -60,7 +60,7 @@ describe("Public legal routes", () => {
 });
 
 describe("Public official website route", () => {
-    it("renders the DinQorAI official website on /", async () => {
+    it("renders the Lyraora official website on /", async () => {
         await import("@features/home/pages/HomePage");
         renderRoute("/");
         expect(

@@ -515,7 +515,7 @@ const WorkspaceSidebar = ({
         <>
             {/* Desktop Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island */}
             <header
-                aria-label="DinQor Agent"
+                aria-label="Lyraora Agent"
                 className="relative z-[var(--z-header,40)] hidden h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 bg-canvas px-5 lg:grid"
             >
                 {/* Left quiet anchor: Brand + History toggle (no heavy pill border) */}
@@ -528,15 +528,15 @@ const WorkspaceSidebar = ({
                                 : () => onSelectView("articles")
                         }
                         className="flex h-9 items-center gap-2 rounded-full px-2 text-left transition-colors hover:bg-surface-hover"
-                        title="DinQor"
+                        title="Lyraora"
                     >
                         <img
-                            src="/assets/workspace/workspace-logo.png"
+                            src="/lyraora-logo.svg"
                             alt=""
                             className="h-5 w-5 rounded-[5px] object-contain"
                         />
                         <span className="text-body font-semibold tracking-tight text-ink">
-                            DinQor
+                            Lyraora
                         </span>
                     </button>
                     {chatEnabled ? (
@@ -799,8 +799,8 @@ const WorkspaceSidebar = ({
                     ) : null}
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
                         <img
-                            src="/assets/workspace/workspace-logo.png"
-                            alt="DinQor"
+                            src="/lyraora-logo.svg"
+                            alt="Lyraora"
                             className="h-4 w-4 rounded-[3px] object-contain"
                         />
                     </span>
@@ -815,7 +815,7 @@ const WorkspaceSidebar = ({
                                   ? t("workspace.menu.plans")
                                   : activeConversationId
                                     ? activeSessionTitle
-                                    : "DinQor"}
+                                    : "Lyraora"}
                     </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">

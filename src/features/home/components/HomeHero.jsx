@@ -151,7 +151,7 @@ const HomeHero = ({ isAuthenticated }) => {
                             className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/35 to-black/65"
                         />
 
-                        {/* Primary Realistic Multi-Pane DinQor Workspace Window */}
+                        {/* Primary Realistic Multi-Pane Lyraora Workspace Window */}
                         <motion.div
                             style={
                                 desktopParallax

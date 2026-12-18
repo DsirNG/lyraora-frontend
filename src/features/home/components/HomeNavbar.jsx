@@ -73,16 +73,16 @@ const HomeNavbar = ({ isAuthenticated }) => {
                 {/* Zone 1: Single clean brand wordmark */}
                 <Link
                     to="/"
-                    aria-label="DinQorAI"
+                    aria-label="Lyraora"
                     className="inline-flex shrink-0 items-center gap-2.5 text-title font-semibold tracking-tight text-ink whitespace-nowrap"
                 >
                     <img
-                        src="/assets/workspace/workspace-logo.png"
+                        src="/lyraora-logo.svg"
                         alt=""
                         referrerPolicy="no-referrer"
                         className="h-7 w-7 rounded-lg object-contain ring-1 ring-border"
                     />
-                    <span>DinQor</span>
+                    <span>Lyraora</span>
                 </Link>
 
                 {/* Zone 2: 4 concise single-line navigation links */}

@@ -516,7 +516,7 @@ export default {
         "consoleAuthOpenedLoginToast": "Tavily Console opened. Please sign in and click Authorize again.",
         "consoleAuthModalTitle": "Authorize Tavily Console Usage",
         "consoleAuthModalDesc": "Sync exact billing credits from https://app.tavily.com/api/account and persist encrypted credentials on the server.",
-        "consoleAuthExtReady": "DinQorAI Connector extension detected. Click below to check your Tavily login and authorize in one click.",
+        "consoleAuthExtReady": "Lyraora Connector extension detected. Click below to check your Tavily login and authorize in one click.",
         "consoleAuthExtMissing": "Connector extension (v0.5.3+) not detected. Reload the updated extension for one-click auth, or paste the copied cURL / appSession below.",
         "consoleAuthOneClick": "Check Browser Login & Authorize",
         "consoleAuthManualLabel": "Or paste cURL / appSession",
@@ -1026,14 +1026,14 @@ export default {
         heroTitlePart1: "Your Personal",
         heroTitlePart2: "AI Smart Partner",
         heroSubtitle:
-            "Chat with Dinqor / XanderDING anytime for accurate answers, real-time web search, creative image & text generation, customized practice, and knowledge import to boost your learning, work, and daily life.",
+            "Chat with Lyraora / XanderDING anytime for accurate answers, real-time web search, creative image & text generation, customized practice, and knowledge import to boost your learning, work, and daily life.",
         tryNow: "Try Now",
         learnMore: "Learn More",
         agentWindow: {
             welcome: "Welcome Back",
             subtitle:
                 "Your AI intelligent partner, always here to provide professional and reliable help",
-            placeholder: "Tell Dinqor what you want to do...",
+            placeholder: "Tell Lyraora what you want to do...",
             generateImage: "Generate Image",
             searchWeb: "Search Web",
             generatePractice: "Generate Practice",
@@ -1075,7 +1075,7 @@ export default {
             },
             agent: {
                 badge: "B",
-                title: "DinQor Agent — Multimodal Intelligent Brain Workbench",
+                title: "Lyraora Agent — Multimodal Intelligent Brain Workbench",
                 pill1: "Autonomous Toolchain Orchestration",
                 pill2: "SubAgent Delegation",
                 pill3: "Long-Horizon Memory Brain",
@@ -1153,14 +1153,14 @@ export default {
         },
         dinqorAgent: {
             badge: "Multimodal AI Brain · Autonomous Reasoning & Dispatch",
-            title: "DinQor Agent — Multimodal Intelligent Brain Workbench",
+            title: "Lyraora Agent — Multimodal Intelligent Brain Workbench",
             subtitle:
                 "Industrial-grade autonomous Agent architecture featuring full ReAct Thought chains, multi-step Planning, Tool calling, and self-correcting Reflection.",
             tabThought: "ReAct Thought Chain",
             tabTools: "Toolchain Matrix",
             tabSubAgents: "SubAgent Swarm",
             tabMemory: "Long-Horizon Memory",
-            ctaButton: "Open DinQor Agent Workspace",
+            ctaButton: "Open Lyraora Agent Workspace",
         },
         headlessAutomation: {
             badge: "Unattended · Industrial Content Generation Pipeline",
@@ -1275,7 +1275,7 @@ export default {
         },
         footer: {
             slogan: "Empowering AI as the Ultimate Creative Productivity Engine",
-            copyright: "© 2025 DinQorAI. All rights reserved.",
+            copyright: "© 2025 Lyraora. All rights reserved.",
             prodTitle: "Products",
             prod3d: "3D Studio",
             prodAgent: "AI Workbench",
@@ -1420,10 +1420,10 @@ export default {
             switchAria: "Switch article preview style",
             phoneHeader: "WeChat MP layout preview",
             stats: "{{chars}} chars · {{images}} images",
-            defaultAccount: "DinQorAI Official",
+            defaultAccount: "Lyraora Official",
             draftBadge: "Layout preview",
             references: "References",
-            endCredit: "Formatted and synced with DinQorAI",
+            endCredit: "Formatted and synced with Lyraora",
             lengthWarning: "Body is {{count}} characters, exceeding the WeChat draft limit ({{limit}})",
             imageLimitWarning: "Body has {{count}} inline images; WeChat sync uploads at most {{limit}} per article",
         },
@@ -1597,7 +1597,7 @@ export default {
                 tool: "Pending action: {{tool}}",
                 approve: "Approve",
                 reject: "Reject",
-                locationTitle: "Allow DinQorAI to access your location?",
+                locationTitle: "Allow Lyraora to access your location?",
                 locationDescription: "Your location is used only for this weather request. It is not tracked continuously or saved to chat history or memory. Coordinates are sent to the weather data provider.",
                 allowLocation: "Allow location",
                 approveLocalPublish: "Approve & publish locally",
@@ -1619,7 +1619,7 @@ export default {
             traceHide: "Hide details",
             selfCheckSummary: "Checking the result against your request",
             deepThinking: "Deep thinking",
-            approvalModeTitle: "How should DinQorAI ask for approval?",
+            approvalModeTitle: "How should Lyraora ask for approval?",
             approvalModeSaveFailed: "Unable to update approval mode",
             approvalModes: {
                 ask: {
@@ -2148,8 +2148,8 @@ export default {
         domainRedirect: {
             title: "Site migrated",
             description:
-                "This site has migrated to the new domain dinqor.cn. Please visit the new domain for the latest content and full features.",
-            goToNew: "Go to dinqor.cn",
+                "This site has migrated to the new domain lyraora.com. Please visit the new domain for the latest content and full features.",
+            goToNew: "Go to lyraora.com",
             stay: "Stay here",
         },
         aria: {
@@ -2204,7 +2204,7 @@ export default {
             authFailed: "Authentication failed, please check your credentials",
             loginAccess: "Welcome back",
             loginDesc:
-                "Sign in to manage your blogs, publish content, and continue creating with DinQorAI.",
+                "Sign in to manage your blogs, publish content, and continue creating with Lyraora.",
             emailLabel: "Email",
             emailPlaceholder: "Enter your email address",
             codeLabel: "Verification Code",
@@ -2225,7 +2225,7 @@ export default {
             unifiedAuth: "Create, publish, and manage",
             systemStatus: "System Status:",
             systemSecure: "Secure",
-            identityGateway: "DinQorAI workspace",
+            identityGateway: "Lyraora workspace",
             brandTagline: "Give your ideas room to grow.",
             register: "Sign Up",
             adminTitle: "Admin sign-in",
@@ -2233,7 +2233,7 @@ export default {
             welcomeBack: "Welcome back",
             registerTitle: "Create your account",
             loginSubtitle: "Sign in to continue to your workspace.",
-            registerSubtitle: "Create an account to get started with DinQorAI.",
+            registerSubtitle: "Create an account to get started with Lyraora.",
             registerSubmit: "Create account",
             switchToCode: "Sign in with a code",
             switchToPassword: "Use password instead",
@@ -2258,7 +2258,7 @@ export default {
             qrBack: "Back",
             wechatQrTitle: "Sign in with WeChat",
             qrAuth: "WeChat QR",
-            qrAlt: "DinQorAI login mini program code",
+            qrAlt: "Lyraora login mini program code",
             qrHint: "Open WeChat and scan to sign in or register",
             qrConfirmed: "Confirmed, signing you in...",
             qrExpired: "QR code expired",
@@ -2362,7 +2362,7 @@ export default {
         },
         title: "Workspace",
         menu: {
-            dinqorai: "DinQorAI",
+            dinqorai: "Lyraora",
             mcpServers: "Plugins",
             skills: "Skills",
             knowledge: "Knowledge",
@@ -2380,12 +2380,12 @@ export default {
                 titlePart1: "Explore your",
                 titlePart2: "Smart Workspace",
                 description:
-                    "Chat with DinQorAI and instantly unlock a new experience in content creation, knowledge management, and task automation.",
+                    "Chat with Lyraora and instantly unlock a new experience in content creation, knowledge management, and task automation.",
             },
             chatMock: {
-                placeholder: "Tell DinQorAI what you want to do...",
+                placeholder: "Tell Lyraora what you want to do...",
                 send: "Send",
-                greeting: "Hello! I am DinQorAI. Ready to get to work?",
+                greeting: "Hello! I am Lyraora. Ready to get to work?",
             },
             greeting: {
                 morning: "Good morning",
@@ -2398,7 +2398,7 @@ export default {
             welcome: "Welcome back,",
             subtitle:
                 "Your AI and personal knowledge workspace for continuous learning and creation.",
-            prompt: "Tell DinQor what you want to do...",
+            prompt: "Tell Lyraora what you want to do...",
             actions: {
                 chat: {
                     title: "Agent chat",
@@ -2574,25 +2574,25 @@ export default {
                 memory: "Memory",
                 writingEyebrow: "FROM IDEA TO DRAFT",
                 writingTitle: "What would you like to create?",
-                writingHint: "Choose a starting point, then add a little context in your own words. DinQor will help you shape it in the conversation.",
+                writingHint: "Choose a starting point, then add a little context in your own words. Lyraora will help you shape it in the conversation.",
                 documentsEyebrow: "CONVERSATION CONTEXT",
                 documentsTitle: "Files in this conversation",
-                documentsHint: "Files attached to this conversation appear here. Add a file and send a message so DinQor can use it as context.",
+                documentsHint: "Files attached to this conversation appear here. Add a file and send a message so Lyraora can use it as context.",
                 addDocument: "Add a file",
                 emptyDocuments: "No files added yet",
                 conversationFile: "Conversation file",
                 memoryEyebrow: "PERSONAL WORKING MEMORY",
                 memoryTitle: "Memories retrieved in this conversation",
                 emptyMemory: "No memories have been retrieved in this conversation",
-                memoryHint: "Ask DinQor to find preferences or project notes relevant to your current task.",
+                memoryHint: "Ask Lyraora to find preferences or project notes relevant to your current task.",
                 recallMemory: "Find related memories",
                 recallMemoryPrompt: "Find long-term memories related to the current task and list what you found with its source.",
             },
 
             subtitle:
                 "Your AI assistant, ready to provide professional and reliable help anytime",
-            inputPlaceholder: "Tell DinQor what you want to do...",
-            drawerTitle: "DinQorAI",
+            inputPlaceholder: "Tell Lyraora what you want to do...",
+            drawerTitle: "Lyraora",
             newConversation: "New conversation",
             searchPlaceholder: "Search conversations",
             loadingSessions: "Loading conversations…",
@@ -2717,7 +2717,7 @@ export default {
                 tryNow: "Try now",
                 uninstall: "Uninstall",
                 uninstallConfirm: "Uninstall \"{{name}}\"? The agent will no longer be able to use its capabilities.",
-                uninstallConfirmOauth: "Uninstall \"{{name}}\"? This also disconnects your account and revokes DinQor's access to it.",
+                uninstallConfirmOauth: "Uninstall \"{{name}}\"? This also disconnects your account and revokes Lyraora's access to it.",
                 oauthRedirectHint: "Continuing opens the provider's sign-in page in this window, where you authorize access. Nothing is installed until you approve.",
                 connectedAccount: "Connected account: {{account}}",
                 oauthSuccess: "{{name}} connected",
@@ -2760,7 +2760,7 @@ export default {
                     },
                     github_read_private: {
                         label: "Read private GitHub data",
-                        description: "Also read your private repositories, issues and pull requests. GitHub's authorization for this is broad (repo scope) but DinQor only uses it to read.",
+                        description: "Also read your private repositories, issues and pull requests. GitHub's authorization for this is broad (repo scope) but Lyraora only uses it to read.",
                     },
                     gmail_read: {
                         label: "Read Gmail messages",
@@ -2777,9 +2777,9 @@ export default {
                 },
                 items: {
                     dinqor: {
-                        name: "DinQor Create & Publish",
+                        name: "Lyraora Create & Publish",
                         description: "Let the agent read site articles, write drafts, and publish to CSDN, Juejin, WeChat Official Accounts and more",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "Write a blog draft about the new features in React 19",
                         example2: "Read my recent articles, summarize my topics and suggest three new ones",
                         example3: "Publish my latest draft to Juejin",
@@ -2787,7 +2787,7 @@ export default {
                     github: {
                         name: "GitHub",
                         description: "Browse repositories, issues and pull requests to help with code collaboration",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "List my 5 most recently updated repositories on GitHub",
                         example2: "Show the open pull requests under my name",
                         example3: "Find open issues assigned to me and suggest which to tackle first",
@@ -2795,7 +2795,7 @@ export default {
                     notion: {
                         name: "Notion",
                         description: "Search and organize your Notion pages and databases",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "Search my Notion for pages about the product roadmap",
                         example2: "Read this Notion page and summarize its key points",
                         example3: "Query the most recently updated entries in a Notion database",
@@ -2803,12 +2803,12 @@ export default {
                     linear: {
                         name: "Linear",
                         description: "View and manage tasks and project progress in Linear",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                     },
                     gmail: {
                         name: "Gmail",
                         description: "Search and read your Gmail messages (read-only)",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "Summarize my 5 latest Gmail emails and list the items that need follow-up",
                         example2: "Find emails about invoices from the last month",
                         example3: "Check whether I received any email from my manager today",
@@ -2816,12 +2816,12 @@ export default {
                     google_drive: {
                         name: "Google Drive",
                         description: "Search and read files in your Drive",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                     },
                     google_calendar: {
                         name: "Google Calendar",
                         description: "View your schedule, search events and check availability (read-only)",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "What events do I have scheduled for today and tomorrow?",
                         example2: "Check when I am free on Thursday between 2 PM and 6 PM",
                         example3: "Search my calendar for recent product review meetings",
@@ -2873,7 +2873,7 @@ export default {
         },
 
         connector: {
-            installRequired: "Install and enable the DinQorAI browser extension, then refresh this page.",
+            installRequired: "Install and enable the Lyraora browser extension, then refresh this page.",
             startFailed: "Could not start browser extension authorization. Please try again.",
             opening: "Opening the platform sign-in page…",
             waiting: "Waiting for the extension to detect your {{platform}} sign-in. Finish sign-in or scan the QR code in the platform tab; if you are already signed in, refresh that tab.",
@@ -2969,7 +2969,7 @@ export default {
         },
         platformConnections: {
             title: "Publishing accounts",
-            extensionRequired: "Install the DinQorAI browser extension to connect accounts",
+            extensionRequired: "Install the Lyraora browser extension to connect accounts",
             securityDetails: "Extension and security details",
             downloadExtension: "Download extension",
             installGuide: "Install steps: Download and unzip the package -> open chrome://extensions or edge://extensions -> enable Developer mode -> click Load unpacked and select the extracted folder.",
@@ -2995,7 +2995,7 @@ export default {
             },
             localCard: {
                 probing: "Checking local browser session…",
-                extensionMissing: "Requires DinQorAI browser extension",
+                extensionMissing: "Requires Lyraora browser extension",
                 extensionUpgradeNeeded: "Update extension to v0.5.0+",
                 browserLoggedIn: "Signed in on this browser",
                 browserNotLoggedIn: "Not signed in on this browser",
@@ -3009,8 +3009,8 @@ export default {
                 installToProbeHint: "Install the browser extension package above to detect local sessions",
             },
             description: "Manage account connections for content platforms. One-click publishing is available for CSDN and Juejin; other platforms currently support account binding only.",
-            extensionHint: "Install and enable the DinQorAI browser extension. Binding opens the selected platform in a new tab for you to sign in.",
-            securityNote: "Authorization uses the browser extension to detect and transfer platform cookies; it is not official platform OAuth. Cookies for the selected platform are encrypted in DinQor Workers. Disconnecting deletes DinQor's saved copy but does not sign you out of the platform.",
+            extensionHint: "Install and enable the Lyraora browser extension. Binding opens the selected platform in a new tab for you to sign in.",
+            securityNote: "Authorization uses the browser extension to detect and transfer platform cookies; it is not official platform OAuth. Cookies for the selected platform are encrypted in Lyraora Workers. Disconnecting deletes Lyraora's saved copy but does not sign you out of the platform.",
             platformDescription: "Connect your {{platform}} account",
             publishReady: "One-click publishing",
             bindingOnly: "Account binding only",
@@ -3080,7 +3080,7 @@ export default {
             personalCapabilityNote: "Personal accounts automatically convert Markdown to WeChat inline HTML, upload images/cover, and push to Drafts (publish in one tap from Subscription Assistant).",
             verifiedCapabilityNote: "Verified accounts can either save to Drafts or submit directly via WeChat freepublish.",
             nicknameLabel: "Account display name (optional)",
-            nicknamePlaceholder: "e.g. DinQor Official",
+            nicknamePlaceholder: "e.g. Lyraora Official",
             appIdLabel: "AppID",
             appSecretLabel: "AppSecret",
             secretHint: "Enable in WeChat Developer Platform -> Basic Info -> Developer Secret. Encrypted at rest with AES-GCM.",
@@ -3103,17 +3103,17 @@ export default {
             aiReplyLabel: "Enable AI smart replies for follower messages",
             aiReplyDesc: "Automatically answers follower text messages via managed AI within WeChat's 5-second window (billed against your points), falling back to the welcome text below on subscribe events, timeout, or insufficient balance.",
             aiReplyPromptLabel: "AI persona & reply instructions (optional)",
-            aiReplyPromptPlaceholder: "e.g. You are the DinQor community assistant specializing in frontend architecture, Cloudflare, and AI development.",
+            aiReplyPromptPlaceholder: "e.g. You are the Lyraora community assistant specializing in frontend architecture, Cloudflare, and AI development.",
             autoReplyLabel: "Default welcome / message auto-reply text (optional)",
             autoReplyFallbackLabel: "Welcome message & AI fallback reply text (optional)",
-            autoReplyPlaceholder: "e.g. Thanks for following DinQor! New articles are published regularly.",
+            autoReplyPlaceholder: "e.g. Thanks for following Lyraora! New articles are published regularly.",
             copy: "Copy",
             copied: "Copied to clipboard",
             copyFailed: "Could not copy automatically",
         },
         appearance: {
             title: "Appearance",
-            description: "Choose how DinQor looks. System mode follows your device’s light or dark appearance.",
+            description: "Choose how Lyraora looks. System mode follows your device’s light or dark appearance.",
             light: "Light",
             dark: "Dark",
             system: "System",
@@ -3247,7 +3247,7 @@ export default {
             copyEndpoint: "Copy endpoint",
             endpointCopied: "MCP endpoint copied",
             copyFailed: "Unable to copy MCP endpoint",
-            unifiedEndpoint: "DinQorAI Unified MCP",
+            unifiedEndpoint: "Lyraora Unified MCP",
             unifiedCapabilitiesHint: "One endpoint includes conversation history, project knowledge base & episode management, blog CRUD, and WeChat/CSDN/Juejin publishing.",
             copyAgentPrompt: "Copy prompt for Agent",
             agentPromptCopied: "Copied setup prompt for your external Agent",
@@ -3262,7 +3262,7 @@ export default {
             revokeButton: "Revoke",
             revokeConfirmTitle: "Revoke client access",
             revokeConfirmMessage:
-                "Revoke access for “{{client}}”? It will immediately lose access to your DinQorAI account and must re-authorize to reconnect.",
+                "Revoke access for “{{client}}”? It will immediately lose access to your Lyraora account and must re-authorize to reconnect.",
             revokeConfirmAction: "Revoke access",
             noClientsHint:
                 "No external clients authorized yet. Copy the prompt above and paste it into Claude, Cursor, or another Agent to start browser authorization.",
@@ -3271,13 +3271,13 @@ export default {
             capabilityPublish: "WeChat / CSDN / Juejin",
             configJsonCopied: "Copied MCP config JSON",
             agentPromptTemplate:
-                "Please connect to my unified DinQorAI MCP server at {{url}}.\n\nIt supports standard MCP Streamable HTTP with OAuth 2.1 (PKCE + dynamic client registration; no manual token or client ID needed). Please start the connection and provide the browser authorization link so I can grant access to my conversations, project knowledge base, episodes, and blog/platform publishing tools.",
+                "Please connect to my unified Lyraora MCP server at {{url}}.\n\nIt supports standard MCP Streamable HTTP with OAuth 2.1 (PKCE + dynamic client registration; no manual token or client ID needed). Please start the connection and provide the browser authorization link so I can grant access to my conversations, project knowledge base, episodes, and blog/platform publishing tools.",
             consent: {
                 loading: "Loading authorization request…",
                 invalidTitle: "Authorization request is invalid or expired",
                 invalidHint: "This authorization link has expired (it is valid for 10 minutes) or was already used. Go back to your AI app and click connect again.",
                 missingHint: "The authorization request parameter is missing. Open this page from the connection started in your AI app.",
-                title: "Allow “{{client}}” to access your DinQorAI account?",
+                title: "Allow “{{client}}” to access your Lyraora account?",
                 subtitle: "This is an external AI app. Once authorized, it can use the capabilities below on your behalf through MCP. You can grant only the parts you need.",
                 signedInAs: "Signed in as: {{name}}",
                 permissionsTitle: "Permissions requested",
@@ -3291,11 +3291,11 @@ export default {
                 groups: {
                     workspace: {
                         title: "Workspace: chats and project knowledge",
-                        description: "Your DinQorAI conversations, projects, episodes and knowledge-base documents",
+                        description: "Your Lyraora conversations, projects, episodes and knowledge-base documents",
                     },
                     blog: {
                         title: "Blog on this site",
-                        description: "Your articles and drafts on DinQorAI",
+                        description: "Your articles and drafts on Lyraora",
                     },
                     wechat_mp: {
                         title: "WeChat Official Account",
@@ -3325,7 +3325,7 @@ export default {
                     },
                     workspace_write: {
                         title: "Organize projects and knowledge base",
-                        description: "Create projects, file conversations as episodes, and write or finalize knowledge documents. This changes content in your DinQorAI account.",
+                        description: "Create projects, file conversations as episodes, and write or finalize knowledge documents. This changes content in your Lyraora account.",
                     },
                     mail_notify: {
                         title: "Email task notifications",
@@ -3453,7 +3453,7 @@ export default {
             addTitle: "New scheduled email",
             sideIntro: "Create once and reach recipients on schedule.",
             senderHint:
-                "Messages are sent from the DinQorAI verification email account.",
+                "Messages are sent from the Lyraora verification email account.",
             recipientEmail: "Recipient email",
             recipientPlaceholder: "name@example.com",
             scheduledAt: "Delivery time",
@@ -3600,7 +3600,7 @@ export default {
         performance: "Performance",
     },
     features: {
-        title: "Why Build DinQorAI?",
+        title: "Why Build Lyraora?",
         desc: "In project development, we often encounter repetitive problems and requirements. By documenting and organizing these practical experiences, we can help ourselves review and consolidate knowledge, while also providing references for other developers. All content comes from real projects, including complete source code and implementation ideas.",
         composable: {
             title: "Ready to Use",
@@ -3974,7 +3974,7 @@ export default {
                 welcomeReject: "I'm familiar, decline",
                 startTour: "Start Tutorial",
                 welcomeDesc:
-                    'Detected that the system architecture pool is in its initial empty state, and this is your first time entering DinQorAI Workspace. To help you get familiar with this "4-in-1" hot-reload sandbox, we have built in a complete skeleton of the global notification system (Toast). Would you like to spend 30 seconds of real time following the spotlight to experience how to assemble, compile, and launch components?',
+                    'Detected that the system architecture pool is in its initial empty state, and this is your first time entering Lyraora Workspace. To help you get familiar with this "4-in-1" hot-reload sandbox, we have built in a complete skeleton of the global notification system (Toast). Would you like to spend 30 seconds of real time following the spotlight to experience how to assemble, compile, and launch components?',
                 fileExtensionHint:
                     "It is recommended to use standard frontend extensions such as",
             },
@@ -4357,7 +4357,7 @@ export default {
         formatLongArticle: "Long-form",
         syncingStage: "Rehosting images and syncing…",
         goLogin: "Sign in",
-        localExtensionRequired: "Install and enable the DinQorAI browser extension (v0.5.0+) before running local sync.",
+        localExtensionRequired: "Install and enable the Lyraora browser extension (v0.5.0+) before running local sync.",
         localSessionMissing: "Not signed in on this browser. Click Sign in on the platform first, then retry.",
         localSyncFailed: "Local extension sync did not complete. Verify the extension and site permissions are enabled.",
         cancelSync: "Cancel sync",
@@ -4427,7 +4427,7 @@ export default {
                 "Share frontend demos, schedule blog generation and publishing, and keep everyday reminders on time.",
             explore: "Explore tools",
             studio: "Open Studio",
-            kickerBrand: "DinQorAI",
+            kickerBrand: "Lyraora",
             kickerScope: "Multimodal Agent & Creator Workspace",
             title: "One workspace for autonomous research, rich deliverables, and multi-platform publishing",
             subtitle:
@@ -4439,12 +4439,12 @@ export default {
             proofTwo: "Native PPT, DOCX, image & GIF delivery",
             proofThree: "Unified Web & Mini Program protocol",
             imageAlt: "Precision optical glass prisms refracting a clean beam into parallel silver rays across dark basalt and brushed titanium",
-            imageFallback: "DinQorAI Unified Agent Workspace",
+            imageFallback: "Lyraora Unified Agent Workspace",
             captionKicker: "Multimodal Projection Engine",
             captionTitle: "From cited research to binary deliverables in one continuous run",
             captionMeta: "Single-thread delivery",
             scrollCue: "Scroll to inspect live deliverable stages",
-            windowTitle: "DinQor Workspace",
+            windowTitle: "Lyraora Workspace",
             windowThreadTitle: "Q4 Architecture Roadmap & WeChat Sync",
             windowUserPrompt:
                 "Synthesize the 2026 architecture roadmap into an editable 16:9 presentation and prepare a WeChat MP draft.",
@@ -4611,7 +4611,7 @@ export default {
                 planStep3: "Persist quiz submission & durable session memory",
                 approvalParamLabel: "Pending action: WeChat draft overwrite (idempotent lock ready)",
                 questionPrompt:
-                    "How does DinQorAI safeguard external publishing or write operations triggered by the agent?",
+                    "How does Lyraora safeguard external publishing or write operations triggered by the agent?",
                 optionA: "Writes silently without asking for confirmation",
                 optionB: "Displays an approval card so you review parameters before execution",
                 optionC: "Outputs plain text only and never calls real tools",
@@ -4725,8 +4725,8 @@ export default {
             kicker: "Get Started",
             title: "Finish your next research brief, deck, and release in one window",
             subtitle:
-                "Sign in with WeChat QR or mobile SMS in seconds to open the DinQorAI workspace and Creator Center.",
-            primaryButton: "Open DinQorAI Workspace",
+                "Sign in with WeChat QR or mobile SMS in seconds to open the Lyraora workspace and Creator Center.",
+            primaryButton: "Open Lyraora Workspace",
             signInLink: "Sign in to existing account",
         },
         footer: {
@@ -4785,10 +4785,10 @@ export default {
                 to: "To",
                 subscribers: "Subscribers",
                 cc: "CC",
-                subject: "Weekly update from DinQorAI",
+                subject: "Weekly update from Lyraora",
                 greeting: "Hi there,",
                 body: "Here's your weekly update.",
-                signature: "The DinQorAI Team",
+                signature: "The Lyraora Team",
                 schedule: "Every Friday",
             },
             demo: {
@@ -4826,27 +4826,27 @@ export default {
         home: {
             title: "AI Agent Platform",
             description:
-                "DinQorAI is an AI agent platform for intelligent conversations, content creation, image generation, document analysis, knowledge management, and task automation.",
+                "Lyraora is an AI agent platform for intelligent conversations, content creation, image generation, document analysis, knowledge management, and task automation.",
         },
         infra: {
             title: "UI Infrastructure Systems",
             description:
-                "Learn how DinQorAI approaches reusable UI infrastructure, positioning systems, and resilient frontend architecture.",
+                "Learn how Lyraora approaches reusable UI infrastructure, positioning systems, and resilient frontend architecture.",
         },
         modules: {
             title: "Interactive Frontend Modules",
             description:
-                "Explore practical frontend modules and interactive demonstrations built with React at DinQorAI.",
+                "Explore practical frontend modules and interactive demonstrations built with React at Lyraora.",
         },
         components: {
             title: "React Component Showcase",
             description:
-                "Browse reusable React components, implementation guides, and interactive UI examples from DinQorAI.",
+                "Browse reusable React components, implementation guides, and interactive UI examples from Lyraora.",
         },
         default: {
             title: "Frontend Engineering Resource",
             description:
-                "Explore DinQorAI's frontend engineering resources and interactive UI demonstrations.",
+                "Explore Lyraora's frontend engineering resources and interactive UI demonstrations.",
         },
     },
     admin: {
@@ -6137,12 +6137,12 @@ export default {
         conflict: "Settings were changed by someone else. Reload the page and try again",
         addPlugin: "New plugin",
         editCustomPlugin: "Edit public plugin",
-        listTitle: "DinQorAI public plugins",
-        listSubtitle: "All public plugins published by the platform; plugins configured or added here are published under DinQorAI.",
-        dinqorPublishHint: "Plugins created here are published as official DinQorAI public plugins for all users.",
+        listTitle: "Lyraora public plugins",
+        listSubtitle: "All public plugins published by the platform; plugins configured or added here are published under Lyraora.",
+        dinqorPublishHint: "Plugins created here are published as official Lyraora public plugins for all users.",
         googleSharedNote: "This plugin reuses the Google OAuth credentials below once enabled.",
-        platformBuiltInHint: "This plugin is built into DinQorAI and enabled for all users without extra OAuth credentials.",
-        comingSoonAdminHint: "This official DinQorAI plugin is planned and currently displayed as Coming soon to users.",
+        platformBuiltInHint: "This plugin is built into Lyraora and enabled for all users without extra OAuth credentials.",
+        comingSoonAdminHint: "This official Lyraora plugin is planned and currently displayed as Coming soon to users.",
         enableImmediately: "Enable immediately for all users after saving",
         probe: "Probe connection",
         probeSuccess: "Connection probed and tools refreshed",
@@ -6189,7 +6189,7 @@ export default {
         loading: "Loading 2FA tokens…",
         searchPlaceholder: "Search issuer or account…",
         addButton: "Add Token",
-        lockoutTip: "Security tip: Third-party accounts (Google, GitHub, AWS, etc.) work completely without phone apps. If you ever enable 2FA for signing into DinQorAI itself, keep offline recovery codes so you don't lock yourself out.",
+        lockoutTip: "Security tip: Third-party accounts (Google, GitHub, AWS, etc.) work completely without phone apps. If you ever enable 2FA for signing into Lyraora itself, keep offline recovery codes so you don't lock yourself out.",
         emptyTitle: "No 2FA tokens yet",
         emptyDesc: "Import a Google Authenticator 'Transfer accounts' QR code in bulk, or add tokens via QR screenshot, camera scan, or Base32 setup key.",
         emptyAction: "Import or Add Token",
@@ -6280,7 +6280,7 @@ export default {
         },
     },
     legal: {
-        brand: "DinQorAI",
+        brand: "Lyraora",
         backToLogin: "Back to Sign In",
         backToHome: "Open Workspace",
         effectiveDate: "Effective Date: 2026-12-04",
@@ -6290,8 +6290,8 @@ export default {
         },
         privacy: {
             title: "Privacy Policy",
-            subtitle: "How DinQorAI collects, uses, and protects information during sign-in, SMS phone verification, and platform use.",
-            intro: "DinQorAI respects and protects the privacy of all users. This policy explains how we handle personal information when you register, sign in (including via SMS verification code), and use workspace features.",
+            subtitle: "How Lyraora collects, uses, and protects information during sign-in, SMS phone verification, and platform use.",
+            intro: "Lyraora respects and protects the privacy of all users. This policy explains how we handle personal information when you register, sign in (including via SMS verification code), and use workspace features.",
             sections: {
                 scope: {
                     title: "Information We Collect",
@@ -6321,12 +6321,12 @@ export default {
         },
         terms: {
             title: "Terms of Service",
-            subtitle: "Please read and agree to these terms before registering, signing in, or using DinQorAI.",
-            intro: "Welcome to DinQorAI. By checking the consent box and registering, signing in (including via SMS verification code), or continuing to use our services, you agree to be bound by these Terms of Service.",
+            subtitle: "Please read and agree to these terms before registering, signing in, or using Lyraora.",
+            intro: "Welcome to Lyraora. By checking the consent box and registering, signing in (including via SMS verification code), or continuing to use our services, you agree to be bound by these Terms of Service.",
             sections: {
                 acceptance: {
                     title: "Acceptance & Scope",
-                    body: "These terms govern your access to and use of the DinQorAI web application, workspace, and associated APIs. If you do not agree with these terms or the Privacy Policy, please discontinue registration, sign-in, and use of the service.",
+                    body: "These terms govern your access to and use of the Lyraora web application, workspace, and associated APIs. If you do not agree with these terms or the Privacy Policy, please discontinue registration, sign-in, and use of the service.",
                 },
                 accountPhone: {
                     title: "Accounts, SMS Sign-In & Security",
@@ -6334,7 +6334,7 @@ export default {
                 },
                 acceptableUse: {
                     title: "Acceptable Use",
-                    body: "You agree to comply with applicable laws and not to use DinQorAI to create or distribute unlawful or infringing content, abuse SMS sending quotas, bypass rate limits, probe or attack endpoints, or disrupt normal platform operation.",
+                    body: "You agree to comply with applicable laws and not to use Lyraora to create or distribute unlawful or infringing content, abuse SMS sending quotas, bypass rate limits, probe or attack endpoints, or disrupt normal platform operation.",
                 },
                 serviceAvailability: {
                     title: "Service Availability & Rate Limits",
@@ -6342,7 +6342,7 @@ export default {
                 },
                 intellectualProperty: {
                     title: "Intellectual Property",
-                    body: "The DinQorAI interface, software, and branding belong to the platform operator. Content you lawfully create or upload remains yours or its respective rights holders', and you represent that it does not infringe third-party rights.",
+                    body: "The Lyraora interface, software, and branding belong to the platform operator. Content you lawfully create or upload remains yours or its respective rights holders', and you represent that it does not infringe third-party rights.",
                 },
                 termination: {
                     title: "Enforcement & Updates",

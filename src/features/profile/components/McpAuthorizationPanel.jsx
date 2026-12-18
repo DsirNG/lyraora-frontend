@@ -36,7 +36,7 @@ const resolveMcpGatewayOrigin = () => {
 };
 
 /**
- * Profile settings panel for unified DinQorAI MCP (OAuth 2.1).
+ * Profile settings panel for unified Lyraora MCP (OAuth 2.1).
  * Uses flat hairline sections consistent with the other ProfileModal panels (no nested shadow cards).
  */
 const McpAuthorizationPanel = () => {
