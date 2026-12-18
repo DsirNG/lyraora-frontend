@@ -78,6 +78,16 @@ function escapeHtml(str) {
 }
 
 /**
+ * 展示用作者名：存量文章作者字段仍是旧品牌名，展示时映射为 Lyraora。
+ * @param {string} author
+ * @returns {string}
+ */
+function displayAuthor(author) {
+    if (!author) return "";
+    return author.replaceAll("DinQorAI", "Lyraora").replaceAll("DinQor", "Lyraora");
+}
+
+/**
  * 从生产 API 获取博客列表（全量）
  * @returns {Promise<Array>} 博客列表
  */
@@ -188,7 +198,10 @@ function buildBlogJsonLd(blog) {
         "@type": "Article",
         headline: blog.title,
         description: blog.summary || extractSummary(blog.content),
-        author: { "@type": "Person", name: blog.author || "Lyraora" },
+        author: {
+            "@type": "Person",
+            name: displayAuthor(blog.author) || "Lyraora",
+        },
         datePublished: blog.date || new Date().toISOString().split("T")[0],
         publisher: {
             "@type": "Organization",
@@ -222,7 +235,7 @@ function buildBlogNoscriptContent(blog) {
           <span>${escapeHtml(blog.categoryName || blog.category || "")}</span>
           <h1>${escapeHtml(blog.title)}</h1>
           <p>
-            <span>${escapeHtml(blog.author || "")}</span>
+            <span>${escapeHtml(displayAuthor(blog.author))}</span>
             <time datetime="${blog.date || ""}">${blog.date || ""}</time>
             <span>${escapeHtml(blog.readTime || "")}</span>
           </p>
