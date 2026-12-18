@@ -9,7 +9,7 @@ import { Helmet } from "react-helmet-async";
 
 const SITE_URL = "https://lyraora.com";
 const SITE_NAME = "Lyraora";
-const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png?v=lyraora2`;
 const BRAND_KEYWORDS =
     "Lyraora, AI智能体, 人工智能助手, 智能体平台, AI Agent, AI内容创作, AI写作助手, 博客智能体, AI博客写作, AI图片生成, 文档分析, 知识管理, 知识镜像, AI学习助手, 智能任务自动化, 联网搜索";
 

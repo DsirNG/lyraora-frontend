@@ -531,7 +531,7 @@ const WorkspaceSidebar = ({
                         title="Lyraora"
                     >
                         <img
-                            src="/lyraora-logo.svg"
+                            src="/lyraora-logo.svg?v=lyraora2"
                             alt=""
                             className="h-5 w-5 rounded-[5px] object-contain"
                         />
@@ -799,7 +799,7 @@ const WorkspaceSidebar = ({
                     ) : null}
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
                         <img
-                            src="/lyraora-logo.svg"
+                            src="/lyraora-logo.svg?v=lyraora2"
                             alt="Lyraora"
                             className="h-4 w-4 rounded-[3px] object-contain"
                         />

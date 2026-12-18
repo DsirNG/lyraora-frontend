@@ -77,7 +77,7 @@ const HomeNavbar = ({ isAuthenticated }) => {
                     className="inline-flex shrink-0 items-center gap-2.5 text-title font-semibold tracking-tight text-ink whitespace-nowrap"
                 >
                     <img
-                        src="/lyraora-logo.svg"
+                        src="/lyraora-logo.svg?v=lyraora2"
                         alt=""
                         referrerPolicy="no-referrer"
                         className="h-7 w-7 rounded-lg object-contain ring-1 ring-border"

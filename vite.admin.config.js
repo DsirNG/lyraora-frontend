@@ -32,8 +32,8 @@ export default defineConfig(options => {
                 <meta name="referrer" content="no-referrer">
                 <script>if (location.origin !== ${JSON.stringify(site.origin)}) location.replace(${JSON.stringify(site.origin + "/admin")});</script>
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-                <meta name="robots" content="noindex,nofollow"><title>DinQorAI</title>
-                <link rel="icon" href="/favicon.ico"><script src="/theme-bootstrap.js"></script>
+                <meta name="robots" content="noindex,nofollow"><title>Lyraora</title>
+                <link rel="icon" href="/favicon.ico?v=lyraora2"><link rel="icon" type="image/svg+xml" sizes="any" href="/lyraora-logo.svg?v=lyraora2"><script src="/theme-bootstrap.js"></script>
                 </head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>`,
         },
         generateBundle() {
@@ -42,7 +42,7 @@ export default defineConfig(options => {
                 worker + "\nexport default adminEdge(" + JSON.stringify(site.origin) + "," + JSON.stringify(api.origin) + ");\n" });
             this.emitFile({ type: "asset", fileName: "_routes.json", source:
                 JSON.stringify({ version: 1, include: ["/api/*"], exclude: [] }) });
-            for (const fileName of ["favicon.ico", "theme-bootstrap.js", "logo-512.png"]) {
+            for (const fileName of ["favicon.ico", "lyraora-logo.svg", "theme-bootstrap.js", "logo-512.png"]) {
                 this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`./public/${fileName}`, import.meta.url)) });
             }
             for (const fileName of ["_headers", "_redirects", "robots.txt"]) {

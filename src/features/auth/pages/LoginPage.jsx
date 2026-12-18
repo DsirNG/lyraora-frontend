@@ -435,7 +435,7 @@ const LoginPage = ({ adminTarget }) => {
             <header className={styles.topBar}>
                 <Link to="/" aria-label="Lyraora" className={styles.brand}>
                     <img
-                        src={management ? "/logo-512.png" : "/lyraora-logo.svg"}
+                        src={management ? "/logo-512.png?v=lyraora2" : "/lyraora-logo.svg?v=lyraora2"}
                         alt=""
                         className="h-8 w-8 rounded-lg object-contain"
                     />

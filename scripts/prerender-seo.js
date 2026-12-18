@@ -32,7 +32,7 @@ const API_TIMEOUT_MS = 15_000;
 const API_RETRY_COUNT = 3;
 const DIST_DIR = path.join(__dirname, "..", "dist");
 const INDEX_HTML_PATH = path.join(DIST_DIR, "index.html");
-const OG_IMAGE = `${SITE_URL}/og-image.png`;
+const OG_IMAGE = `${SITE_URL}/og-image.png?v=lyraora2`;
 const BRAND_KEYWORDS =
     "Lyraora, AI智能体, 人工智能助手, 智能体平台, AI Agent, AI内容创作, AI写作助手, 博客智能体, AI博客写作, AI图片生成, 文档分析, 知识管理, 知识镜像, AI学习助手, 智能任务自动化, 联网搜索";
 
@@ -191,7 +191,7 @@ function buildBlogJsonLd(blog) {
         publisher: {
             "@type": "Organization",
             name: "Lyraora",
-            logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png` },
+            logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png?v=lyraora2` },
         },
         mainEntityOfPage: {
             "@type": "WebPage",

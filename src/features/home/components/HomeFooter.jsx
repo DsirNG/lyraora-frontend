@@ -78,7 +78,7 @@ const HomeFooter = ({ theme, onToggleTheme }) => {
                             className="inline-flex items-center gap-2.5 text-title font-semibold tracking-tight text-ink"
                         >
                             <img
-                                src="/lyraora-logo.svg"
+                                src="/lyraora-logo.svg?v=lyraora2"
                                 alt=""
                                 referrerPolicy="no-referrer"
                                 className="h-6 w-6 rounded-md object-contain ring-1 ring-border"

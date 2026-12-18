@@ -18,6 +18,7 @@ describe("HomePage official website", () => {
         );
 
         expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+        expect(document.querySelector('a[aria-label="Lyraora"] img')).toHaveAttribute("src", expect.stringMatching(/lyraora-logo\.svg\?v=\w+/));
         expect(document.getElementById("agent")).toBeInTheDocument();
         expect(document.getElementById("creator")).toBeInTheDocument();
         expect(document.getElementById("ecosystem")).toBeInTheDocument();
