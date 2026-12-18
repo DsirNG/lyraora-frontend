@@ -5,7 +5,14 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const distPath = path.join(__dirname, "../dist");
+const distArgIndex = process.argv.indexOf("--dist");
+const distPath = path.resolve(
+    __dirname,
+    "..",
+    distArgIndex >= 0 && process.argv[distArgIndex + 1]
+        ? process.argv[distArgIndex + 1]
+        : "dist",
+);
 const indexPath = path.join(distPath, "index.html");
 
 console.log("🔍 Generating SEO-optimized meta tags...");

@@ -7,7 +7,7 @@
  *
  * 搜索引擎爬虫（尤其是百度）可以直接读取 HTML 内容，无需执行 JS。
  *
- * 用法: node scripts/prerender-seo.js
+ * 用法: node scripts/prerender-seo.js [--dist dist-client]
  *
  * SEO_PRERENDER_REQUIRED=true 时，博客 API 不可用会让构建失败；默认情况下
  * 只生成静态 SEO 页面并保留已有 sitemap，避免前端镜像构建被运行时 API 阻断。
@@ -30,7 +30,14 @@ const API_BASE = process.env.SEO_API_BASE || "https://api.dinqor.cn/api";
 const SEO_PRERENDER_REQUIRED = process.env.SEO_PRERENDER_REQUIRED === "true";
 const API_TIMEOUT_MS = 15_000;
 const API_RETRY_COUNT = 3;
-const DIST_DIR = path.join(__dirname, "..", "dist");
+const distArgIndex = process.argv.indexOf("--dist");
+const DIST_DIR = path.resolve(
+    __dirname,
+    "..",
+    distArgIndex >= 0 && process.argv[distArgIndex + 1]
+        ? process.argv[distArgIndex + 1]
+        : "dist",
+);
 const INDEX_HTML_PATH = path.join(DIST_DIR, "index.html");
 const OG_IMAGE = `${SITE_URL}/og-image.png`;
 const BRAND_KEYWORDS =
@@ -307,8 +314,6 @@ function generateDynamicSitemap(blogs) {
         },
         { loc: "/blog/", priority: "0.8", changefreq: "daily" },
         { loc: "/blog/tags/", priority: "0.6", changefreq: "weekly" },
-        { loc: "/components", priority: "0.8", changefreq: "weekly" },
-        { loc: "/modules/drag-drop/", priority: "0.7", changefreq: "monthly" },
     ];
 
     const urls = [...staticUrls];
@@ -483,7 +488,7 @@ async function main() {
     console.log(`   博客详情页: ${blogCount} 个`);
     console.log(`   博客列表页: 1 个 (/blog)`);
     console.log(`   标签页:     1 个 (/blog/tags)`);
-    console.log(`   sitemap:    ${blogCount + 5} 个 URL`);
+    console.log(`   sitemap:    ${blogCount + 3} 个 URL`);
     console.log("");
 }
 

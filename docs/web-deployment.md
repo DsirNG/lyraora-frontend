@@ -2,7 +2,7 @@
 
 ## 管理站拆分后的正式发布（2026-12-14）
 
-- 用户站：导出 VITE_ADMIN_ORIGIN=https://dinqor-admin.pages.dev，VITE_API_BASE_URL 仍为用户 API。用 pnpm build:client，只向 xiaod 发布 dist-client，保留 functions。旧 /admin 入口只转到固定管理站，不传查询参数。
+- 用户站：导出 VITE_ADMIN_ORIGIN=https://dinqor-admin.pages.dev，VITE_API_BASE_URL 仍为用户 API。用 pnpm build:client:seo（构建后把博客预渲染页和含全部文章的 sitemap.xml 生成到 dist-client；生产发布前设 SEO_PRERENDER_REQUIRED=true，博客 API 不可用时构建失败而不是静默发布只有静态页的 sitemap），只向 xiaod 发布 dist-client，保留 functions。旧 /admin 入口只转到固定管理站，不传查询参数。
 - 管理站：另设 VITE_ADMIN_API_ORIGIN=https://dinqor-admin-gateway.dinqor.workers.dev、VITE_WORKSPACE_ORIGIN=https://xiaod.dpdns.org，保留上面的 VITE_ADMIN_ORIGIN。用 pnpm build:admin，在不包含 functions 的目录运行 Wrangler，向管理账号 dinqor-admin 项目 main 发布 dist-admin。预览域名不会直接发起跨域登录。
 - 管理登录、刷新与退出发往独立管理 Worker，由 AdminIngress 私有管理入口访问 Core；不走用户站公开 API。若 Cloudflare D1 报 7500，先检查 Core 所在账号的读取配额，不要开放通配 CORS。
 - 发布前分别验证预览产物和正式目标。下文为旧版流程，不能把默认合并构建上传覆盖已拆分的站点。

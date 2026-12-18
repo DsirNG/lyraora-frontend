@@ -14,6 +14,7 @@
         "build:client": "vite build --config vite.client.config.js",
         "build:admin": "vite build --config vite.admin.config.js",
         "build:seo": "pnpm build && pnpm run seo:generate",
+        "build:client:seo": "pnpm build:client && node scripts/generate-meta.js --dist dist-client && node scripts/prerender-seo.js --dist dist-client",
         "seo:generate": "node scripts/generate-meta.js && node scripts/prerender-seo.js",
         "seo:indexnow": "node scripts/indexnow-submit.mjs",
         "seo:indexnow:dry": "node scripts/indexnow-submit.mjs --dry-run",
