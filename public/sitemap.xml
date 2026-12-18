@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://lyraora.com/</loc>
+    <loc>https://www.lyraora.com/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://lyraora.com/og-image.png</image:loc>
+      <image:loc>https://www.lyraora.com/og-image.png</image:loc>
       <image:title>Lyraora AI 智能体平台</image:title>
       <image:caption>Lyraora AI 智能体平台：智能对话、内容创作、知识管理与任务自动化</image:caption>
     </image:image>
   </url>
   <url>
-    <loc>https://lyraora.com/blog/</loc>
+    <loc>https://www.lyraora.com/blog/</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://lyraora.com/blog/tags/</loc>
+    <loc>https://www.lyraora.com/blog/tags/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>

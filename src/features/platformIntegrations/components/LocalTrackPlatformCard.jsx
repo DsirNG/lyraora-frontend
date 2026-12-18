@@ -56,7 +56,7 @@ const LocalTrackPlatformCard = ({
             } else {
                 const url =
                     PLATFORM_CREATOR_FALLBACK_URLS[platform] ||
-                    "https://lyraora.com";
+                    "https://www.lyraora.com";
                 window.open(url, "_blank", "noopener,noreferrer");
             }
             toast.info(

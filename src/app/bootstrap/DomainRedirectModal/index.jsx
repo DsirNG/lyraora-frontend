@@ -56,7 +56,7 @@ export default function DomainRedirectModal() {
                         size="lg"
                         icon={Globe}
                         onClick={() => {
-                            window.location.href = "https://lyraora.com";
+                            window.location.href = "https://www.lyraora.com";
                         }}
                     >
                         {t("common.domainRedirect.goToNew", "前往 lyraora.com")}

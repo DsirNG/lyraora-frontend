@@ -7,7 +7,7 @@
 
 import { Helmet } from "react-helmet-async";
 
-const SITE_URL = "https://lyraora.com";
+const SITE_URL = "https://www.lyraora.com";
 const SITE_NAME = "Lyraora";
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png?v=lyraora2`;
 const BRAND_KEYWORDS =

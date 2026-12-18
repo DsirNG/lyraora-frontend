@@ -28,7 +28,7 @@ const settings = (over = {}) => ({
             source: "admin",
         }),
         field("PLUGIN_OAUTH_FRONTEND_URL", "url", {
-            value: "https://lyraora.com",
+            value: "https://www.lyraora.com",
             source: "admin",
         }),
         field("GITHUB_OAUTH_CLIENT_ID", "text", {
@@ -145,7 +145,7 @@ it("derives the callback URL live in the edit drawer and normalises trailing sla
     expect(
         google().getByText("https://new.example.com/api/auth/google/callback"),
     ).toBeInTheDocument();
-    expect(google().getByText("https://lyraora.com")).toBeInTheDocument();
+    expect(google().getByText("https://www.lyraora.com")).toBeInTheDocument();
 });
 
 it("derives the Notion callback URL on its dedicated OAuth path", async () => {
@@ -213,7 +213,7 @@ it("saves only changed fields, never a blank secret, and reloads", async () => {
         target: { value: "goog-new" },
     });
     fireEvent.change(screen.getByLabelText(t.site.frontend), {
-        target: { value: "https://lyraora.com/" },
+        target: { value: "https://www.lyraora.com/" },
     });
     const saveButtons = screen.getAllByRole("button", { name: en.common.save });
     fireEvent.click(saveButtons.at(-1));

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://lyraora.com/sitemap.xml
+Sitemap: https://www.lyraora.com/sitemap.xml

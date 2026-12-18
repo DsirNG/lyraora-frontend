@@ -23,7 +23,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // ============ 配置 ============
-const SITE_URL = "https://lyraora.com";
+const SITE_URL = "https://www.lyraora.com";
 // 构建环境可通过 SEO_API_BASE 覆盖默认公网 API。生产 Docker 构建默认由
 // docker-compose 注入 host.docker.internal:30002/api，以直连部署机 Spring Boot 服务。
 const API_BASE = process.env.SEO_API_BASE || "https://api.dinqor.cn/api";
