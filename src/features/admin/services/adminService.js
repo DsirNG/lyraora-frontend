@@ -78,6 +78,9 @@ export const adminService = {
         get("/api/admin/agent-web-search", undefined, config),
     saveAgentWebSearch: (payload, config) =>
         put("/api/admin/agent-web-search", payload, config),
+    getAgentVoice: (config) => get("/api/admin/agent-voice", undefined, config),
+    saveAgentVoice: (payload, config) =>
+        put("/api/admin/agent-voice", payload, config),
     testAgentWebSearch: (config) =>
         post("/api/admin/agent-web-search/test", {}, config),
     createAgentWebSearchKey: (payload, config) =>

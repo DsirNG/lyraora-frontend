@@ -71,6 +71,9 @@ const AdminMcpServersPage = React.lazy(
 const AdminAgentWebSearchPage = React.lazy(
     () => import("@features/admin/pages/AdminAgentWebSearchPage"),
 );
+const AdminAgentVoicePage = React.lazy(
+    () => import("@features/admin/pages/AdminAgentVoicePage"),
+);
 
 export const adminRoute = {
     path: "/admin",
@@ -202,6 +205,14 @@ export const adminRoute = {
             element: (
                 <LazyPage variant="form">
                     <AdminAgentWebSearchPage />
+                </LazyPage>
+            ),
+        },
+        {
+            path: "agent-voice",
+            element: (
+                <LazyPage variant="form">
+                    <AdminAgentVoicePage />
                 </LazyPage>
             ),
         },

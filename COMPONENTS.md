@@ -18,6 +18,7 @@
 - `HotTopicsCard`（`src/features/agent/components/HotTopicsCard.jsx`）：接收 `result`、`onPrompt(text): Promise<boolean>`、`disabled`，由 `AgentResultCard` 分派 `query_hot_topics`（`resultCardModel` 映射为 `hotTopics`）；展示今日爆款选题的平台/排名/热度、判定章（推荐发/借格式/慎蹭）、生命周期与排名变化、发法、评分与六项分解条、置信度及抓取时间，评分注明仅为排序参考。存选题走 `POST /api/hot-topics/saved`（http.js 封装 + 全局 toast，按钮级 loading，已保存禁用）；指定生成复用 `onPrompt` 把契约提示词送入对话；原帖为外链。空态与失败态均有兜底文案，实时结果与历史恢复共用此组件。卡片底部「查看全部榜单」以 react-router Link 跳 `/workspace/hot-topics`。
 - `HotTopicsPage`（`src/features/agent/pages/HotTopicsPage.jsx`，经 `@features/agent` 懒加载导出）：爆款查看页，入口 `/workspace/hot-topics`（重定向到 `/app?view=hot-topics`，与 plans/publish 同模式），侧边栏岛屿导航「爆款选题」。五平台完整榜单（`GET /api/hot-topics/boards`，平台/判定筛选）与我的选题（`GET/DELETE /api/hot-topics/saved`，删除走 ConfirmModal）；存选题、评分拆解、判定章与卡片一致；指定生成复用 `?q=` 机制跳 `/workspace/agent` 自动发起对话。功能未启用（503）显示友好提示，初始加载用共享 `LoadingSpinner`。
 - 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、Modal、ConfirmModal、FormField、PasswordInput、CustomSelect 和 PageSkeleton；维护 Tavily 多密钥池（只写 API Key、优先级排序、逐条连通性测试、已用/剩余积分可视化）及全局开关与使用率百分比自动切换阈值。
+- 管理台 `/admin/agent-voice` 复用共享 Button、FormField、PasswordInput、CustomSelect 和 PageSkeleton；维护 Azure Speech 语音回复（只写密钥、区域/音色选择、月度预算与站长预留、本月已用字符可视化）。
 
 - `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
 - `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。

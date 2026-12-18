@@ -19,6 +19,7 @@ import {
     SlidersHorizontal,
     Smartphone,
     Users,
+    Volume2,
     Globe,
     Workflow,
     Image,
@@ -58,6 +59,7 @@ const groups = [
             ["mail", "admin.ops.mail", Mail],
             ["domains", "domains.title", Globe],
             ["agent-web-search", "webResearchAdmin.title", Globe],
+            ["agent-voice", "voiceAdmin.title", Volume2],
             ["model-providers", "admin.providers.title", Server],
             ["model-pricing", "admin.pricing.title", CircleDollarSign],
             ["feature-model-configs", "admin.configs.title", SlidersHorizontal],
@@ -102,6 +104,7 @@ const ADMIN_ROUTE_PREFETCHERS = {
     domains: () => import("@features/admin/pages/AdminDomainsPage"),
     "agent-web-search": () =>
         import("@features/admin/pages/AdminAgentWebSearchPage"),
+    "agent-voice": () => import("@features/admin/pages/AdminAgentVoicePage"),
     "model-providers": () =>
         import("@features/admin/pages/AdminModelProvidersPage"),
     "model-pricing": () => import("@features/admin/pages/AdminModelPricingPage"),
