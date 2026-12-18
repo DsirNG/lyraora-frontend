@@ -1,5 +1,5 @@
 /**
- * Pure scroll choreography & motion interpolation helpers for the DinQorAI homepage.
+ * Pure scroll choreography & motion interpolation helpers for the Lyraora homepage.
  * Kept 100% free of DOM / React dependencies so every formula is unit-tested via node:test.
  */
 

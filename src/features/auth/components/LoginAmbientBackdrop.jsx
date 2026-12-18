@@ -1,7 +1,7 @@
 import React from "react";
 
 /**
- * Softly blurred DinQorAI workspace silhouette backdrop (macOS lock screen / Feishu style).
+ * Softly blurred Lyraora workspace silhouette backdrop (macOS lock screen / Feishu style).
  * Mirrors the real WorkspaceShell geometry (left sidebar + rounded main chat canvas + bottom composer)
  * using purely semantic monochrome tokens with zero runtime animation overhead.
  */

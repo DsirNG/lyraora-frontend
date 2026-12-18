@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TEXTS = {
-    "workspace.pluginsPage.catalog.items.dinqor.name": "DinQor",
+    "workspace.pluginsPage.catalog.items.dinqor.name": "Lyraora",
     "workspace.pluginsPage.catalog.items.dinqor.example1": "Write a draft",
     "workspace.pluginsPage.catalog.capabilities.blog_read": "Read articles",
     "workspace.pluginsPage.catalog.capabilities.publish_csdn": "Publish CSDN",

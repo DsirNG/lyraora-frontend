@@ -78,12 +78,12 @@ const HomeFooter = ({ theme, onToggleTheme }) => {
                             className="inline-flex items-center gap-2.5 text-title font-semibold tracking-tight text-ink"
                         >
                             <img
-                                src="/assets/workspace/workspace-logo.png"
+                                src="/lyraora-logo.svg"
                                 alt=""
                                 referrerPolicy="no-referrer"
                                 className="h-6 w-6 rounded-md object-contain ring-1 ring-border"
                             />
-                            <span>DinQorAI</span>
+                            <span>Lyraora</span>
                         </Link>
                         <p className="mt-4 max-w-sm text-caption leading-[1.7] text-ink-muted">
                             {t("home.footer.description")}
@@ -199,7 +199,7 @@ const HomeFooter = ({ theme, onToggleTheme }) => {
 
                 <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-border pt-7 sm:flex-row sm:items-center">
                     <p className="text-caption text-ink-muted">
-                        © {new Date().getFullYear()} DinQorAI
+                        © {new Date().getFullYear()} Lyraora
                     </p>
 
                     <div className="flex items-center gap-4">

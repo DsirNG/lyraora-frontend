@@ -8,7 +8,7 @@ vi.mock("@features/auth", () => ({
         userInfo: {
             id: 7,
             nickname: "Xiaodong",
-            email: "xd@dinqor.cn",
+            email: "xd@lyraora.com",
             tier: "PRO",
         },
     }),
@@ -57,7 +57,7 @@ describe("ProfileModal spatial personal studio", () => {
         );
 
         expect(screen.getByText("Xiaodong")).toBeInTheDocument();
-        expect(screen.getByText("xd@dinqor.cn")).toBeInTheDocument();
+        expect(screen.getByText("xd@lyraora.com")).toBeInTheDocument();
         expect(screen.getByText("AccountPanelStub")).toBeInTheDocument();
 
         const lightThemeBtn = screen.getByRole("button", {

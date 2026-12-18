@@ -56,7 +56,7 @@ const LocalTrackPlatformCard = ({
             } else {
                 const url =
                     PLATFORM_CREATOR_FALLBACK_URLS[platform] ||
-                    "https://dinqor.cn";
+                    "https://lyraora.com";
                 window.open(url, "_blank", "noopener,noreferrer");
             }
             toast.info(

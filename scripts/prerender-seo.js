@@ -23,7 +23,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // ============ 配置 ============
-const SITE_URL = "https://dinqor.cn";
+const SITE_URL = "https://lyraora.com";
 // 构建环境可通过 SEO_API_BASE 覆盖默认公网 API。生产 Docker 构建默认由
 // docker-compose 注入 host.docker.internal:30002/api，以直连部署机 Spring Boot 服务。
 const API_BASE = process.env.SEO_API_BASE || "https://api.dinqor.cn/api";
@@ -34,7 +34,7 @@ const DIST_DIR = path.join(__dirname, "..", "dist");
 const INDEX_HTML_PATH = path.join(DIST_DIR, "index.html");
 const OG_IMAGE = `${SITE_URL}/og-image.png`;
 const BRAND_KEYWORDS =
-    "DinQorAI, DinQor, AI智能体, 人工智能助手, 智能体平台, AI Agent, AI内容创作, AI写作助手, 博客智能体, AI博客写作, AI图片生成, 文档分析, 知识管理, 知识镜像, AI学习助手, 智能任务自动化, 联网搜索";
+    "Lyraora, AI智能体, 人工智能助手, 智能体平台, AI Agent, AI内容创作, AI写作助手, 博客智能体, AI博客写作, AI图片生成, 文档分析, 知识管理, 知识镜像, AI学习助手, 智能任务自动化, 联网搜索";
 
 // ============ 工具函数 ============
 
@@ -155,7 +155,7 @@ function buildBlogMetaTags(blog) {
 
     return `
     <!-- Prerendered SEO: Blog #${blog.id} -->
-    <title>${title} | DinQorAI</title>
+    <title>${title} | Lyraora</title>
     <meta name="description" content="${desc}" />
     ${keywords ? `<meta name="keywords" content="${keywords}" />` : ""}
     <meta name="robots" content="index, follow" />
@@ -163,13 +163,13 @@ function buildBlogMetaTags(blog) {
 
     <meta property="og:type" content="article" />
     <meta property="og:url" content="${url}" />
-    <meta property="og:title" content="${title} | DinQorAI" />
+    <meta property="og:title" content="${title} | Lyraora" />
     <meta property="og:description" content="${desc}" />
     <meta property="og:image" content="${OG_IMAGE}" />
-    <meta property="og:site_name" content="DinQorAI" />
+    <meta property="og:site_name" content="Lyraora" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="${title} | DinQorAI" />
+    <meta name="twitter:title" content="${title} | Lyraora" />
     <meta name="twitter:description" content="${desc}" />
     <meta name="twitter:image" content="${OG_IMAGE}" />
   `.trim();
@@ -186,11 +186,11 @@ function buildBlogJsonLd(blog) {
         "@type": "Article",
         headline: blog.title,
         description: blog.summary || extractSummary(blog.content),
-        author: { "@type": "Person", name: blog.author || "DinQorAI" },
+        author: { "@type": "Person", name: blog.author || "Lyraora" },
         datePublished: blog.date || new Date().toISOString().split("T")[0],
         publisher: {
             "@type": "Organization",
-            name: "DinQorAI",
+            name: "Lyraora",
             logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-512.png` },
         },
         mainEntityOfPage: {
@@ -300,15 +300,13 @@ function generateDynamicSitemap(blogs) {
             changefreq: "weekly",
             image: {
                 loc: OG_IMAGE,
-                title: "DinQorAI AI Agent Platform",
+                title: "Lyraora AI 智能体平台",
                 caption:
-                    "AI agent platform for intelligent conversations, content creation, knowledge management, and task automation",
+                    "Lyraora AI 智能体平台：智能对话、内容创作、知识管理与任务自动化",
             },
         },
         { loc: "/blog/", priority: "0.8", changefreq: "daily" },
         { loc: "/blog/tags/", priority: "0.6", changefreq: "weekly" },
-        { loc: "/components", priority: "0.8", changefreq: "weekly" },
-        { loc: "/modules/drag-drop/", priority: "0.7", changefreq: "monthly" },
     ];
 
     const urls = [...staticUrls];
@@ -402,19 +400,19 @@ async function main() {
     // ---- 2. 博客列表页预渲染 ----
     console.log("📋 生成博客列表页...");
     const blogListMeta = `
-    <title>Blog | DinQorAI</title>
-    <meta name="description" content="DinQorAI 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
+    <title>Blog | Lyraora</title>
+    <meta name="description" content="Lyraora 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="${SITE_URL}/blog/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${SITE_URL}/blog/" />
-    <meta property="og:title" content="Blog | DinQorAI" />
-    <meta property="og:description" content="DinQorAI 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
+    <meta property="og:title" content="Blog | Lyraora" />
+    <meta property="og:description" content="Lyraora 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
     <meta property="og:image" content="${OG_IMAGE}" />
-    <meta property="og:site_name" content="DinQorAI" />
+    <meta property="og:site_name" content="Lyraora" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Blog | DinQorAI" />
-    <meta name="twitter:description" content="DinQorAI 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
+    <meta name="twitter:title" content="Blog | Lyraora" />
+    <meta name="twitter:description" content="Lyraora 技术博客，分享 AI 智能体、AI 内容创作、知识管理、任务自动化与前端工程实践。" />
     <meta name="twitter:image" content="${OG_IMAGE}" />
   `.trim();
 
@@ -422,7 +420,7 @@ async function main() {
         {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
-            name: "Blog | DinQorAI",
+            name: "Blog | Lyraora",
             description:
                 "Articles about AI agents, AI content creation, knowledge management, task automation, and frontend engineering",
             url: `${SITE_URL}/blog/`,
@@ -440,26 +438,26 @@ async function main() {
     // ---- 3. 标签页预渲染 ----
     console.log("🏷️  生成标签页...");
     const tagsMeta = `
-    <title>Tags | DinQorAI</title>
-    <meta name="description" content="DinQorAI 博客标签 — 按主题浏览前端技术文章" />
+    <title>Tags | Lyraora</title>
+    <meta name="description" content="Lyraora 博客标签 — 按主题浏览前端技术文章" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="${SITE_URL}/blog/tags/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${SITE_URL}/blog/tags/" />
-    <meta property="og:title" content="Tags | DinQorAI" />
-    <meta property="og:description" content="DinQorAI 博客标签 — 按主题浏览前端技术文章" />
+    <meta property="og:title" content="Tags | Lyraora" />
+    <meta property="og:description" content="Lyraora 博客标签 — 按主题浏览前端技术文章" />
     <meta property="og:image" content="${OG_IMAGE}" />
-    <meta property="og:site_name" content="DinQorAI" />
+    <meta property="og:site_name" content="Lyraora" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Tags | DinQorAI" />
-    <meta name="twitter:description" content="DinQorAI 博客标签 — 按主题浏览前端技术文章" />
+    <meta name="twitter:title" content="Tags | Lyraora" />
+    <meta name="twitter:description" content="Lyraora 博客标签 — 按主题浏览前端技术文章" />
     <meta name="twitter:image" content="${OG_IMAGE}" />
   `.trim();
 
     const tagsJsonLd = `<script type="application/ld+json">${JSON.stringify({
         "@context": "https://schema.org",
         "@type": "CollectionPage",
-        name: "Tags | DinQorAI",
+        name: "Tags | Lyraora",
         url: `${SITE_URL}/blog/tags/`,
     })}</script>`;
 
@@ -483,7 +481,7 @@ async function main() {
     console.log(`   博客详情页: ${blogCount} 个`);
     console.log(`   博客列表页: 1 个 (/blog)`);
     console.log(`   标签页:     1 个 (/blog/tags)`);
-    console.log(`   sitemap:    ${blogCount + 5} 个 URL`);
+    console.log(`   sitemap:    ${blogCount + 3} 个 URL`);
     console.log("");
 }
 

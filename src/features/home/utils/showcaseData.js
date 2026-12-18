@@ -1,5 +1,5 @@
 /**
- * Pure domain helpers and static descriptors for the DinQorAI official website.
+ * Pure domain helpers and static descriptors for the Lyraora official website.
  * Kept free of UI/i18n side effects so they can be verified directly with node:test.
  */
 

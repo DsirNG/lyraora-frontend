@@ -1,7 +1,7 @@
 const MENTION_ENTRIES = [
     {
         pluginKey: "dinqor",
-        label: "DinQor",
+        label: "Lyraora",
         aliases: ["dinqor 创作与发布", "dinqor create & publish", "dinqor"],
     },
     { pluginKey: "github", label: "GitHub", aliases: ["github"] },

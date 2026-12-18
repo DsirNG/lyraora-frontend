@@ -485,7 +485,7 @@ const AgentComposer = ({
                                       )
                                     : t(
                                           "workspace.agent.inputPlaceholder",
-                                          "告诉 DinQor 你想做什么...",
+                                          "告诉 Lyraora 你想做什么...",
                                       )
                             }
                             onKeyDown={(event) => {

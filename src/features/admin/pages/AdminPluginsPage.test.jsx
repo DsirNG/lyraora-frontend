@@ -28,7 +28,7 @@ const settings = (over = {}) => ({
             source: "admin",
         }),
         field("PLUGIN_OAUTH_FRONTEND_URL", "url", {
-            value: "https://dinqor.cn",
+            value: "https://lyraora.com",
             source: "admin",
         }),
         field("GITHUB_OAUTH_CLIENT_ID", "text", {
@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-it("renders all 7 public DinQorAI plugins with configured / partial status", async () => {
+it("renders all 7 public Lyraora plugins with configured / partial status", async () => {
     const get = vi
         .spyOn(adminService, "getServiceSettings")
         .mockResolvedValue(settings());
@@ -145,7 +145,7 @@ it("derives the callback URL live in the edit drawer and normalises trailing sla
     expect(
         google().getByText("https://new.example.com/api/auth/google/callback"),
     ).toBeInTheDocument();
-    expect(google().getByText("https://dinqor.cn")).toBeInTheDocument();
+    expect(google().getByText("https://lyraora.com")).toBeInTheDocument();
 });
 
 it("derives the Notion callback URL on its dedicated OAuth path", async () => {
@@ -213,7 +213,7 @@ it("saves only changed fields, never a blank secret, and reloads", async () => {
         target: { value: "goog-new" },
     });
     fireEvent.change(screen.getByLabelText(t.site.frontend), {
-        target: { value: "https://dinqor.cn/" },
+        target: { value: "https://lyraora.com/" },
     });
     const saveButtons = screen.getAllByRole("button", { name: en.common.save });
     fireEvent.click(saveButtons.at(-1));

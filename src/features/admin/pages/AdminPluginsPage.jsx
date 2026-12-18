@@ -532,7 +532,7 @@ export default function AdminPluginsPage() {
                                                 {name}
                                             </span>
                                             <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-accent">
-                                                DinQorAI
+                                                Lyraora
                                             </span>
                                             <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-micro text-ink-muted">
                                                 {category}
@@ -594,7 +594,7 @@ export default function AdminPluginsPage() {
                                                 server.serverKey}
                                         </span>
                                         <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-accent">
-                                            DinQorAI
+                                            Lyraora
                                         </span>
                                         <span className="rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink-muted">
                                             MCP
@@ -711,7 +711,7 @@ export default function AdminPluginsPage() {
                                         )}
                                     </span>
                                     <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-accent">
-                                        DinQorAI
+                                        Lyraora
                                     </span>
                                 </div>
                                 <p className="mt-1 text-caption text-ink-muted">
@@ -955,7 +955,7 @@ export default function AdminPluginsPage() {
                                     displayName: event.target.value,
                                 }))
                             }
-                            placeholder="DinQor Plugin"
+                            placeholder="Lyraora Plugin"
                             className={formInputCls}
                         />
                     </FormField>

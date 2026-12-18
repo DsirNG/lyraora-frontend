@@ -48,7 +48,7 @@ describe("WechatMpConnectionCard & WechatMpConfigModal", () => {
             configured: true,
             status: "AUTHORIZED",
             appId: "wx8fb8580b51eada51",
-            accountNickname: "因可-DinQor",
+            accountNickname: "因可-Lyraora",
             accountType: "personal",
             integrationMode: "publish_and_reply",
         });

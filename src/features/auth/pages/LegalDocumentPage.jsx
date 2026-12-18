@@ -68,7 +68,7 @@ const TERMS_SECTIONS = [
     },
 ];
 
-/** Public privacy policy and terms of service page for DinQorAI web and SMS login compliance. */
+/** Public privacy policy and terms of service page for Lyraora web and SMS login compliance. */
 export default function LegalDocumentPage({ kind = "privacy" }) {
     const { t } = useTranslation();
     const isPrivacy = kind !== "terms";

@@ -8,7 +8,7 @@ const MODES = [
 ];
 
 /**
- * Compact pill + upward popover in the chat composer for choosing how DinQorAI asks before
+ * Compact pill + upward popover in the chat composer for choosing how Lyraora asks before
  * running external/mutating tools (ask / smart / full_access).
  */
 export default function ApprovalModeMenu({

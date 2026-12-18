@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lyraora">
+  <rect width="64" height="64" rx="14" fill="#101828"/>
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#D4B483" stroke-width="2"/>
+  <path d="M32 19l3.2 9.8L45 32l-9.8 3.2L32 45l-3.2-9.8L19 32l9.8-3.2z" fill="#D4B483"/>
+</svg>

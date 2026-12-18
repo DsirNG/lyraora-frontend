@@ -516,7 +516,7 @@ export default {
         "consoleAuthOpenedLoginToast": "已为你打开 Tavily 控制台，请登录后再次点击「授权同步」",
         "consoleAuthModalTitle": "授权同步 Tavily 控制台真实用量",
         "consoleAuthModalDesc": "对接 https://app.tavily.com/api/account 同步与控制台 100% 一致的真实消耗，授权凭据经 AES-GCM 加密存库。",
-        "consoleAuthExtReady": "已检测到 DinQorAI 连接器扩展，点击下方按钮即可自动检测浏览器 Tavily 登录态并一键授权。",
+        "consoleAuthExtReady": "已检测到 Lyraora 连接器扩展，点击下方按钮即可自动检测浏览器 Tavily 登录态并一键授权。",
         "consoleAuthExtMissing": "未检测到新版连接器扩展（v0.5.3+）。你可以重新加载新版扩展实现一键检测授权，或直接在下方粘贴从浏览器复制的 cURL / appSession。",
         "consoleAuthOneClick": "检测浏览器登录并一键授权",
         "consoleAuthManualLabel": "或手动粘贴 cURL / appSession",
@@ -1025,13 +1025,13 @@ export default {
         heroTitlePart1: "你的个人",
         heroTitlePart2: "AI 智能伙伴",
         heroSubtitle:
-            "与 Dinqor / XanderDING 随时对话，获取准确答案；智能搜索全网信息；生成图片与创意内容；定制化练习与知识导入，助你学习、工作与生活更高效。",
+            "与 Lyraora / XanderDING 随时对话，获取准确答案；智能搜索全网信息；生成图片与创意内容；定制化练习与知识导入，助你学习、工作与生活更高效。",
         tryNow: "立即体验",
         learnMore: "了解更多",
         agentWindow: {
             welcome: "欢迎回来",
             subtitle: "你的 AI 智能伙伴，随时为你提供专业、可靠的帮助",
-            placeholder: "告诉 Dinqor 你想做什么...",
+            placeholder: "告诉 Lyraora 你想做什么...",
             generateImage: "生成图片",
             searchWeb: "搜索网页",
             generatePractice: "生成练习",
@@ -1072,7 +1072,7 @@ export default {
             },
             agent: {
                 badge: "B",
-                title: "DinQor Agent —— 多模态智能大脑工作台",
+                title: "Lyraora Agent —— 多模态智能大脑工作台",
                 pill1: "多工具链自主编排",
                 pill2: "SubAgent Delegation",
                 pill3: "长程记忆大脑",
@@ -1150,14 +1150,14 @@ export default {
         },
         dinqorAgent: {
             badge: "多模态智能大脑 · 全自主推理与调度",
-            title: "DinQor Agent —— 多模态智能大脑工作台",
+            title: "Lyraora Agent —— 多模态智能大脑工作台",
             subtitle:
                 "具备全流程思考（Thought）、多步骤规划（Plan）、多工具调用（Tools）与自我反思修正（Reflection）能力的工业级自主 Agent 架构，为你的知识库与创作提供强大算力支撑。",
             tabThought: "ReAct 深度思考链",
             tabTools: "多工具链编排",
             tabSubAgents: "SubAgent 协作蜂群",
             tabMemory: "长程记忆召回",
-            ctaButton: "进入 DinQor Agent 大脑工作台",
+            ctaButton: "进入 Lyraora Agent 大脑工作台",
         },
         headlessAutomation: {
             badge: "无人值守 · 工业级内容生产流水线",
@@ -1269,7 +1269,7 @@ export default {
         },
         footer: {
             slogan: "让 AI 成为创作的超级生产力引擎",
-            copyright: "© 2025 DinQorAI. All rights reserved.",
+            copyright: "© 2025 Lyraora. All rights reserved.",
             prodTitle: "产品",
             prod3d: "3D 工坊",
             prodAgent: "AI 工作台",
@@ -1408,10 +1408,10 @@ export default {
             switchAria: "切换文章预览样式",
             phoneHeader: "公众号排版预览",
             stats: "{{chars}} 字 · {{images}} 图",
-            defaultAccount: "DinQorAI 公众号",
+            defaultAccount: "Lyraora 公众号",
             draftBadge: "排版效果",
             references: "参考链接",
-            endCredit: "由 DinQorAI 辅助排版并同步",
+            endCredit: "由 Lyraora 辅助排版并同步",
             lengthWarning: "正文约 {{count}} 字，接近或超过公众号草稿上限（{{limit}} 字符）",
             imageLimitWarning: "正文包含 {{count}} 张外链图片，公众号单篇同步最多上传 {{limit}} 张",
         },
@@ -1542,7 +1542,7 @@ export default {
             ready: "可以继续对话",
             failed: "本轮执行失败",
             failureReply: "抱歉，这次未能完成：{{message}}",
-            multiTurnHint: "DinQor 也会犯错，请注意甄别。",
+            multiTurnHint: "Lyraora 也会犯错，请注意甄别。",
             scrollToBottom: "回到底部",
             planTitle: "任务计划",
             planPending: "待办",
@@ -1577,7 +1577,7 @@ export default {
                 tool: "待执行操作：{{tool}}",
                 approve: "批准执行",
                 reject: "拒绝",
-                locationTitle: "允许 DinQorAI 获取当前位置？",
+                locationTitle: "允许 Lyraora 获取当前位置？",
                 locationDescription: "仅用于本次天气查询，不会持续追踪，也不会写入聊天记录或长期记忆。坐标会发送给天气数据服务。",
                 allowLocation: "允许定位",
                 approveLocalPublish: "同意并本地直发",
@@ -1599,7 +1599,7 @@ export default {
             traceHide: "收起详情",
             selfCheckSummary: "核对结果是否符合你的要求",
             deepThinking: "深度思考",
-            approvalModeTitle: "应如何批准 DinQorAI 操作？",
+            approvalModeTitle: "应如何批准 Lyraora 操作？",
             approvalModeSaveFailed: "切换批准模式失败，请稍后重试",
             approvalModes: {
                 ask: {
@@ -2107,8 +2107,8 @@ export default {
         domainRedirect: {
             title: "网站已迁移",
             description:
-                "本网站已迁移至新域名 dinqor.cn，请访问新域名获取最新内容与完整功能。",
-            goToNew: "前往 dinqor.cn",
+                "本网站已迁移至新域名 lyraora.com，请访问新域名获取最新内容与完整功能。",
+            goToNew: "前往 lyraora.com",
             stay: "继续浏览",
         },
         aria: {
@@ -2160,7 +2160,7 @@ export default {
             authSuccess: "验证成功，欢迎进入",
             authFailed: "验证失败，请检查邮箱和验证码",
             loginAccess: "欢迎回来",
-            loginDesc: "登录 DinQorAI，继续管理博客、发布内容并使用创作工具。",
+            loginDesc: "登录 Lyraora，继续管理博客、发布内容并使用创作工具。",
             emailLabel: "邮箱地址",
             emailPlaceholder: "请输入邮箱",
             codeLabel: "验证码",
@@ -2180,7 +2180,7 @@ export default {
             unifiedAuth: "创作、发布与管理",
             systemStatus: "系统状态:",
             systemSecure: "安全",
-            identityGateway: "DinQorAI 工作空间",
+            identityGateway: "Lyraora 工作空间",
             brandTagline: "让灵感，自然成篇。",
             register: "注册",
             adminTitle: "管理端登录",
@@ -2213,7 +2213,7 @@ export default {
             qrBack: "返回",
             wechatQrTitle: "微信扫码登录",
             qrAuth: "微信扫码",
-            qrAlt: "DinQorAI 登录小程序码",
+            qrAlt: "Lyraora 登录小程序码",
             qrHint: "打开微信扫一扫，快速登录或注册",
             qrConfirmed: "已确认，正在登录…",
             qrExpired: "二维码已失效",
@@ -2317,7 +2317,7 @@ export default {
         },
         title: "工作台",
         menu: {
-            dinqorai: "DinQorAI",
+            dinqorai: "Lyraora",
             mcpServers: "插件",
             skills: "技能",
             knowledge: "知识",
@@ -2335,12 +2335,12 @@ export default {
                 titlePart1: "探索你的",
                 titlePart2: "智能工作空间",
                 description:
-                    "与 DinQorAI 对话，即刻开启内容创作、知识管理与自动化任务的新体验。",
+                    "与 Lyraora 对话，即刻开启内容创作、知识管理与自动化任务的新体验。",
             },
             chatMock: {
-                placeholder: "告诉 DinQorAI 你想做什么...",
+                placeholder: "告诉 Lyraora 你想做什么...",
                 send: "发送",
-                greeting: "你好！我是 DinQorAI，准备好开始工作了吗？",
+                greeting: "你好！我是 Lyraora，准备好开始工作了吗？",
             },
             greeting: {
                 morning: "上午好",
@@ -2352,7 +2352,7 @@ export default {
             quickActions: "快捷操作",
             welcome: "欢迎回来",
             subtitle: "你的 AI + 个人知识协作空间，持续学习，不断创造。",
-            prompt: "告诉 DinQor 你想做什么...",
+            prompt: "告诉 Lyraora 你想做什么...",
             actions: {
                 chat: {
                     title: "智能体对话",
@@ -2522,24 +2522,24 @@ export default {
                 memory: "记忆",
                 writingEyebrow: "从想法到成稿",
                 writingTitle: "今天想完成什么创作？",
-                writingHint: "选一个起点，再用自己的话补充目标。DinQor 会在对话里协助你完成内容。",
+                writingHint: "选一个起点，再用自己的话补充目标。Lyraora 会在对话里协助你完成内容。",
                 documentsEyebrow: "当前会话上下文",
                 documentsTitle: "这段对话里的文件",
-                documentsHint: "这里展示本次对话已上传的文件。添加文件后发送消息，DinQor 才会将它作为上下文处理。",
+                documentsHint: "这里展示本次对话已上传的文件。添加文件后发送消息，Lyraora 才会将它作为上下文处理。",
                 addDocument: "添加文件",
                 emptyDocuments: "还没有添加文件",
                 conversationFile: "对话文件",
                 memoryEyebrow: "个人工作记忆",
                 memoryTitle: "这段对话读取的记忆",
                 emptyMemory: "这段对话还没有读取记忆",
-                memoryHint: "可以让 DinQor 查找与你当前任务相关的偏好或项目资料。",
+                memoryHint: "可以让 Lyraora 查找与你当前任务相关的偏好或项目资料。",
                 recallMemory: "查找相关记忆",
                 recallMemoryPrompt: "请查找与当前任务相关的长期记忆，并列出找到的内容和来源。",
             },
 
             subtitle: "你的 AI 智能体伙伴，随时为你提供专业、可靠的帮助",
-            inputPlaceholder: "告诉 DinQor 你想做什么...",
-            drawerTitle: "DinQorAI",
+            inputPlaceholder: "告诉 Lyraora 你想做什么...",
+            drawerTitle: "Lyraora",
             newConversation: "新建对话",
             searchPlaceholder: "搜索对话",
             loadingSessions: "正在加载对话…",
@@ -2664,7 +2664,7 @@ export default {
                 tryNow: "立即试用",
                 uninstall: "卸载",
                 uninstallConfirm: "确定卸载「{{name}}」吗？卸载后智能体将无法再使用它的能力。",
-                uninstallConfirmOauth: "确定卸载「{{name}}」吗？这同时会断开已连接的账号，并撤销 DinQor 对该账号的访问授权。",
+                uninstallConfirmOauth: "确定卸载「{{name}}」吗？这同时会断开已连接的账号，并撤销 Lyraora 对该账号的访问授权。",
                 oauthRedirectHint: "继续后将在当前窗口打开服务商的登录授权页面，由你完成授权；在你同意之前不会安装任何内容。",
                 connectedAccount: "已连接账号：{{account}}",
                 oauthSuccess: "已连接 {{name}}",
@@ -2707,7 +2707,7 @@ export default {
                     },
                     github_read_private: {
                         label: "读取 GitHub 私有数据",
-                        description: "同时读取你的私有仓库、Issue 与 Pull Request。GitHub 对此的授权范围较宽（repo 权限），但 DinQor 仅用于读取。",
+                        description: "同时读取你的私有仓库、Issue 与 Pull Request。GitHub 对此的授权范围较宽（repo 权限），但 Lyraora 仅用于读取。",
                     },
                     gmail_read: {
                         label: "读取 Gmail 邮件",
@@ -2724,9 +2724,9 @@ export default {
                 },
                 items: {
                     dinqor: {
-                        name: "DinQor 创作与发布",
+                        name: "Lyraora 创作与发布",
                         description: "让智能体读取站内文章、撰写草稿，并发布到 CSDN、掘金、微信公众号等平台",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "帮我写一篇关于 React 19 新特性的博客草稿",
                         example2: "读取我最近的文章，总结选题方向并给出三个新选题",
                         example3: "把我最新的草稿发布到掘金",
@@ -2734,7 +2734,7 @@ export default {
                     github: {
                         name: "GitHub",
                         description: "查看仓库、Issue 与 Pull Request，协助代码协作",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "列出我在 GitHub 上最近更新的 5 个仓库",
                         example2: "查看我名下 open 状态的 PR",
                         example3: "找出分配给我的 open Issue，并建议先处理哪个",
@@ -2742,7 +2742,7 @@ export default {
                     notion: {
                         name: "Notion",
                         description: "搜索并整理你的 Notion 页面与数据库",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "在我的 Notion 里搜索关于产品规划的页面",
                         example2: "读取这个 Notion 页面，并总结其中的要点",
                         example3: "查询 Notion 数据库里最近更新的条目",
@@ -2750,12 +2750,12 @@ export default {
                     linear: {
                         name: "Linear",
                         description: "查看并管理 Linear 中的任务与项目进度",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                     },
                     gmail: {
                         name: "Gmail",
                         description: "搜索并读取你的 Gmail 邮件（只读）",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "总结我 Gmail 里最新的 5 封邮件，并列出需要跟进的事项",
                         example2: "查找最近一个月关于发票的邮件",
                         example3: "看看我今天有没有收到上级的邮件",
@@ -2763,12 +2763,12 @@ export default {
                     google_drive: {
                         name: "Google Drive",
                         description: "搜索并读取云端硬盘中的文件",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                     },
                     google_calendar: {
                         name: "Google 日历",
                         description: "查看日历日程、搜索会议与查询空闲时间（只读）",
-                        developer: "DinQorAI",
+                        developer: "Lyraora",
                         example1: "查看我今天和明天有哪些日程安排",
                         example2: "帮我查一下周四下午 2 点到 6 点我有哪些空闲时间",
                         example3: "搜索最近关于产品评审的会议记录",
@@ -2820,7 +2820,7 @@ export default {
         },
 
         connector: {
-            installRequired: "请先安装并启用 DinQorAI 浏览器扩展，然后刷新此页面。",
+            installRequired: "请先安装并启用 Lyraora 浏览器扩展，然后刷新此页面。",
             startFailed: "无法启动浏览器扩展授权，请重试。",
             opening: "正在打开平台登录页…",
             waiting: "等待扩展检测到 {{platform}} 登录状态。请在刚打开的平台标签页完成登录或扫码；如果已经登录，请刷新该标签页。",
@@ -2914,7 +2914,7 @@ export default {
         },
         platformConnections: {
             title: "发布平台账号",
-            extensionRequired: "绑定账号需要 DinQorAI 浏览器扩展",
+            extensionRequired: "绑定账号需要 Lyraora 浏览器扩展",
             securityDetails: "扩展与安全说明",
             downloadExtension: "下载扩展包",
             installGuide: "安装步骤：下载并解压扩展包 → 打开 chrome://extensions 或 edge://extensions → 开启「开发者模式」→ 点击「加载已解压的扩展程序」并选择解压后的文件夹。",
@@ -2940,7 +2940,7 @@ export default {
             },
             localCard: {
                 probing: "正在探测浏览器登录态…",
-                extensionMissing: "需安装 DinQorAI 浏览器扩展",
+                extensionMissing: "需安装 Lyraora 浏览器扩展",
                 extensionUpgradeNeeded: "请下载并更新扩展至 v0.5.0+",
                 browserLoggedIn: "当前浏览器已登录",
                 browserNotLoggedIn: "当前浏览器未登录",
@@ -2954,8 +2954,8 @@ export default {
                 installToProbeHint: "安装右上角浏览器扩展包后自动识别本地登录态",
             },
             description: "管理各内容平台的登录绑定。CSDN 与掘金支持一键发文，其余平台目前仅支持账号绑定。",
-            extensionHint: "需要安装并启用 DinQorAI 浏览器扩展。点击绑定后会在新标签页打开对应平台，请在该页面登录。",
-            securityNote: "授权依赖浏览器扩展识别登录 Cookie，并非平台官方 OAuth。所选平台 Cookie 会发送到 DinQor Workers 并加密保存；断开绑定会删除 DinQor 保存的凭证，不会退出平台网站。",
+            extensionHint: "需要安装并启用 Lyraora 浏览器扩展。点击绑定后会在新标签页打开对应平台，请在该页面登录。",
+            securityNote: "授权依赖浏览器扩展识别登录 Cookie，并非平台官方 OAuth。所选平台 Cookie 会发送到 Lyraora Workers 并加密保存；断开绑定会删除 Lyraora 保存的凭证，不会退出平台网站。",
             platformDescription: "绑定 {{platform}} 账号",
             publishReady: "支持一键发文",
             bindingOnly: "仅账号绑定",
@@ -3025,7 +3025,7 @@ export default {
             personalCapabilityNote: "个人主体号自动适配：Markdown 转微信内联排版 + 自动上传正文图与封面 + 一键推入草稿箱（随后在手机「订阅号助手」点一下发表即可）。",
             verifiedCapabilityNote: "已认证组织主体号支持：推入草稿箱，或推入草稿箱后直接调用发布接口正式发表。",
             nicknameLabel: "公众号名称（可选）",
-            nicknamePlaceholder: "例如：因可-DinQor",
+            nicknamePlaceholder: "例如：因可-Lyraora",
             appIdLabel: "AppID",
             appSecretLabel: "AppSecret",
             secretHint: "在微信开发者平台「基础信息 -> 开发密钥」中启用并获取，服务端使用 AES-GCM 加密保存。",
@@ -3051,14 +3051,14 @@ export default {
             aiReplyPromptPlaceholder: "例如：你是因可技术社区助手，擅长前端架构、Cloudflare 与 AI 开发答疑，语气专业亲切。",
             autoReplyLabel: "关注 / 消息默认自动回复文案（可选）",
             autoReplyFallbackLabel: "关注欢迎语 / AI 超时兜底回复文案（可选）",
-            autoReplyPlaceholder: "例如：感谢关注因可-DinQor！最新技术文章持续更新中。",
+            autoReplyPlaceholder: "例如：感谢关注因可-Lyraora！最新技术文章持续更新中。",
             copy: "复制",
             copied: "已复制到剪贴板",
             copyFailed: "复制失败，请手动复制",
         },
         appearance: {
             title: "外观",
-            description: "选择 DinQor 的显示方式。跟随系统会根据设备的浅色或深色设置自动切换。",
+            description: "选择 Lyraora 的显示方式。跟随系统会根据设备的浅色或深色设置自动切换。",
             light: "浅色",
             dark: "深色",
             system: "跟随系统",
@@ -3194,7 +3194,7 @@ export default {
             copyEndpoint: "复制端点",
             endpointCopied: "已复制 MCP 端点",
             copyFailed: "无法复制 MCP 端点",
-            unifiedEndpoint: "DinQorAI 统一 MCP",
+            unifiedEndpoint: "Lyraora 统一 MCP",
             unifiedCapabilitiesHint: "单一入口已聚合：历史对话读取、项目与知识库读写/分集归档、本站博客管理及公众号/CSDN/掘金多端同步。",
             copyAgentPrompt: "复制给 Agent 的提示词",
             agentPromptCopied: "已复制接入提示词，可直接发给外部 Agent",
@@ -3209,7 +3209,7 @@ export default {
             revokeButton: "撤销",
             revokeConfirmTitle: "撤销客户端授权",
             revokeConfirmMessage:
-                "确认撤销「{{client}}」的授权吗？撤销后该客户端将立即失去对 DinQorAI 的访问权限，需重新授权后才能继续使用。",
+                "确认撤销「{{client}}」的授权吗？撤销后该客户端将立即失去对 Lyraora 的访问权限，需重新授权后才能继续使用。",
             revokeConfirmAction: "确认撤销",
             noClientsHint:
                 "暂无已授权的外部客户端。复制上方提示词发给 Claude、Cursor 或 Muse，即可自动发起浏览器授权。",
@@ -3218,13 +3218,13 @@ export default {
             capabilityPublish: "公众号 / CSDN / 掘金",
             configJsonCopied: "已复制 MCP 配置 JSON",
             agentPromptTemplate:
-                "请帮我接入 DinQorAI 的统一 MCP 服务：{{url}}\n\n该地址支持标准 MCP Streamable HTTP + OAuth 2.1（PKCE，支持动态客户端注册，无需手动填 Token 或 Client ID）。请直接发起连接并给出浏览器授权链接，我确认授权后你可以查看我的历史对话与项目知识库、整理分集文档，并在我确认后发布或同步文章到本站、微信公众号、CSDN 与掘金。",
+                "请帮我接入 Lyraora 的统一 MCP 服务：{{url}}\n\n该地址支持标准 MCP Streamable HTTP + OAuth 2.1（PKCE，支持动态客户端注册，无需手动填 Token 或 Client ID）。请直接发起连接并给出浏览器授权链接，我确认授权后你可以查看我的历史对话与项目知识库、整理分集文档，并在我确认后发布或同步文章到本站、微信公众号、CSDN 与掘金。",
             consent: {
                 loading: "正在加载授权请求…",
                 invalidTitle: "授权请求无效或已过期",
                 invalidHint: "这个授权链接已失效（有效期 10 分钟）或已被使用。请回到你的 AI 应用，重新点击连接。",
                 missingHint: "缺少授权请求参数。请从 AI 应用发起的连接中打开本页。",
-                title: "允许「{{client}}」访问你的 DinQorAI 账号？",
+                title: "允许「{{client}}」访问你的 Lyraora 账号？",
                 subtitle: "这是一个外部 AI 应用。授权后，它可以通过 MCP 代表你调用下面这些能力，你可以只勾选需要的部分。",
                 signedInAs: "当前登录账号：{{name}}",
                 permissionsTitle: "它请求的权限",
@@ -3238,11 +3238,11 @@ export default {
                 groups: {
                     workspace: {
                         title: "工作区：对话与项目知识库",
-                        description: "你在 DinQorAI 里的历史对话、项目、分集与知识库文档",
+                        description: "你在 Lyraora 里的历史对话、项目、分集与知识库文档",
                     },
                     blog: {
                         title: "本站博客",
-                        description: "你在 DinQorAI 上的文章与草稿",
+                        description: "你在 Lyraora 上的文章与草稿",
                     },
                     wechat_mp: {
                         title: "微信公众号",
@@ -3272,7 +3272,7 @@ export default {
                     },
                     workspace_write: {
                         title: "整理项目与知识库",
-                        description: "新建项目、把对话归档为分集、写入或定稿知识库文档。会修改你在 DinQorAI 里的内容。",
+                        description: "新建项目、把对话归档为分集、写入或定稿知识库文档。会修改你在 Lyraora 里的内容。",
                     },
                     mail_notify: {
                         title: "发送任务通知邮件",
@@ -3394,7 +3394,7 @@ export default {
             emptyHint: "点击右上角新建定时邮件，选择发送时间并写好内容。",
             addTitle: "新建定时邮件",
             sideIntro: "一次创建，按计划自动触达收件人。",
-            senderHint: "邮件将由 DinQorAI 验证邮件账号统一发送。",
+            senderHint: "邮件将由 Lyraora 验证邮件账号统一发送。",
             recipientEmail: "收件邮箱",
             recipientPlaceholder: "name@example.com",
             scheduledAt: "发送时间",
@@ -3538,7 +3538,7 @@ export default {
         performance: "性能",
     },
     features: {
-        title: "为什么要做 DinQorAI？",
+        title: "为什么要做 Lyraora？",
         desc: "在项目开发中，经常会遇到重复的问题和需求。通过记录和整理这些实践经验，既能帮助自己复习和沉淀知识，也能为其他开发者提供参考。所有内容都来自真实项目，包含完整的源码和实现思路。",
         composable: {
             title: "开箱即用",
@@ -3896,7 +3896,7 @@ export default {
                 welcomeReject: "我已熟悉，残忍拒绝",
                 startTour: "启动教学向导",
                 welcomeDesc:
-                    '侦测到系统架构池处于初始完全清空状态，且您是第一次进入 DinQorAI Workspace。为了帮助您最快熟悉这个"四合一"热重载沙盒，我们为您内置了一整套全局通知系统（Toast）的骨架。是否愿意花 30 秒的世界时间，跟随强光指引，一点点体验如何无脑将组件拼装、编译并最终发射运作？',
+                    '侦测到系统架构池处于初始完全清空状态，且您是第一次进入 Lyraora Workspace。为了帮助您最快熟悉这个"四合一"热重载沙盒，我们为您内置了一整套全局通知系统（Toast）的骨架。是否愿意花 30 秒的世界时间，跟随强光指引，一点点体验如何无脑将组件拼装、编译并最终发射运作？',
                 fileExtensionHint: "推荐使用标准的前端扩展名如",
             },
         },
@@ -4259,7 +4259,7 @@ export default {
         formatLongArticle: "长文",
         syncingStage: "正在转存图片并同步…",
         goLogin: "去登录",
-        localExtensionRequired: "请先下载安装并启用 DinQorAI 浏览器扩展（v0.5.0+）后再执行本地直连同步。",
+        localExtensionRequired: "请先下载安装并启用 Lyraora 浏览器扩展（v0.5.0+）后再执行本地直连同步。",
         localSessionMissing: "当前浏览器尚未登录该平台，请先点击“去登录”完成平台登录后再重试。",
         localSyncFailed: "本地扩展同步未完成，请确认浏览器扩展已启用且站点权限已开启。",
         cancelSync: "取消同步",
@@ -4329,7 +4329,7 @@ export default {
                 "分享前端 Demo，定时生成并发布博客，也让日常提醒准时发生。",
             explore: "探索工具",
             studio: "打开 Studio",
-            kickerBrand: "DinQorAI",
+            kickerBrand: "Lyraora",
             kickerScope: "多模态智能体与创作者工作台",
             title: "把复杂研究、文档交付与全平台发布，收进同一张工作台",
             subtitle:
@@ -4341,12 +4341,12 @@ export default {
             proofTwo: "原生 PPT / DOCX / 图像与 GIF 交付",
             proofThree: "Web 与微信小程序统一协议",
             imageAlt: "精密光学棱镜在深色玄武岩与拉丝钛金属台面上将光线折射为平行银色光束",
-            imageFallback: "DinQorAI 统一智能体工作台",
+            imageFallback: "Lyraora 统一智能体工作台",
             captionKicker: "多模态投影引擎",
             captionTitle: "从深度检索到结构化成品，单次会话闭环交付",
             captionMeta: "单次会话闭环",
             scrollCue: "向下滚动，检视四大核心交付能力",
-            windowTitle: "DinQor 工作台",
+            windowTitle: "Lyraora 工作台",
             windowThreadTitle: "季度架构路线与公众号同步",
             windowUserPrompt:
                 "整理 2026 季度架构演进，生成 16:9 可编辑演示文稿，并同步草稿至微信公众号。",
@@ -4513,7 +4513,7 @@ export default {
                 planStep3: "持久化测验状态并写入跨会话记忆",
                 approvalParamLabel: "待审批动作：公众号草稿覆写（幂等锁已就绪）",
                 questionPrompt:
-                    "在 DinQorAI 中，当智能体准备执行外部发布或写入操作时，系统如何保障安全性？",
+                    "在 Lyraora 中，当智能体准备执行外部发布或写入操作时，系统如何保障安全性？",
                 optionA: "直接静默写入，无需任何确认",
                 optionB: "触发审批卡片，待用户审阅参数并同意后再执行",
                 optionC: "仅生成纯文本说明，无法调用真实工具",
@@ -4627,8 +4627,8 @@ export default {
             kicker: "立即开始",
             title: "让下一次研究、演示与发布，少切换十个窗口",
             subtitle:
-                "使用微信扫码或手机号几秒钟即可进入 DinQorAI 工作台，直接体验多模态对话、原生文档交付与创作者中心。",
-            primaryButton: "进入 DinQorAI 工作台",
+                "使用微信扫码或手机号几秒钟即可进入 Lyraora 工作台，直接体验多模态对话、原生文档交付与创作者中心。",
+            primaryButton: "进入 Lyraora 工作台",
             signInLink: "登录已有账号",
         },
         footer: {
@@ -4687,10 +4687,10 @@ export default {
                 to: "收件人",
                 subscribers: "订阅者",
                 cc: "抄送",
-                subject: "DinQorAI 每周更新",
+                subject: "Lyraora 每周更新",
                 greeting: "你好，",
                 body: "这是本周的最新内容。",
-                signature: "DinQorAI 团队",
+                signature: "Lyraora 团队",
                 schedule: "每周五",
             },
             demo: {
@@ -4728,12 +4728,12 @@ export default {
         home: {
             title: "AI 智能体平台",
             description:
-                "DinQorAI 智能体平台提供智能对话、内容创作、图片生成、文档分析、知识管理和任务自动化能力。",
+                "Lyraora 智能体平台提供智能对话、内容创作、图片生成、文档分析、知识管理和任务自动化能力。",
         },
         infra: {
             title: "UI 基础设施系统",
             description:
-                "了解 DinQorAI 如何构建可复用的 UI 基础设施、定位系统与健壮的前端架构。",
+                "了解 Lyraora 如何构建可复用的 UI 基础设施、定位系统与健壮的前端架构。",
         },
         modules: {
             title: "交互式前端模块",
@@ -4742,11 +4742,11 @@ export default {
         components: {
             title: "React 组件展示",
             description:
-                "浏览 DinQorAI 的可复用 React 组件、实现指南与交互式 UI 示例。",
+                "浏览 Lyraora 的可复用 React 组件、实现指南与交互式 UI 示例。",
         },
         default: {
             title: "前端工程资源",
-            description: "探索 DinQorAI 的前端工程资源与交互式 UI 演示。",
+            description: "探索 Lyraora 的前端工程资源与交互式 UI 演示。",
         },
     },
     admin: {
@@ -6023,12 +6023,12 @@ export default {
         conflict: "设置已被他人修改，请刷新页面后重试",
         addPlugin: "新增插件",
         editCustomPlugin: "编辑公开插件",
-        listTitle: "DinQorAI 公开插件",
-        listSubtitle: "展示平台发布的全部公开插件；管理员在此维护与新增的插件均以 DinQorAI 官方名义发布。",
-        dinqorPublishHint: "通过此处新增的插件将作为 DinQorAI 官方公开插件向所有用户展示。",
+        listTitle: "Lyraora 公开插件",
+        listSubtitle: "展示平台发布的全部公开插件；管理员在此维护与新增的插件均以 Lyraora 官方名义发布。",
+        dinqorPublishHint: "通过此处新增的插件将作为 Lyraora 官方公开插件向所有用户展示。",
         googleSharedNote: "该插件上线后将复用下方 Google OAuth 凭据，可在此提前配置或更新。",
-        platformBuiltInHint: "该插件为 DinQorAI 平台内置能力，默认对所有用户开放，无需额外 OAuth 凭据。",
-        comingSoonAdminHint: "该插件为 DinQorAI 计划上线的官方公开插件，目前在用户侧展示为“即将上线”。",
+        platformBuiltInHint: "该插件为 Lyraora 平台内置能力，默认对所有用户开放，无需额外 OAuth 凭据。",
+        comingSoonAdminHint: "该插件为 Lyraora 计划上线的官方公开插件，目前在用户侧展示为“即将上线”。",
         enableImmediately: "保存后立即对所有用户启用",
         probe: "探测连接",
         probeSuccess: "探测成功，工具目录已刷新",
@@ -6166,7 +6166,7 @@ export default {
         },
     },
     legal: {
-        brand: "DinQorAI",
+        brand: "Lyraora",
         backToLogin: "返回登录",
         backToHome: "前往工作台",
         effectiveDate: "生效日期：2026-12-04",
@@ -6176,8 +6176,8 @@ export default {
         },
         privacy: {
             title: "隐私政策",
-            subtitle: "说明 DinQorAI 在提供账号登录、手机号短信认证及平台服务时如何收集、使用与保护您的信息。",
-            intro: "DinQorAI 尊重并保护所有使用本平台服务的用户隐私。本政策说明您在注册、登录（包括手机号短信验证码登录）及使用工作台功能时，我们如何处理相关个人信息。",
+            subtitle: "说明 Lyraora 在提供账号登录、手机号短信认证及平台服务时如何收集、使用与保护您的信息。",
+            intro: "Lyraora 尊重并保护所有使用本平台服务的用户隐私。本政策说明您在注册、登录（包括手机号短信验证码登录）及使用工作台功能时，我们如何处理相关个人信息。",
             sections: {
                 scope: {
                     title: "我们收集的信息范围",
@@ -6207,12 +6207,12 @@ export default {
         },
         terms: {
             title: "用户协议",
-            subtitle: "您注册、登录或使用 DinQorAI 平台服务前，请仔细阅读并遵守以下条款。",
-            intro: "欢迎使用 DinQorAI。当您勾选同意本协议并完成注册、登录（含手机号短信验证码登录）或继续使用本平台提供的各项功能时，即视为您已阅读、理解并同意接受本协议的全部内容。",
+            subtitle: "您注册、登录或使用 Lyraora 平台服务前，请仔细阅读并遵守以下条款。",
+            intro: "欢迎使用 Lyraora。当您勾选同意本协议并完成注册、登录（含手机号短信验证码登录）或继续使用本平台提供的各项功能时，即视为您已阅读、理解并同意接受本协议的全部内容。",
             sections: {
                 acceptance: {
                     title: "协议生效与适用范围",
-                    body: "本协议适用于您访问和使用 DinQorAI 网页端、工作台及配套接口的全部服务。如您不同意本协议或隐私政策的任何条款，请立即停止注册、登录或使用相关服务。",
+                    body: "本协议适用于您访问和使用 Lyraora 网页端、工作台及配套接口的全部服务。如您不同意本协议或隐私政策的任何条款，请立即停止注册、登录或使用相关服务。",
                 },
                 accountPhone: {
                     title: "账号注册、手机号登录与安全责任",
@@ -6228,7 +6228,7 @@ export default {
                 },
                 intellectualProperty: {
                     title: "知识产权与内容权属",
-                    body: "DinQorAI 平台的界面设计、程序代码与品牌标识归平台方所有；您在平台内合法创作和上传的内容权属归您或原权利人所有，但您应保证其不侵犯任何第三方合法权益。",
+                    body: "Lyraora 平台的界面设计、程序代码与品牌标识归平台方所有；您在平台内合法创作和上传的内容权属归您或原权利人所有，但您应保证其不侵犯任何第三方合法权益。",
                 },
                 termination: {
                     title: "违约处理与协议修订",

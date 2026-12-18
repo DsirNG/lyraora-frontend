@@ -45,7 +45,7 @@ describe("WorkspaceAuthenticatorPage", () => {
                 {
                     id: "0123456789abcdef0123456789abcdef",
                     issuer: "GitHub",
-                    accountName: "dev@dinqor.cn",
+                    accountName: "dev@lyraora.com",
                     code: "482910",
                     nextCode: "910284",
                     secretHint: "JBS••••PXP",

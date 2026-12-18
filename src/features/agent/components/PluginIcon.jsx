@@ -105,7 +105,7 @@ const BRAND_ICONS = {
     ),
     dinqor: ({ className }) => (
         <img
-            src="/assets/workspace/workspace-logo.png"
+            src="/lyraora-logo.svg"
             alt=""
             aria-hidden="true"
             className={`${className || "h-4 w-4"} rounded-[5px] object-contain`}

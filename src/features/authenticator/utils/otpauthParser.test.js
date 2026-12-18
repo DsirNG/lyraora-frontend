@@ -48,7 +48,7 @@ test("standard otpauth URI and bare Base32 secret parse cleanly", () => {
     );
     assert.deepEqual(parsed.account, {
         issuer: "GitHub",
-        accountName: "dev@dinqor.cn",
+        accountName: "dev@lyraora.com",
         secret: "JBSWY3DPEHPK3PXP",
         algorithm: "SHA256",
         digits: 8,

@@ -6,15 +6,15 @@ import Button from "@shared/ui/primitives/Button";
 import { ENV_CONFIG } from "@config/env";
 
 const OFFICIAL_HOSTS = [
-    "dinqor.cn",
-    "www.dinqor.cn",
+    "lyraora.com",
+    "www.lyraora.com",
     "app.dsircity.top",
     "xiaod.dpdns.org",
 ];
 
 /**
  * 域名迁移提示弹窗
- * 在非官方域名 (dinqor.cn) 访问时提示用户前往新域名。
+ * 在非官方域名 (lyraora.com) 访问时提示用户前往新域名。
  * 仅生产环境生效，本地开发（localhost / 127.0.0.1 / 私有网段）不提示。
  */
 export default function DomainRedirectModal() {
@@ -56,10 +56,10 @@ export default function DomainRedirectModal() {
                         size="lg"
                         icon={Globe}
                         onClick={() => {
-                            window.location.href = "https://dinqor.cn";
+                            window.location.href = "https://lyraora.com";
                         }}
                     >
-                        {t("common.domainRedirect.goToNew", "前往 dinqor.cn")}
+                        {t("common.domainRedirect.goToNew", "前往 lyraora.com")}
                     </Button>
                 </>
             }
@@ -71,7 +71,7 @@ export default function DomainRedirectModal() {
                 <div className="text-body font-medium leading-6 text-ink-muted">
                     {t(
                         "common.domainRedirect.description",
-                        "本网站已迁移至新域名 dinqor.cn，请访问新域名获取最新内容与完整功能。",
+                        "本网站已迁移至新域名 lyraora.com，请访问新域名获取最新内容与完整功能。",
                     )}
                 </div>
             </div>

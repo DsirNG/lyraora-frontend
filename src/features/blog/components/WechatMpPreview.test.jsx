@@ -54,7 +54,7 @@ describe("WechatMpPreview", () => {
         render(
             <WechatMpPreview
                 title="测试公众号文章"
-                author="DinQorAI"
+                author="Lyraora"
                 content={markdown}
             />,
         );
