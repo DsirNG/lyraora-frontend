@@ -61,7 +61,7 @@ test("proxies and rewrites blog HTML, dropping stale validators", async () => {
     const restore = mockUpstream(async (targetUrl, init) => {
         assert.equal(
             targetUrl,
-            "https://dinqorai-blog.pages.dev/blog/154/",
+            "https://lyraora-blog.pages.dev/blog/154/",
         );
         assert.equal(init.headers.get("accept-encoding"), "identity");
         return new Response(UPSTREAM_HTML, {

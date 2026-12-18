@@ -1,21 +1,17 @@
 /**
  * Cloudflare Pages Function for `/blog` and `/blog/*`.
  *
- * Proxies the platform blog subpath to the standalone `dinqorai-blog`
+ * Proxies the platform blog subpath to the standalone `lyraora-blog`
  * Cloudflare Pages deployment while preserving path, query string,
  * status codes, and edge SEO headers.
  *
- * The standalone blog deployment still carries the pre-rebrand
- * DinQorAI name, so HTML/JS/CSS responses are rewritten to the
- * Lyraora brand on the way through. Serving the local prerendered
- * HTML instead is not an option: the main SPA has no public blog
- * routes (it would render NotFound), and the blog UI, its assets
- * and its `/blog/api/*` calls all live in the standalone deployment.
+ * Keep compatibility with legacy blog responses during rollback.
+ * The standalone project owns the blog UI, assets and API proxy.
  * Article content comes from the API as JSON and is left untouched;
  * only stored author fields that still say DinQorAI are renamed.
  */
 
-const DEFAULT_BLOG_ORIGIN = "https://dinqorai-blog.pages.dev";
+const DEFAULT_BLOG_ORIGIN = "https://lyraora-blog.pages.dev";
 const SITE_ORIGIN = "https://www.lyraora.com";
 
 // Brand assets served from this deployment (new Lyraora logo)
