@@ -8,7 +8,7 @@ import {
 } from "./mcpScopes";
 
 const ALL = [
-    "workspace:read", "workspace:write", "blog:read", "blog:write",
+    "workspace:read", "workspace:write", "mail:notify", "blog:read", "blog:write",
     "csdn:status", "csdn:publish", "juejin:status", "juejin:publish",
     "wechat_mp:status", "wechat_mp:publish", "publish:dual",
 ];
@@ -41,7 +41,7 @@ describe("mcpScopes", () => {
     });
 
     it("summarizes the selection per access level", () => {
-        expect(summarizeSelection(ALL)).toEqual({ read: 5, write: 2, publish: 4 });
+        expect(summarizeSelection(ALL)).toEqual({ read: 5, write: 2, publish: 5 });
         expect(summarizeSelection([])).toEqual({ read: 0, write: 0, publish: 0 });
     });
 });

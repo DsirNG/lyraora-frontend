@@ -2778,6 +2778,30 @@ export default {
         },
     },
     profile: {
+        taskEmail: {
+            title: "任务邮件通知",
+            hint: "授权的 MCP 客户端在任务结束时调用通知工具。每封任务邮件按即时邮件规则扣除积分。",
+            completed: "任务完成时通知我",
+            failed: "任务失败时通知我",
+            recipient: "收件邮箱",
+            account: "使用账号邮箱",
+            custom: "使用其他邮箱",
+            missing: "账号未绑定邮箱，请使用其他邮箱。",
+            address: "自定义邮箱",
+            code: "6 位验证码",
+            send: "发送验证码",
+            save: "保存设置",
+            test: "发送测试邮件",
+            sent: "验证码已发送，5 分钟内有效。",
+            saved: "通知设置已保存",
+            tested: "邮件服务已接受测试邮件，请检查收件箱。",
+            failedRequest: "操作失败，请稍后重试。",
+            invalid: "请输入有效的收件邮箱。",
+            expired: "验证码错误或已失效。",
+            limit: "操作频繁，请稍后再试。",
+            retry: "重新加载",
+            testHint: "保存后可向已确认的邮箱发送测试邮件，每分钟限一次。",
+        },
         language: {
             "title": "语言与回复",
             "description": "分别设置界面语言与 Agent 回复偏好。",
@@ -3249,6 +3273,10 @@ export default {
                     workspace_write: {
                         title: "整理项目与知识库",
                         description: "新建项目、把对话归档为分集、写入或定稿知识库文档。会修改你在 DinQorAI 里的内容。",
+                    },
+                    mail_notify: {
+                        title: "发送任务通知邮件",
+                        description: "允许 Agent 按通知设置将任务完成或失败摘要发送到已验证的邮箱。每封邮件按即时邮件规则扣除积分。",
                     },
                     blog_read: {
                         title: "读取博客文章与草稿",

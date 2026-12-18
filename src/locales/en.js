@@ -2831,6 +2831,30 @@ export default {
         },
     },
     profile: {
+        taskEmail: {
+            title: "Task email notifications",
+            hint: "Authorized MCP clients call the notification tool when a task ends. Standard instant email point charges apply per task email.",
+            completed: "Notify me when a task completes",
+            failed: "Notify me when a task fails",
+            recipient: "Recipient",
+            account: "Use my account email",
+            custom: "Use another email",
+            missing: "No linked account email. Choose another email.",
+            address: "Custom email address",
+            code: "6-digit code",
+            send: "Send code",
+            save: "Save settings",
+            test: "Send test email",
+            sent: "Code sent. It expires in 5 minutes.",
+            saved: "Notification settings saved",
+            tested: "Test email accepted. Check your inbox.",
+            failedRequest: "Request failed. Please try again.",
+            invalid: "Enter a valid recipient email.",
+            expired: "Invalid or expired code.",
+            limit: "Too many requests. Please try again later.",
+            retry: "Reload",
+            testHint: "Save your settings to test the confirmed address. Limit one test per minute.",
+        },
         language: {
             "title": "Language & replies",
             "description": "Choose the app language and how the agent replies.",
@@ -3302,6 +3326,10 @@ export default {
                     workspace_write: {
                         title: "Organize projects and knowledge base",
                         description: "Create projects, file conversations as episodes, and write or finalize knowledge documents. This changes content in your DinQorAI account.",
+                    },
+                    mail_notify: {
+                        title: "Email task notifications",
+                        description: "Allow the agent to send completion or failure summaries to your verified email according to your settings. Standard instant email point charges apply.",
                     },
                     blog_read: {
                         title: "Read blog posts and drafts",

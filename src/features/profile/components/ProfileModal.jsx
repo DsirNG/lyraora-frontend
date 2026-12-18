@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Modal from "@shared/ui/overlays/Modal";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
+import TaskEmailPanel from "./TaskEmailPanel";
 import AccountInfoPanel from "./AccountInfoPanel";
 import McpAuthorizationPanel from "./McpAuthorizationPanel";
 import PasswordSettingsPanel from "./PasswordSettingsPanel";
@@ -34,7 +35,7 @@ const TABS = [
     { id: "preferences", icon: SlidersHorizontal },
 ];
 
-const ENABLED_TABS = ["account", "subscription", "security", "mcp", "platforms", "preferences"];
+const ENABLED_TABS = ["account", "subscription", "security", "notifications", "mcp", "platforms", "preferences"];
 
 const ProfileModal = ({ open, onClose, initialTab = "account" }) => {
     const { t } = useTranslation();
@@ -100,6 +101,8 @@ const ProfileModal = ({ open, onClose, initialTab = "account" }) => {
                         <Suspense fallback={<PageSkeleton variant="cards" compact />}><MiniSubscriptionPanel /></Suspense>
                     ) : activeTab === "security" ? (
                         <PasswordSettingsPanel />
+                    ) : activeTab === "notifications" ? (
+                        <TaskEmailPanel />
                     ) : activeTab === "mcp" ? (
                         <McpAuthorizationPanel />
                     ) : activeTab === "platforms" ? (

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
     Badge,
+    Bell,
     Check,
     CreditCard,
     Crown,
@@ -24,6 +25,7 @@ import { useAuthSession } from "@features/auth";
 import {
     AccountInfoPanel,
     McpAuthorizationPanel,
+    TaskEmailPanel,
     PasswordSettingsPanel,
     LanguagePreferencesPanel,
 } from "@features/profile";
@@ -45,6 +47,7 @@ const TABS = [
     { id: "orders", icon: Receipt },
     { id: "security", icon: Shield },
     { id: "authenticator", icon: ShieldCheck },
+    { id: "notifications", icon: Bell },
     { id: "mcp", icon: Plug },
     { id: "platforms", icon: Share2 },
 ];
@@ -269,6 +272,7 @@ const ProfileModal = ({
                 </Suspense>
             );
         }
+        if (activeTab === "notifications") return <TaskEmailPanel />;
         if (activeTab === "mcp") return <McpAuthorizationPanel />;
         if (activeTab === "platforms") {
             return (

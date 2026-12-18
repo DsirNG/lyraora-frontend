@@ -15,6 +15,7 @@ export const MCP_SCOPE_GROUPS = [
         scopes: [
             { id: "workspace:read", access: "read" },
             { id: "workspace:write", access: "write" },
+            { id: "mail:notify", access: "publish" },
         ],
     },
     {

@@ -16,6 +16,7 @@ vi.mock("@features/auth", () => ({
 
 vi.mock("@features/profile", () => ({
     AccountInfoPanel: () => <div>AccountPanelStub</div>,
+    TaskEmailPanel: () => <div>TaskMailStub</div>,
     McpAuthorizationPanel: () => <div>McpPanelStub</div>,
     PasswordSettingsPanel: () => <div>SecurityPanelStub</div>,
     LanguagePreferencesPanel: () => <div>PreferencesPanelStub</div>,
@@ -78,6 +79,8 @@ describe("ProfileModal spatial personal studio", () => {
 
         const dock = screen.getByRole("tablist");
         expect(dock).toHaveAttribute("aria-orientation", "vertical");
+        fireEvent.click(within(dock).getByRole("tab", { name: "profile.nav.notifications" }));
+        expect(await screen.findByText("TaskMailStub")).toBeInTheDocument();
         const appearanceTab = within(dock).getByRole("tab", {
             name: "profile.nav.appearance",
         });
