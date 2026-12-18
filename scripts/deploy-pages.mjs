@@ -1,3 +1,4 @@
+import { accountIdFor, clientTarget } from "./pages-target.mjs";
 import { spawn } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -48,10 +49,14 @@ async function resolveWranglerCommand() {
             return { cmd: process.execPath, prefix: [scriptPath] };
         }
     }
-    return { cmd: "npx", prefix: ["--yes", "wrangler"] };
+    return { cmd: "npx", prefix: ["--yes", "wrangler@4.149.0"] };
 }
 
-function runCommand(command, args, { cwd = frontendRoot, env = process.env, captureStdout = false } = {}) {
+function runCommand(
+    command,
+    args,
+    { cwd = frontendRoot, env = process.env, captureStdout = false } = {},
+) {
     return new Promise((resolvePromise, rejectPromise) => {
         const chunks = [];
         const child = spawn(command, args, {
@@ -64,7 +69,7 @@ function runCommand(command, args, { cwd = frontendRoot, env = process.env, capt
         if (captureStdout && child.stdout) {
             child.stdout.on("data", (chunk) => chunks.push(chunk));
         }
-        child.once("exit", (code) => {
+        child.once("close", (code) => {
             if (code === 0) {
                 resolvePromise(
                     captureStdout ? Buffer.concat(chunks).toString("utf8") : "",
@@ -80,50 +85,6 @@ function runCommand(command, args, { cwd = frontendRoot, env = process.env, capt
     });
 }
 
-function extractAccountIdByName(whoamiOutput, targetAccountName) {
-    const lines = whoamiOutput.split(/\r?\n/);
-    for (const line of lines) {
-        const match = line.match(/│\s*([^│]+?)\s*│\s*([a-f0-9]{32})\s*│/i);
-        if (match && match[1].trim() === targetAccountName) {
-            return match[2].trim();
-        }
-    }
-    const allMatches = [...whoamiOutput.matchAll(/│\s*([^│]+?)\s*│\s*([a-f0-9]{32})\s*│/gi)];
-    if (allMatches.length === 1) return allMatches[0][2].trim();
-    return null;
-}
-
-async function resolveCloudflareEnv(wrangler, baseEnv, targetAccountName) {
-    if (baseEnv.CLOUDFLARE_ACCOUNT_ID) {
-        return { ...baseEnv };
-    }
-    const candidateConfigs = [baseEnv.XDG_CONFIG_HOME].filter(Boolean);
-    const sharedCliConfig = resolve(frontendRoot, "../.wrangler-cli-config");
-    if (await fileExists(sharedCliConfig)) {
-        candidateConfigs.push(sharedCliConfig);
-    }
-    candidateConfigs.push("");
-
-    for (const xdg of candidateConfigs) {
-        const probeEnv = { ...baseEnv };
-        if (xdg) probeEnv.XDG_CONFIG_HOME = xdg;
-        try {
-            const out = await runCommand(
-                wrangler.cmd,
-                [...wrangler.prefix, "whoami"],
-                { env: probeEnv, captureStdout: true },
-            );
-            const accountId = extractAccountIdByName(out, targetAccountName);
-            if (accountId) {
-                return { ...probeEnv, CLOUDFLARE_ACCOUNT_ID: accountId };
-            }
-        } catch {
-            // Try next candidate auth store.
-        }
-    }
-    return { ...baseEnv };
-}
-
 async function main() {
     const args = new Set(process.argv.slice(2));
     const dryRun = args.has("--dry-run");
@@ -134,23 +95,47 @@ async function main() {
         fileVars = parseEnvFile(await readFile(envFilePath, "utf8"));
     }
     const mergedEnv = { ...fileVars, ...process.env };
-    const projectName = mergedEnv.CF_PAGES_PROJECT || "xiaod";
-    const branch = mergedEnv.CF_PAGES_BRANCH || "refactor/frontend-architecture";
-    const accountName = mergedEnv.CF_PAGES_ACCOUNT_NAME || "dinqor-web";
-
+    const { projectName, branch, accountName } = clientTarget(mergedEnv);
     const wrangler = await resolveWranglerCommand();
-    const cfEnv = await resolveCloudflareEnv(wrangler, mergedEnv, accountName);
+    const query = async (args, env) =>
+        JSON.parse(
+            await runCommand(
+                wrangler.cmd,
+                [...wrangler.prefix, ...args, "--json"],
+                { env, captureStdout: true },
+            ),
+        );
+    const identity = await query(["whoami"], mergedEnv);
+    const accountId = accountIdFor(identity.accounts, mergedEnv);
+    const cfEnv = { ...mergedEnv, CLOUDFLARE_ACCOUNT_ID: accountId };
+    const projects = await query(["pages", "project", "list"], cfEnv);
+    if (
+        !projects.some(
+            (p) =>
+                p["Project Name"] === projectName &&
+                String(p["Project Domains"])
+                    .split(/,\s*/)
+                    .includes("lyraora-web.pages.dev"),
+        )
+    ) {
+        throw new Error(
+            "Expected lyraora-web.pages.dev in the selected account",
+        );
+    }
+    mergedEnv.VITE_ADMIN_ORIGIN ||= "https://dinqor-admin.pages.dev";
+    mergedEnv.VITE_API_BASE_URL ||= "https://api.xiaodongding.dpdns.org";
+    mergedEnv.VITE_REQUEST_TIMEOUT ||= "30000";
+    delete mergedEnv.CLOUDFLARE_API_TOKEN;
 
-    if (dryRun) {
+    if (dryRun && !args.has("--verify-build")) {
         console.log("[DRY RUN] Frontend Cloudflare Pages Deployment Plan:");
         console.log(`  Project: ${projectName}`);
         console.log(`  Branch:  ${branch}`);
-        console.log(`  Account: ${accountName} (${cfEnv.CLOUDFLARE_ACCOUNT_ID ? "resolved" : "will use active Wrangler login"})`);
+        console.log(`  Account: ${accountName} (verified)`);
         console.log(`  Output:  ${distDir}`);
         return;
     }
 
-    if (!mergedEnv.VITE_ADMIN_ORIGIN) throw new Error("Set VITE_ADMIN_ORIGIN for the client release");
     if (!skipBuild) {
         console.log("1/2 Building production frontend bundle...");
         const pnpmCmd = process.env.npm_execpath ? process.execPath : "pnpm";
@@ -160,7 +145,24 @@ async function main() {
         await runCommand(pnpmCmd, pnpmArgs, { env: mergedEnv });
     }
 
-    console.log(`2/2 Deploying dist-client to Cloudflare Pages project '${projectName}' (${branch})...`);
+    for (const file of [
+        "index.html",
+        "_headers",
+        "_redirects",
+        "version.json",
+    ]) {
+        await access(resolve(distDir, file));
+    }
+    const version = JSON.parse(
+        await readFile(resolve(distDir, "version.json"), "utf8"),
+    ).version;
+    if (!version) throw new Error("Missing client build version");
+    console.log("Verified client build", version, "for", projectName, branch);
+    if (dryRun) return;
+
+    console.log(
+        `2/2 Deploying dist-client to Cloudflare Pages project '${projectName}' (${branch})...`,
+    );
     await runCommand(
         wrangler.cmd,
         [

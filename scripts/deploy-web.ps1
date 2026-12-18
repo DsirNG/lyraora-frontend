@@ -1,22 +1,12 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param(
-    [string]$Profile = 'aural-target',
-    [string]$AccountId = '218a03e65d9ac7602168bbb28d0b96eb',
-    [string]$ProjectName = 'xiaod',
-    [string]$ProductionBranch = 'refactor/frontend-architecture',
-    [uri]$SiteUrl = 'https://xiaod.dpdns.org',
-    [string]$WranglerPath,
     [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
 $frontendRoot = Split-Path $PSScriptRoot -Parent
-if (!$WranglerPath) {
-    $WranglerPath = Join-Path (Split-Path $frontendRoot -Parent) 'xander-lab-backend/workers/node_modules/wrangler/bin/wrangler.js'
-}
-$WranglerPath = (Resolve-Path -LiteralPath $WranglerPath).Path
-if ($SiteUrl.Scheme -ne 'https') { throw 'SiteUrl must use HTTPS.' }
+$SiteUrl = [uri]'https://www.lyraora.com'
 Get-Command node, pnpm -ErrorAction Stop | Out-Null
 
 function Invoke-CheckedCommand {
@@ -25,36 +15,25 @@ function Invoke-CheckedCommand {
     if ($LASTEXITCODE -ne 0) { throw "$Command failed (exit $LASTEXITCODE). Deployment stopped." }
 }
 
-$previousAccount = $env:CLOUDFLARE_ACCOUNT_ID
 $client = $null
 Push-Location $frontendRoot
 try {
-    Write-Host "Target: $ProjectName / $ProductionBranch / $SiteUrl"
     Write-Host 'Deploying the current working tree, including any uncommitted changes:'
     Invoke-CheckedCommand git @('status', '--short')
     Invoke-CheckedCommand git @('log', '-1', '--oneline')
     Invoke-CheckedCommand pnpm @('run', 'check:architecture')
     Invoke-CheckedCommand pnpm @('run', 'check:i18n')
-    if (!$env:VITE_ADMIN_ORIGIN) { throw 'Set VITE_ADMIN_ORIGIN for the client release.' }
-    Invoke-CheckedCommand pnpm @('run', 'build:client')
-
+    if ($DryRun) {
+        Invoke-CheckedCommand pnpm @('run', 'deploy:pages:dry-run', '--verify-build')
+        return
+    }
+    Invoke-CheckedCommand pnpm @('run', 'deploy:pages')
     $dist = Join-Path $frontendRoot 'dist-client'
     $version = (Get-Content (Join-Path $dist 'version.json') -Raw | ConvertFrom-Json).version
     if (!$version) { throw 'Build did not produce a version.' }
     foreach ($file in @('index.html', '_headers', '_redirects')) {
         if (!(Test-Path -LiteralPath (Join-Path $dist $file))) { throw "Missing build artifact: $file" }
     }
-    $deployArgs = @($WranglerPath, 'pages', 'deploy', $dist, '--project-name', $ProjectName,
-        '--branch', $ProductionBranch, '--commit-dirty=true', '--profile', $Profile)
-    if ($DryRun) {
-        Write-Host "Dry run passed. Build version: $version"
-        Write-Host "Would deploy with profile '$Profile', account '$AccountId', and verify $SiteUrl"
-        return
-    }
-
-    $env:CLOUDFLARE_ACCOUNT_ID = $AccountId
-    Invoke-CheckedCommand node $deployArgs
-
     # Verify the custom production domain, not just the temporary deployment URL.
     $client = [System.Net.Http.HttpClient]::new()
     $client.Timeout = [TimeSpan]::FromSeconds(20)
@@ -90,7 +69,5 @@ try {
     Write-Host "Production verified: $origin (version $version)"
 } finally {
     if ($client) { $client.Dispose() }
-    if ($null -eq $previousAccount) { Remove-Item Env:CLOUDFLARE_ACCOUNT_ID -ErrorAction SilentlyContinue }
-    else { $env:CLOUDFLARE_ACCOUNT_ID = $previousAccount }
     Pop-Location
 }
