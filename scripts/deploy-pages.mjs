@@ -146,7 +146,7 @@ async function main() {
     }
 
     // SEO 预渲染：生成博客静态页与完整 sitemap（博客 URL 全量），
-    // 否则 dist-client 里只有 public/sitemap.xml 的 3 条静态 URL。
+    // 否则 dist-client 里只有 public/sitemap.xml 的 5 条静态 URL。
     console.log("Generating SEO pages and sitemap into dist-client...");
     const seoEnv = {
         ...mergedEnv,

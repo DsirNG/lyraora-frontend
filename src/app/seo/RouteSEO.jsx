@@ -7,6 +7,14 @@ const PUBLIC_PAGES = {
         titleKey: "seo.home.title",
         descriptionKey: "seo.home.description",
     },
+    "/legal/privacy/": {
+        titleKey: "legal.privacy.title",
+        descriptionKey: "legal.privacy.subtitle",
+    },
+    "/legal/terms/": {
+        titleKey: "legal.terms.title",
+        descriptionKey: "legal.terms.subtitle",
+    },
 };
 
 const PRIVATE_PATHS = [
