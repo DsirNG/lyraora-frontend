@@ -322,6 +322,8 @@ function generateDynamicSitemap(blogs) {
         },
         { loc: "/blog/", priority: "0.8", changefreq: "daily" },
         { loc: "/blog/tags/", priority: "0.6", changefreq: "weekly" },
+        { loc: "/legal/privacy/", priority: "0.3", changefreq: "yearly" },
+        { loc: "/legal/terms/", priority: "0.3", changefreq: "yearly" },
     ];
 
     const urls = [...staticUrls];
@@ -496,7 +498,7 @@ async function main() {
     console.log(`   博客详情页: ${blogCount} 个`);
     console.log(`   博客列表页: 1 个 (/blog)`);
     console.log(`   标签页:     1 个 (/blog/tags)`);
-    console.log(`   sitemap:    ${blogCount + 3} 个 URL`);
+    console.log(`   sitemap:    ${blogCount + 5} 个 URL`);
     console.log("");
 }
 
