@@ -34,6 +34,24 @@ describe("chat document side preview", () => {
         });
     });
     afterEach(() => vi.unstubAllGlobals());
+    it("offers parts for an embedded binary model without replacing the default HTML", async () => {
+        const html = "<script>atob('Z2xURg" + "A".repeat(64) + "')</script>";
+        agentConversationService.readAttachment.mockResolvedValue(new TextEncoder().encode(html).buffer);
+        render(<AgentImagePreviewProvider><AgentDocumentPreviewPanel file={{ id: 21, name: "MIO.html" }} /></AgentImagePreviewProvider>);
+        await screen.findByTitle("MIO.html");
+        expect(screen.getByText("blog.agentChat.model3d.parts")).toBeInTheDocument();
+    });
+    it("runs a stored offline HTML viewer in an isolated frame and retains its original", async () => {
+        const html = "<!doctype html><canvas></canvas><script>const raw=atob('Z2xURg==')</script>";
+        agentConversationService.readAttachment.mockResolvedValue(new TextEncoder().encode(html).buffer);
+        render(<AgentImagePreviewProvider><AgentDocumentPreviewPanel file={{ id: 19, name: "MIO.html", contentType: "text/plain" }} /></AgentImagePreviewProvider>);
+        const frame = await screen.findByTitle("MIO.html");
+        expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-downloads");
+        expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'");
+        expect(frame.getAttribute("srcdoc")).toContain("<canvas>");
+        expect(screen.queryByText(/atob/)).toBeNull();
+        expect(document.querySelector("a[download]")).toHaveAttribute("download", "MIO.html");
+    });
     it("shows sandboxed Word HTML without PDF conversion and downloads the original", async () => {
         const originalBytes = new TextEncoder().encode("original DOCX").buffer;
         agentConversationService.readAttachment.mockResolvedValue(originalBytes);

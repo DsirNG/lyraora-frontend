@@ -5,6 +5,20 @@ import {
     mergeToolTraces,
 } from "./agentTrace.js";
 
+import { parseArtifactPayload } from "./artifactPayload";
+
+it("collapses identical models only within a turn and preserves manual version selection", () => {
+    const card = (id, runVersion, width) => ({
+        id, runVersion, kind: "artifact", content: JSON.stringify({
+            id: "model-" + id, name: "plate " + id, framework: "Sculta",
+            files: [{path:"model.sculta", language:"sculta", content: JSON.stringify({parts:[{size:[width,60,6]}]})}],
+        }),
+    });
+    const history = mergeToolTraces([card(1,1,80),card(2,2,100),card(3,2,100),card(4,2,90),card(5,3,100)]);
+    expect(history.map(m => m.id)).toEqual([1,2,4,5]);
+    expect(parseArtifactPayload(history[0])).toMatchObject({framework:"LyraForm 3D",entry:"model.lyraform.json"});
+});
+
 const call = (id, tool, args, invocationId) => ({
     id,
     kind: "tool_call",

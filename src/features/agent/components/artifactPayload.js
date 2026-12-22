@@ -26,6 +26,12 @@ const asArtifact = (value) => {
           )
         : [];
     if (!files.length) return null;
+    // Keep previously delivered parameter files usable under the current product name.
+    if (files.length === 1 && files[0].language === "sculta" && value.framework === "Sculta") {
+        const path = "model.lyraform.json";
+        return { ...value, framework: "LyraForm 3D", entry: path,
+            files: [{ ...files[0], path, language: "lyraform" }] };
+    }
     return { ...value, files };
 };
 

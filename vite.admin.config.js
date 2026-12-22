@@ -33,7 +33,7 @@ export default defineConfig(options => {
                 <script>if (location.origin !== ${JSON.stringify(site.origin)}) location.replace(${JSON.stringify(site.origin + "/admin")});</script>
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
                 <meta name="robots" content="noindex,nofollow"><title>Lyraora</title>
-                <link rel="icon" href="/favicon.ico?v=lyraora2"><link rel="icon" type="image/svg+xml" sizes="any" href="/lyraora-logo.svg?v=lyraora2"><script src="/theme-bootstrap.js"></script>
+                <link rel="icon" href="/favicon.ico?v=lyraora3"><link rel="icon" type="image/svg+xml" sizes="any" href="/lyraora-logo.svg?v=lyraora2"><script src="/theme-bootstrap.js"></script>
                 </head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>`,
         },
         generateBundle() {

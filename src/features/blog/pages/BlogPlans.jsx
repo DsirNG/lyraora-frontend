@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,14 +8,18 @@ import {
     CalendarClock,
     Clock,
     Eye,
+    LayoutGrid,
+    LayoutList,
     Pause,
     Pencil,
     Play,
     Plus,
+    RefreshCw,
+    SlidersHorizontal,
     Sparkles,
     Trash2,
+    X,
     Zap,
-    RefreshCw,
 } from "lucide-react";
 import DataTable from "@shared/ui/data-display/DataTable";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -43,9 +48,15 @@ const PLANS_LOAD_MODE_KEY = "dinqor.plans.loadMode";
 /**
  * 定时发文计划：支持列表/网格视图 + 滚动加载/分页切换 + 默认艺术字封面
  */
-const BlogPlans = () => {
+const BlogPlans = ({
+    islandExpanded = false,
+    onToggleIslandExpanded,
+    filterSlotEl = null,
+    actionSlotEl = null,
+}) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const hasIslandShell = Boolean(onToggleIslandExpanded && actionSlotEl);
     const [formOpen, setFormOpen] = useState(false);
     const [aiOpen, setAiOpen] = useState(false);
     const [editingPlan, setEditingPlan] = useState(null);
@@ -322,9 +333,102 @@ const BlogPlans = () => {
         },
     ];
 
+    const renderIslandFilterControls = () => (
+        <>
+            <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                {t("contentLibrary.total", { count: total })}
+            </span>
+            <button
+                type="button"
+                onClick={() =>
+                    handleViewModeChange(viewMode === "grid" ? "list" : "grid")
+                }
+                title={
+                    viewMode === "grid"
+                        ? t("contentLibrary.viewList", "列表")
+                        : t("contentLibrary.viewGrid", "网格")
+                }
+                aria-label={t("contentLibrary.viewMode", "视图模式")}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface-elevated text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            >
+                {viewMode === "grid" ? (
+                    <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                    <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+            </button>
+            <button
+                type="button"
+                onClick={() =>
+                    handleLoadModeChange(
+                        loadMode === "infinite" ? "pagination" : "infinite",
+                    )
+                }
+                className="h-7 shrink-0 rounded-full border border-border-subtle bg-surface-elevated px-2.5 text-micro font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            >
+                {loadMode === "infinite"
+                    ? t("contentLibrary.loadInfinite", "滚动加载")
+                    : t("contentLibrary.loadPagination", "分页")}
+            </button>
+            <Button
+                variant="outline"
+                size="sm"
+                icon={RefreshCw}
+                loading={loading}
+                onClick={refreshPlansAndSeries}
+                aria-label={t("contentLibrary.refresh")}
+                title={t("contentLibrary.refresh")}
+                className="h-7 w-7 shrink-0 rounded-full border-border-subtle bg-surface-elevated p-0 text-ink-secondary hover:border-border-strong hover:text-ink"
+            />
+            <button
+                type="button"
+                onClick={() => onToggleIslandExpanded(false)}
+                aria-label={t("common.close")}
+                title={t("common.close")}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            >
+                <X className="h-3.5 w-3.5" />
+            </button>
+        </>
+    );
+
+    const renderIslandHeaderActions = () => (
+        <>
+            <Button
+                variant="outline"
+                size="sm"
+                icon={Sparkles}
+                onClick={() => setAiOpen(true)}
+                className="h-8 shrink-0 rounded-full px-3 font-medium"
+            >
+                {t("blogPlans.aiGenerate")}
+            </Button>
+            <Button
+                variant="ink"
+                size="sm"
+                icon={Plus}
+                onClick={openCreate}
+                className="h-8 shrink-0 rounded-full px-3.5 font-medium"
+            >
+                {t("blogPlans.createCustom")}
+            </Button>
+        </>
+    );
+
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1">
+            {hasIslandShell && actionSlotEl
+                ? createPortal(renderIslandHeaderActions(), actionSlotEl)
+                : null}
+            {hasIslandShell && islandExpanded && filterSlotEl
+                ? createPortal(renderIslandFilterControls(), filterSlotEl)
+                : null}
+
+            <header
+                className={`flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1 ${
+                    hasIslandShell ? "md:hidden" : ""
+                }`}
+            >
                 <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
                     {t("contentLibrary.total", { count: total })}
                 </span>

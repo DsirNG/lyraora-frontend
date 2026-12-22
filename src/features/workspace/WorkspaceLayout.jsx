@@ -36,7 +36,6 @@ import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Drawer from "@shared/ui/overlays/Drawer";
 import ProfileModal from "./components/ProfileModal";
-import WorkspaceMobileTabBar from "./components/WorkspaceMobileTabBar";
 import WorkspaceShell from "./components/WorkspaceShell";
 import { useWorkspaceProjects } from "./hooks/useWorkspaceProjects";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
@@ -339,18 +338,6 @@ const WorkspaceLayoutInner = () => {
                         }
                         onSelectView={handleSelectView}
                         chatEnabled={chatEnabled}
-                    />
-                }
-                mobileBottomNav={
-                    <WorkspaceMobileTabBar
-                        activeView={activeView}
-                        chatEnabled={chatEnabled}
-                        hasRunningSession={Boolean(
-                            agent.sessions?.some(
-                                (session) => session.status === "running",
-                            ),
-                        )}
-                        onSelectView={handleSelectView}
                     />
                 }
             >

@@ -9,7 +9,10 @@ export {
 } from "./components/WechatMpPreview";
 export { NotificationProvider } from "./context/NotificationContext";
 import { lazy } from "react";
-export const BlogManagePage = lazy(() => import("./pages/BlogManagePage"));
+export const preloadBlogManagePage = () => import("./pages/BlogManagePage");
+export const preloadBlogPlansPage = () => import("./pages/BlogPlans");
+export const preloadBlogPublishPage = () => import("./pages/BlogPublish");
+export const BlogManagePage = lazy(preloadBlogManagePage);
 export {
     getBlogAgentTask,
     getArticleDraft,
@@ -20,6 +23,6 @@ export {
     publishBlogAgentTask,
 } from "./capabilities";
 
-export const BlogPlansPage = lazy(() => import("./pages/BlogPlans"));
+export const BlogPlansPage = lazy(preloadBlogPlansPage);
 export const BlogPlanDetailPage = lazy(() => import("./pages/BlogPlanDetail"));
-export const BlogPublishPage = lazy(() => import("./pages/BlogPublish"));
+export const BlogPublishPage = lazy(preloadBlogPublishPage);

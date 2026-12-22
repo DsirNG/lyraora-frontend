@@ -55,6 +55,17 @@ afterEach(() => {
 });
 
 describe("usePublishSubmit 表单校验", () => {
+    it.each(["handlePublish", "handleSaveDraft"])("%s 缺少分类时打开设置并阻止提交", async (action) => {
+        const onMissingCategory = vi.fn();
+        const { result } = renderHook(() => usePublishSubmitHook({
+            ...defaultProps, formData: { ...formData, categoryId: "" }, onMissingCategory,
+        }));
+        await act(async () => { await result.current[action](); });
+        expect(onMissingCategory).toHaveBeenCalledOnce();
+        expect(toast.warning).toHaveBeenCalledWith("t:blog.categoryPlaceholder");
+        expect(blogServiceMock.publishBlog).not.toHaveBeenCalled();
+    });
+
     it("缺少必填字段时仅提示警告且不发请求", async () => {
         const { result } = renderHook(() =>
             usePublishSubmitHook({

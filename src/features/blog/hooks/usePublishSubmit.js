@@ -18,11 +18,25 @@ const usePublishSubmit = ({
     editId,
     toast,
     consumeDraft,
+    onMissingCategory,
 }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
 
     const [loading, setLoading] = useState(false);
+
+    const validate = useCallback(() => {
+        if (!formData.title || !formData.content) {
+            toast.warning(t("blog.fillRequired"));
+            return false;
+        }
+        if (!formData.categoryId) {
+            onMissingCategory?.();
+            toast.warning(t("blog.categoryPlaceholder"));
+            return false;
+        }
+        return true;
+    }, [formData, onMissingCategory, t, toast]);
 
     const buildPayload = useCallback(
         (publish) => ({
@@ -37,10 +51,7 @@ const usePublishSubmit = ({
     );
 
     const handlePublish = useCallback(async () => {
-        if (!formData.title || !formData.content || !formData.categoryId) {
-            toast.warning(t("blog.fillRequired"));
-            return;
-        }
+        if (!validate()) return;
 
         setLoading(true);
         try {
@@ -101,7 +112,6 @@ const usePublishSubmit = ({
             setLoading(false);
         }
     }, [
-        formData,
         isEditMode,
         editId,
         toast,
@@ -109,13 +119,11 @@ const usePublishSubmit = ({
         t,
         navigate,
         buildPayload,
+        validate,
     ]);
 
     const handleSaveDraft = useCallback(async () => {
-        if (!formData.title || !formData.content || !formData.categoryId) {
-            toast.warning(t("blog.fillRequired"));
-            return;
-        }
+        if (!validate()) return;
 
         setLoading(true);
         try {
@@ -151,6 +159,7 @@ const usePublishSubmit = ({
         t,
         navigate,
         buildPayload,
+        validate,
     ]);
 
     return { loading, handlePublish, handleSaveDraft };

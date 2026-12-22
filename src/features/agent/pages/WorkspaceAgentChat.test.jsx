@@ -37,6 +37,7 @@ vi.mock("../services/agentConversationService", async (importOriginal) => {
     return {
         ...actual,
         agentConversationService: {
+            getConfig: vi.fn(async () => ({})),
             uploadAttachment: vi.fn(async (file) => ({
                 url: `https://cdn.example.com/${file.name}`,
                 name: file.name,
@@ -386,6 +387,7 @@ describe("conversation ownership and retry", () => {
         vi.clearAllMocks();
         hookState.current = {
             ...baseState,
+            conversation: { ...baseState.conversation, runVersion: 2 },
             messages: [
                 { id: 11, role: "user", runVersion: 1, content: "First prompt", attachments: [file] },
                 { id: 12, role: "assistant", runVersion: 1, kind: "answer", content: "Same answer" },
@@ -396,10 +398,33 @@ describe("conversation ownership and retry", () => {
         };
     });
 
-    it("regenerates from the selected answer's question and original file", () => {
+    it("replaces the latest answer using the persisted question", () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" }).at(-1));
+        expect(hookState.current.sendMessage).toHaveBeenCalledTimes(1);
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("Later prompt", {
+            attachments: [], edit: { messageId: 21, version: 2, anchorVersion: 2 },
+        });
+    });
+
+    it("retries a failed run without appending a second copy of the prompt", () => {
+        hookState.current.messages = hookState.current.messages.slice(0, 1);
+        hookState.current.errorMessage = "Failed";
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("First prompt", {
+            attachments: [file], edit: { messageId: 11, version: 2, anchorVersion: 1 },
+        });
+    });
+
+    it("confirms before replacing an earlier answer and retains its file", async () => {
         render(<WorkspaceAgentChat />);
         fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" })[0]);
-        expect(hookState.current.sendMessage).toHaveBeenCalledWith("First prompt", { attachments: [file] });
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole("button", {name:"Confirm and send"}));
+        expect(hookState.current.sendMessage).toHaveBeenCalledWith("First prompt", expect.objectContaining({
+            attachments: [file], edit: { messageId: 11, version: 2, anchorVersion: 1 },
+        }));
     });
 
     it("restores the failed first turn and already uploaded files", async () => {

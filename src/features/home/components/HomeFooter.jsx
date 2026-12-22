@@ -112,6 +112,14 @@ const HomeFooter = ({ theme, onToggleTheme }) => {
                                 </Link>
                             </li>
                             <li>
+                                <a
+                                    href="/blog"
+                                    className="transition-colors hover:text-ink"
+                                >
+                                    {t("home.footer.linkBlog")}
+                                </a>
+                            </li>
+                            <li>
                                 <Link
                                     to="/login"
                                     className="transition-colors hover:text-ink"

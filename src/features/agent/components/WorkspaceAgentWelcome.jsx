@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { FileText, PenLine, BookOpen } from "lucide-react";
 import AgentComposer from "./AgentComposer";
 
 const WorkspaceAgentWelcome = ({
@@ -22,6 +21,8 @@ const WorkspaceAgentWelcome = ({
     onCancel,
     deepThinking,
     onToggleDeepThinking,
+    approvalMode,
+    onChangeApprovalMode,
     plugins,
     onPluginPreview,
 }) => {
@@ -55,26 +56,8 @@ const WorkspaceAgentWelcome = ({
                     isCancelling={isCancelling}
                     fileInputRef={fileInputRef}
                     textareaRef={textareaRef}
-                    showQuickActions
                     plugins={plugins}
                     onPluginPreview={onPluginPreview}
-                    quickActions={[
-                        {
-                            key: "writeArticle",
-                            icon: PenLine,
-                            iconClassName: "text-ink-secondary",
-                        },
-                        {
-                            key: "analyzeDocument",
-                            icon: FileText,
-                            iconClassName: "text-ink-secondary",
-                        },
-                        {
-                            key: "organizeKnowledge",
-                            icon: BookOpen,
-                            iconClassName: "text-ink-secondary",
-                        },
-                    ]}
                     onInputChange={onInputChange}
                     onFilesSelected={onFilesSelected}
                     onRemoveAttachment={onRemoveAttachment}
@@ -83,6 +66,8 @@ const WorkspaceAgentWelcome = ({
                     onCancel={onCancel}
                     deepThinking={deepThinking}
                     onToggleDeepThinking={onToggleDeepThinking}
+                    approvalMode={approvalMode}
+                    onChangeApprovalMode={onChangeApprovalMode}
                     t={t}
                 />
             </div>

@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from "vite";
+import { build, defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +36,27 @@ export default defineConfig(({ mode }) => {
     };
 
     return {
-        plugins: [react(), versionManifestPlugin],
+        plugins: [react(), versionManifestPlugin, {
+            name: "lyraform-offline",
+            resolveId(id) {
+                if (id === "virtual:lyraform-offline") return "\0" + id;
+            },
+            async load(id) {
+                if (id !== "\0virtual:lyraform-offline") return;
+                const result = await build({
+                    configFile: false, publicDir: false, logLevel: "error",
+                    build: {
+                        write: false, minify: "esbuild",
+                        lib: {
+                            entry: path.join(projectRoot, "src/features/agent/components/offlineModel.js"),
+                            formats: ["iife"], name: "LyraForm",
+                        },
+                    },
+                });
+                const chunk = [result].flat()[0].output.find(item => item.type === "chunk");
+                return "export default " + JSON.stringify(chunk.code);
+            },
+        }],
         define: {
             "import.meta.env.ADMIN_BUILD": "false",
             "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),

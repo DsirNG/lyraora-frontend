@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, X } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
@@ -7,6 +7,8 @@ import { useAgentImagePreview } from "./AgentImagePreview";
 import { renderWordHtml } from "./wordHtmlPreview";
 import ZipArtifact from "./ZipArtifact";
 import styles from "./AgentPresentationPanel.module.css";
+
+const EmbeddedModel = lazy(() => import("./EmbeddedModel"));
 
 const AUDIO_MIME_BY_EXT = {
     mp3: "audio/mpeg",
@@ -19,13 +21,19 @@ const AUDIO_MIME_BY_EXT = {
     webm: "audio/webm",
 };
 
+// Keep private attachments local. The frame has an opaque origin, no remote
+// resources, and can run the embedded viewer and its user-triggered GLB download.
+const offlineHtml = bytes => `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">` +
+    new TextDecoder().decode(bytes).replace(/^\s*<!doctype html\s*>/i, "");
+
 const fileKind = (file) => {
+    if (/\.html?$/i.test(file.name) || /^text\/html(?:;|$)/i.test(file.contentType)) return "html";
     if (/\.zip$/i.test(file.name) || file.contentType === "application/zip" || file.contentType === "application/x-zip-compressed") return "zip";
     if (/\.docx$/i.test(file.name) || file.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
     if (/\.pdf$/i.test(file.name) || file.contentType === "application/pdf") return "pdf";
     if (/\.(png|jpe?g|webp|gif|svg)$/i.test(file.name) || file.contentType?.startsWith("image/")) return "image";
     if (/\.(mp3|m4a|wav|aac|ogg|opus|flac|webm)$/i.test(file.name) || file.contentType?.startsWith("audio/")) return "audio";
-    if (/\.(txt|md|json|html|xml|musicxml|abc|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
+    if (/\.(txt|md|json|xml|musicxml|abc|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
     return "unsupported";
 };
 
@@ -43,6 +51,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
     const { t } = useTranslation();
     const { openFile } = useAgentImagePreview();
     const kind = fileKind(file);
+    const [partsFile, setPartsFile] = useState(null);
     const [attempt, setAttempt] = useState(0);
     const [preview, setPreview] = useState({ status: "loading", text: "", html: "", url: null, original: null });
     const handleZipOriginalReady = useCallback((url) => {
@@ -75,7 +84,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
                 if (controller.signal.aborted) return;
                 const url = blobUrl(bytes, resolveBlobType(file.name, file.contentType, kind));
                 setPreview(current => ({ ...current, original: url }));
-                const html = kind === "word" ? await renderWordHtml(bytes) : "";
+                const html = kind === "word" ? await renderWordHtml(bytes) : kind === "html" ? offlineHtml(bytes) : "";
                 if (controller.signal.aborted) return;
                 setPreview(current => ({ ...current, status: "ready", url, html,
                     text: kind === "text" ? new TextDecoder().decode(bytes) : "" }));
@@ -95,10 +104,14 @@ export default function AgentDocumentPreviewPanel({ file }) {
     }}>
         <header className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border px-4 py-3">
             <div className="min-w-0 flex-1 truncate text-title">{file.name}</div>
+            {kind === "html" && /(?:atob\(\s*["']|id=["']model["']>)Z2xURg[A-Za-z0-9+/=]{48}/.test(preview.html) &&
+                <Button size="sm" variant="ghost" onClick={() => setPartsFile(partsFile === file.id ? null : file.id)}>
+                    {partsFile === file.id ? t("blog.preview") : t("blog.agentChat.model3d.parts")}
+                </Button>}
             <a href={preview.original || undefined} aria-disabled={!preview.original} download={file.name} target="_blank" rel="noopener noreferrer" aria-label={t("attachmentPreview.download")} className="shrink-0 rounded-control p-2 text-ink-muted hover:bg-surface-hover"><Download size={18} /></a>
             <Button size="sm" variant="ghost" aria-label={t("presentation.close")} onClick={() => openFile(null)} autoFocus><X size={18} /></Button>
         </header>
-        <div className={`min-h-0 min-w-0 flex-1 overflow-auto ${kind === "word" || kind === "pdf" ? "" : "p-4 sm:p-6"}`}>
+        <div className={`min-h-0 min-w-0 flex-1 overflow-auto ${kind === "html" || kind === "word" || kind === "pdf" ? "" : "p-4 sm:p-6"}`}>
             {kind === "zip" ? (
                 file.id ? (
                     <ZipArtifact
@@ -118,6 +131,8 @@ export default function AgentDocumentPreviewPanel({ file }) {
             )
                 : preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : kind === "audio" ? "attachmentPreview.loadingAudio" : "attachmentPreview.loading")}</div>
                 : preview.status === "failed" ? <div className="p-4"><div role="alert" className="mb-3 text-body text-danger-fg">{t("attachmentPreview.failed")}</div><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t("attachmentPreview.retry")}</Button></div>
+                : kind === "html" && partsFile === file.id ? <Suspense fallback={null}><EmbeddedModel html={preview.html} /></Suspense>
+                : kind === "html" ? <iframe title={file.name} srcDoc={preview.html} sandbox="allow-scripts allow-downloads" referrerPolicy="no-referrer" className="block h-full w-full border-0 bg-white" />
                 : kind === "word" ? <iframe title={file.name} srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-full w-full border-0" />
                 : kind === "pdf" ? <iframe title={file.name} src={`${preview.url}#toolbar=0&navpanes=0&view=FitH`} referrerPolicy="no-referrer" className="h-full w-full border-0 bg-surface-muted" />
                 : kind === "image" ? <img src={preview.url} alt={file.name} className="mx-auto max-h-full max-w-full rounded-control object-contain" />

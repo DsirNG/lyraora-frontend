@@ -3,17 +3,23 @@ import { CloudUpload, FilePenLine } from "lucide-react";
 import Drawer from "@shared/ui/overlays/Drawer";
 import Button from "@shared/ui/primitives/Button";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@shared/hooks/useToast";
 import { blogService } from "../../services/blogService";
 import BlogMarkdown from "../BlogMarkdown";
 import WechatMpPreview, { PreviewStyleSwitch } from "../WechatMpPreview";
+import PictureStylePreview, {
+    extractMarkdownImages,
+} from "../PictureStylePreview";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
 const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
     const { t } = useTranslation();
+    const toast = useToast();
     const [post, setPost] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [previewStyle, setPreviewStyle] = useState("web");
+    const [settingCover, setSettingCover] = useState(false);
 
     useEffect(() => {
         if (!postId) return undefined;
@@ -24,7 +30,19 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
         blogService
             .getMyBlogById(postId, { signal: controller.signal })
             .then((data) => {
-                if (!controller.signal.aborted) setPost(data);
+                if (controller.signal.aborted) return;
+                setPost(data);
+                const imgCount =
+                    Array.isArray(data?.images) && data.images.length > 0
+                        ? data.images.length
+                        : extractMarkdownImages(data?.content || "").length;
+                if (data?.postType === "article") {
+                    setPreviewStyle("web");
+                } else if (data?.postType === "picture" || imgCount >= 6) {
+                    setPreviewStyle("picture");
+                } else {
+                    setPreviewStyle("web");
+                }
             })
             .catch(() => {
                 if (!controller.signal.aborted) setError(true);
@@ -35,6 +53,20 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
         return () => controller.abort();
     }, [postId]);
 
+    const handleSetCover = async (imageUrl) => {
+        if (!post?.id || !imageUrl || settingCover) return;
+        setSettingCover(true);
+        try {
+            await blogService.updateBlog(post.id, { coverImage: imageUrl });
+            setPost((prev) => (prev ? { ...prev, coverImage: imageUrl } : prev));
+            toast.success(t("blog.picturePreview.setCoverSuccess"));
+        } catch {
+            toast.error(t("blog.picturePreview.setCoverFailed"));
+        } finally {
+            setSettingCover(false);
+        }
+    };
+
     if (!postId) return null;
 
     return (
@@ -43,7 +75,7 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
             onClose={onClose}
             title={post?.title || t("profile.blogManage.preview")}
             description={post?.categoryName || undefined}
-            width="max-w-3xl"
+            width={previewStyle === "picture" ? "max-w-5xl" : "max-w-3xl"}
             footer={
                 <>
                     <Button variant="ghost" size="sm" onClick={onClose}>
@@ -88,7 +120,18 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
                                 layoutId="blog-preview-modal-style"
                             />
                         </div>
-                        {previewStyle === "wechat" ? (
+                        {previewStyle === "picture" ? (
+                            <PictureStylePreview
+                                key={post.id}
+                                title={post.title}
+                                content={post.content || ""}
+                                images={post.images}
+                                coverImage={post.coverImage}
+                                caption={post.caption}
+                                onSetCover={handleSetCover}
+                                settingCover={settingCover}
+                            />
+                        ) : previewStyle === "wechat" ? (
                             <WechatMpPreview
                                 title={post.title}
                                 coverImage={post.coverImage}

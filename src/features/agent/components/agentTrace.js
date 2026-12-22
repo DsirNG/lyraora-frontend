@@ -7,6 +7,7 @@
  *
  * <p>图片工具例外：它有专门的图片渲染，入参没有阅读价值，这里原样放过由页面处理。</p>
  */
+import { parseArtifactPayload } from "./artifactPayload";
 import { parseToolPayload } from "../services/agentConversationService";
 
 export const IMAGE_TOOL = "image_generate";
@@ -23,6 +24,7 @@ const IMAGE_TOOLS = new Set([IMAGE_TOOL, IMAGE_EDIT_TOOL, IMAGE_RESEND_TOOL]);
 export const ARTIFACT_TOOL = "emit_artifact";
 export const ARTIFACT_TOOLS = new Set([
     "emit_artifact",
+    "generate_3d_model",
     "generate_document",
     "convert_document",
 ]);
@@ -146,7 +148,17 @@ export const mergeToolTraces = (messages = [], { settled = false } = {}) => {
         }
     }
 
-    return merged;
+    // Older runs could emit multiple cards with different titles for the same geometry.
+    const seenModels = new Set();
+    return merged.filter((message) => {
+        if (message.kind !== "artifact" || !message.runVersion) return true;
+        const file = parseArtifactPayload(message)?.files?.[0];
+        if (file?.language !== "lyraform" || !file.content) return true;
+        const key = JSON.stringify([message.runVersion, file.content]);
+        if (seenModels.has(key)) return false;
+        seenModels.add(key);
+        return true;
+    });
 };
 
 const applyLiveStep = (base, step) => {

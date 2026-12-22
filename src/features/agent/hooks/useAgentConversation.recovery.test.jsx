@@ -292,3 +292,22 @@ it("pauses on a new durable approval and resubscribes once after the decision", 
     expect(service.subscribeEvents.mock.calls[1][1]).toBe(7);
     expect(result.current.running).toBe(true);
 });
+it("keeps one question through regeneration, stream start and snapshot recovery", async () => {
+    service.get.mockReset().mockResolvedValueOnce(snapshot("ready", 1, [question(1), answer(1)]));
+    const { result } = await open();
+    let emit, finish;
+    service.sendMessageStream.mockImplementationOnce((id, text, files, callback) => new Promise(resolve => {
+        emit = callback;
+        finish = resolve;
+    }));
+    act(() => { void result.current.sendMessage("Q1", { edit: { messageId: 10, version: 1, anchorVersion: 1 } }); });
+    expect(rows(result)).toEqual(["Q1", "A1"]);
+    act(() => {
+        emit({ event: "accepted", data: { runVersion: 2 } });
+        emit({ event: "started", data: { runVersion: 2 } });
+    });
+    expect(rows(result)).toEqual(["Q1"]);
+    service.get.mockResolvedValueOnce(snapshot("ready", 2, [question(2, "Q1"), answer(2)]));
+    await act(async () => finish());
+    expect(rows(result)).toEqual(["Q1", "A2"]);
+});

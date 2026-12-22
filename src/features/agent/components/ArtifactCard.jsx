@@ -16,7 +16,7 @@ import {
  * 紧凑交付卡：对话流内仅展示摘要卡片（图标 + 标题 + 元信息 + 预览/下载），
  * 点击后在右侧分栏抽屉中展开完整预览与源码，避免在对话流中堆叠多层工具栏。
  */
-const PREVIEWABLE = new Set(["html", "htm", "svg", "abc"]);
+const PREVIEWABLE = new Set(["html", "htm", "svg", "abc", "sculta", "lyraform"]);
 
 /** 用文件后缀兜底高亮语言：后端认不出的扩展名会给空串。 */
 const languageOf = (file) => {
@@ -170,7 +170,7 @@ export const ArtifactCard = ({ payload }) => {
                 anchor?.remove();
                 if (objectUrl) {
                     const urlToRevoke = objectUrl;
-                    window.setTimeout(() => URL.revokeObjectURL(urlToRevoke), 1000);
+                    window.setTimeout(URL.revokeObjectURL.bind(URL, urlToRevoke), 1000);
                 }
                 setDownloading(false);
             }

@@ -19,7 +19,7 @@ import { agentConversationService } from "../services/agentConversationService";
 import { renderWordHtml } from "./wordHtmlPreview";
 import styles from "./AgentPresentationPanel.module.css";
 
-const PREVIEWABLE = new Set(["html", "htm", "svg", "abc"]);
+const PREVIEWABLE = new Set(["html", "htm", "svg", "abc", "sculta", "lyraform"]);
 
 const AUDIO_MIME_BY_EXT = {
     mp3: "audio/mpeg",
@@ -204,15 +204,15 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
         );
     }, [active?.path]);
 
+    const { shouldLoadAttachment, attachmentId, cacheKey, filename, kind } = activeMeta;
     useEffect(() => {
         if (
-            !activeMeta.shouldLoadAttachment ||
-            !activeMeta.attachmentId ||
-            !activeMeta.cacheKey
+            !shouldLoadAttachment ||
+            !attachmentId ||
+            !cacheKey
         ) {
             return undefined;
         }
-        const { cacheKey, attachmentId, filename, kind } = activeMeta;
         const loadToken = `${cacheKey}#${activeRetry}`;
         if (loadedKeysRef.current.has(loadToken)) {
             return undefined;
@@ -292,11 +292,7 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
             controller.abort();
         };
     }, [
-        activeMeta.shouldLoadAttachment,
-        activeMeta.attachmentId,
-        activeMeta.cacheKey,
-        activeMeta.filename,
-        activeMeta.kind,
+        shouldLoadAttachment, attachmentId, cacheKey, filename, kind,
         active?.contentType,
         activeRetry,
     ]);

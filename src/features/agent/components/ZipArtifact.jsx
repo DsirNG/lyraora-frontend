@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileArchive, Download, Loader2 } from "lucide-react";
 import { agentConversationService } from "../services/agentConversationService";
 import { zipReader } from "../services/zipReader";
 import NativeGallery from "./NativeGallery";
 import ArtifactCard from "./ArtifactCard";
+
+const DetailedModel = lazy(() => import("./DetailedModel"));
 
 function save(blob, name) {
     const a = document.createElement("a");
@@ -148,6 +150,9 @@ export default function ZipArtifact({ file, inPanel = false, onOriginalReady }) 
                 </div>
             ) : (
                 <>
+                    {archive.files.some(file => file.path === "model.glb") &&
+                        (archive.files.some(file => file.path === "preview.jpg") || /[.]lyraform[.]zip$/i.test(name)) &&
+                        <Suspense fallback={null}><DetailedModel key={id} archive={archive} save={save} /></Suspense>}
                     {archive.items.length ? (
                         <NativeGallery
                             gallery={{

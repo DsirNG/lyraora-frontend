@@ -1,9 +1,11 @@
 import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Plus, Search, RefreshCw } from "lucide-react";
+import { LayoutGrid, LayoutList, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import { useToast } from "@shared/hooks/useToast";
 import { blogService, BLOG_STATUS } from "../services/blogService";
@@ -62,9 +64,16 @@ const getList = (result) => {
     return [];
 };
 
-const BlogManagePanel = () => {
+const BlogManagePanel = ({
+    islandExpanded = false,
+    onToggleIslandExpanded,
+    filterSlotEl = null,
+    actionSlotEl = null,
+}) => {
     const { t } = useTranslation();
     const toast = useToast();
+    const hasIslandShell = Boolean(onToggleIslandExpanded && actionSlotEl);
+    const islandSearchRef = useRef(null);
     const navigate = useNavigate();
 
     const [statusFilter, setStatusFilter] = useState("all");
@@ -405,41 +414,178 @@ const BlogManagePanel = () => {
 
     const previewedPost = posts.find((item) => item.id === previewPostId) || null;
 
+    useEffect(() => {
+        if (!hasIslandShell) return undefined;
+        const onKeyDown = (event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+                event.preventDefault();
+                onToggleIslandExpanded(true);
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [hasIslandShell, onToggleIslandExpanded]);
+
+    useEffect(() => {
+        if (islandExpanded && filterSlotEl) {
+            const timer = window.setTimeout(() => islandSearchRef.current?.focus(), 60);
+            return () => window.clearTimeout(timer);
+        }
+        return undefined;
+    }, [filterSlotEl, islandExpanded]);
+
+    const renderIslandFilterControls = () => (
+        <>
+            <div className="w-[96px] shrink-0">
+                <CustomSelect
+                    size="sm"
+                    portal
+                    value={source}
+                    onChange={handleSourceChange}
+                    options={SOURCES.map((item) => ({
+                        value: item.id,
+                        label: item.label ?? t(item.labelKey),
+                    }))}
+                    triggerClassName="!h-7 !rounded-full !border-border-subtle !bg-surface-elevated !px-2.5 !text-micro !font-medium !shadow-none"
+                    className="w-full"
+                />
+            </div>
+            {source === "local" ? (
+                <>
+                    <div className="w-[88px] shrink-0">
+                        <CustomSelect
+                            size="sm"
+                            portal
+                            value={statusFilter}
+                            onChange={(nextId) => {
+                                setStatusFilter(nextId);
+                                setPage(1);
+                            }}
+                            options={FILTERS.map((filter) => ({
+                                value: filter.id,
+                                label: t(filter.key),
+                            }))}
+                            triggerClassName="!h-7 !rounded-full !border-border-subtle !bg-surface-elevated !px-2.5 !text-micro !font-medium !shadow-none"
+                            className="w-full"
+                        />
+                    </div>
+                    <div className="relative w-32 shrink-0 lg:w-40">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                        <input
+                            ref={islandSearchRef}
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
+                            placeholder={t("nav.search", "搜索")}
+                            className="h-7 w-full rounded-full border border-border-subtle bg-surface-elevated pl-7 pr-2.5 text-micro text-ink placeholder:text-ink-faint focus:border-border-strong focus:outline-none"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() =>
+                            handleViewModeChange(
+                                viewMode === "grid" ? "list" : "grid",
+                            )
+                        }
+                        title={
+                            viewMode === "grid"
+                                ? t("contentLibrary.viewList", "列表")
+                                : t("contentLibrary.viewGrid", "网格")
+                        }
+                        aria-label={t("contentLibrary.viewMode", "视图模式")}
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface-elevated text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                    >
+                        {viewMode === "grid" ? (
+                            <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                    </button>
+                </>
+            ) : null}
+            <Button
+                variant="outline"
+                size="sm"
+                icon={RefreshCw}
+                loading={source === "local" ? loading : platform.loading}
+                onClick={handleRefresh}
+                aria-label={t("contentLibrary.refresh")}
+                title={t("contentLibrary.refresh")}
+                className="h-7 w-7 shrink-0 rounded-full border-border-subtle bg-surface-elevated p-0 text-ink-secondary hover:border-border-strong hover:text-ink"
+            />
+            <button
+                type="button"
+                onClick={() => onToggleIslandExpanded(false)}
+                aria-label={t("common.close")}
+                title={t("common.close")}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            >
+                <X className="h-3.5 w-3.5" />
+            </button>
+        </>
+    );
+
+    const renderIslandHeaderActions = () => (
+        <Button
+            variant="ink"
+            size="sm"
+            icon={Plus}
+            onClick={() => navigate("/creator?tab=publish")}
+            className="h-8 shrink-0 rounded-full px-3.5 font-medium"
+        >
+            {t("blogManage.createNew")}
+        </Button>
+    );
+
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
-            {/* Compact Single-Row Spatial Toolbar */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <SegmentedTabs
-                        mode="group"
-                        layoutId="blog-manage-source-tabs"
-                        ariaLabel={t("articleSync.sourceLabel")}
-                        value={source}
-                        onChange={handleSourceChange}
-                        items={SOURCES.map((item) => ({
-                            value: item.id,
-                            label: item.label ?? t(item.labelKey),
-                        }))}
-                    />
+            {hasIslandShell && actionSlotEl
+                ? createPortal(renderIslandHeaderActions(), actionSlotEl)
+                : null}
+            {hasIslandShell && islandExpanded && filterSlotEl
+                ? createPortal(renderIslandFilterControls(), filterSlotEl)
+                : null}
+
+            {/* Fallback inline toolbar on mobile or standalone renders */}
+            <div
+                className={`flex shrink-0 flex-wrap items-center justify-between gap-2 pb-3.5 pt-1 ${
+                    hasIslandShell ? "md:hidden" : ""
+                }`}
+            >
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-[118px] shrink-0">
+                        <CustomSelect
+                            size="sm"
+                            portal
+                            value={source}
+                            onChange={handleSourceChange}
+                            options={SOURCES.map((item) => ({
+                                value: item.id,
+                                label: item.label ?? t(item.labelKey),
+                            }))}
+                            triggerClassName="!h-8 !rounded-full !border-border-subtle !bg-surface-elevated !px-3 !text-micro !font-medium !shadow-none"
+                            className="w-full"
+                        />
+                    </div>
                     {source === "local" ? (
                         <>
-                            <SegmentedTabs
-                                mode="group"
-                                layoutId="blog-manage-status-tabs"
-                                ariaLabel={t(
-                                    "profile.blogManage.statusLabel",
-                                )}
-                                value={statusFilter}
-                                onChange={(nextId) => {
-                                    setStatusFilter(nextId);
-                                    setPage(1);
-                                }}
-                                items={FILTERS.map((filter) => ({
-                                    value: filter.id,
-                                    label: t(filter.key),
-                                }))}
-                            />
-                            <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                            <div className="w-[108px] shrink-0">
+                                <CustomSelect
+                                    size="sm"
+                                    portal
+                                    value={statusFilter}
+                                    onChange={(nextId) => {
+                                        setStatusFilter(nextId);
+                                        setPage(1);
+                                    }}
+                                    options={FILTERS.map((filter) => ({
+                                        value: filter.id,
+                                        label: t(filter.key),
+                                    }))}
+                                    triggerClassName="!h-8 !rounded-full !border-border-subtle !bg-surface-elevated !px-3 !text-micro !font-medium !shadow-none"
+                                    className="w-full"
+                                />
+                            </div>
+                            <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-surface-muted/70 px-3 text-micro font-medium tabular-nums text-ink-muted">
                                 {t("contentLibrary.total", { count: total })}
                             </span>
                         </>
@@ -502,7 +648,7 @@ const BlogManagePanel = () => {
                                         "blogManage.searchPlaceholder",
                                         "搜索文章标题、内容或标签",
                                     )}
-                                    className={`${formInputSmCls} rounded-full pl-8`}
+                                    className={`${formInputSmCls} h-8 rounded-full border-border-subtle pl-8 text-micro`}
                                 />
                             </div>
                             <CollectionViewControls
@@ -515,20 +661,21 @@ const BlogManagePanel = () => {
                         </>
                     ) : null}
                     <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         icon={RefreshCw}
                         loading={source === "local" ? loading : platform.loading}
                         onClick={handleRefresh}
                         aria-label={t("contentLibrary.refresh")}
-                        className="rounded-full"
+                        title={t("contentLibrary.refresh")}
+                        className="h-8 w-8 shrink-0 rounded-full border-border-subtle bg-surface-elevated p-0 text-ink-secondary hover:border-border-strong hover:text-ink"
                     />
                     <Button
                         variant="ink"
                         size="sm"
                         icon={Plus}
                         onClick={() => navigate("/creator?tab=publish")}
-                        className="rounded-full px-4"
+                        className="h-8 shrink-0 rounded-full px-3.5 font-medium"
                     >
                         {t("blogManage.createNew")}
                     </Button>

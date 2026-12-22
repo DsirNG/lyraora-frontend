@@ -264,3 +264,14 @@ it("sends image edits without a billing prompt",()=>{
     fireEvent.click(screen.getByRole("button",{name:"blog.agentChat.send"}));
     expect(onSubmit).toHaveBeenCalledWith();
 });
+
+it("selects detailed modeling without submitting or losing the request", () => {
+    const onInputChange = vi.fn();
+    const { onSubmit } = renderComposer({
+        attachments: [{ url: "blob:test", contentType: "image/png", name: "ref.png" }],
+        onInputChange, t: key => key,
+    });
+    fireEvent.click(screen.getByText("blog.agentChat.model3d.fine"));
+    expect(onInputChange).toHaveBeenCalledWith("blog.agentChat.model3d.finePrompt你好");
+    expect(onSubmit).not.toHaveBeenCalled();
+});

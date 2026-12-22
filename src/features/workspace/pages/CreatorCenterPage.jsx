@@ -1,14 +1,23 @@
-import { Suspense, useCallback, useId, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, CalendarClock, Library, PenLine } from "lucide-react";
+import {
+    ArrowLeft,
+    CalendarClock,
+    Library,
+    PenLine,
+    SlidersHorizontal,
+} from "lucide-react";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import {
     BlogManagePage,
     BlogPlanDetailPage,
     BlogPlansPage,
     BlogPublishPage,
+    preloadBlogManagePage,
+    preloadBlogPlansPage,
+    preloadBlogPublishPage,
 } from "@features/blog";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import WorkspaceAccountMenu from "../components/WorkspaceAccountMenu";
@@ -16,9 +25,24 @@ import ProfileModal from "../components/ProfileModal";
 import { useWorkspaceTheme } from "../hooks/useWorkspaceTheme";
 
 const CREATOR_TABS = [
-    { id: "articles", icon: Library, labelKey: "contentLibrary.articles" },
-    { id: "plans", icon: CalendarClock, labelKey: "contentLibrary.plans" },
-    { id: "publish", icon: PenLine, labelKey: "workspace.agent.nav.writing" },
+    {
+        id: "articles",
+        icon: Library,
+        labelKey: "contentLibrary.articles",
+        preload: preloadBlogManagePage,
+    },
+    {
+        id: "plans",
+        icon: CalendarClock,
+        labelKey: "contentLibrary.plans",
+        preload: preloadBlogPlansPage,
+    },
+    {
+        id: "publish",
+        icon: PenLine,
+        labelKey: "workspace.agent.nav.writing",
+        preload: preloadBlogPublishPage,
+    },
 ];
 
 const VALID_TABS = new Set(CREATOR_TABS.map((item) => item.id));
@@ -28,13 +52,6 @@ const FLUID_SPRING = {
     stiffness: 520,
     damping: 38,
     mass: 0.75,
-};
-
-const ISLAND_MOUNT_TRANSITION = {
-    maxWidth: { type: "spring", stiffness: 260, damping: 28, mass: 0.9 },
-    scale: { type: "spring", stiffness: 360, damping: 26, mass: 0.8 },
-    y: { type: "spring", stiffness: 360, damping: 28, mass: 0.8 },
-    opacity: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
 };
 
 const CreatorCenterInner = () => {
@@ -47,6 +64,10 @@ const CreatorCenterInner = () => {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [settingsTab, setSettingsTab] = useState("account");
     const [hoveredTab, setHoveredTab] = useState(null);
+    const [islandExpanded, setIslandExpanded] = useState(false);
+    const [filterSlotEl, setFilterSlotEl] = useState(null);
+    const [actionSlotEl, setActionSlotEl] = useState(null);
+    const islandContainerRef = useRef(null);
     const {
         themeMode,
         resolvedTheme,
@@ -61,6 +82,7 @@ const CreatorCenterInner = () => {
 
     const handleSelectTab = useCallback(
         (tabId) => {
+            setIslandExpanded(false);
             setSearchParams((current) => {
                 const next = new URLSearchParams(current);
                 next.set("tab", tabId);
@@ -71,6 +93,63 @@ const CreatorCenterInner = () => {
         },
         [setSearchParams],
     );
+
+    const canExpandIsland =
+        activeTab === "articles" ||
+        activeTab === "publish" ||
+        (activeTab === "plans" && !planId);
+
+    const islandToggleLabel =
+        activeTab === "publish"
+            ? t("blog.editorMode", "视图")
+            : activeTab === "plans"
+              ? t("contentLibrary.viewMode", "视图")
+              : t("contentLibrary.filter", "筛选");
+
+    // Preload sibling Creator Center route chunks on idle so tab switches are instant.
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            preloadBlogManagePage();
+            preloadBlogPlansPage();
+            preloadBlogPublishPage();
+        }, 400);
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    const prevTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (prevTabRef.current !== activeTab) {
+            prevTabRef.current = activeTab;
+            setIslandExpanded(false);
+        }
+    }, [activeTab]);
+
+    useEffect(() => {
+        if (!canExpandIsland && islandExpanded) {
+            setIslandExpanded(false);
+        }
+    }, [canExpandIsland, islandExpanded]);
+
+    useEffect(() => {
+        if (!islandExpanded) return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") setIslandExpanded(false);
+        };
+        const onPointerDown = (event) => {
+            const target = event.target;
+            if (islandContainerRef.current?.contains(target)) return;
+            if (actionSlotEl?.contains(target)) return;
+            // Ignore clicks inside portaled CustomSelect dropdown menus.
+            if (target?.closest?.('[role="listbox"]')) return;
+            setIslandExpanded(false);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        document.addEventListener("pointerdown", onPointerDown);
+        return () => {
+            window.removeEventListener("keydown", onKeyDown);
+            document.removeEventListener("pointerdown", onPointerDown);
+        };
+    }, [actionSlotEl, islandExpanded]);
 
     const handleOpenSettings = useCallback((tab = "account") => {
         setSettingsTab(tab);
@@ -84,21 +163,15 @@ const CreatorCenterInner = () => {
               ? "detail"
               : "table";
 
-    const renderIslandTabs = () => (
-        <LayoutGroup id={`${islandId}-creator-island`}>
-            <motion.div
+    const renderIslandTabs = ({ inShell = false } = {}) => (
+        <LayoutGroup id={`${islandId}-${inShell ? "desktop" : "mobile"}-island`}>
+            <div
                 onMouseLeave={() => setHoveredTab(null)}
-                initial={
-                    reduceMotion
-                        ? false
-                        : { maxWidth: 44, scale: 0.82, opacity: 0, y: -4 }
+                className={
+                    inShell
+                        ? "flex h-8 shrink-0 items-center gap-0.5"
+                        : "spatial-island flex h-10 shrink-0 items-center gap-0.5 overflow-hidden rounded-full p-1"
                 }
-                animate={{ maxWidth: 720, scale: 1, opacity: 1, y: 0 }}
-                transition={
-                    reduceMotion ? { duration: 0 } : ISLAND_MOUNT_TRANSITION
-                }
-                style={{ originX: 0.5 }}
-                className="spatial-island flex h-10 shrink-0 items-center gap-0.5 overflow-hidden rounded-full p-1"
             >
                 <button
                     type="button"
@@ -143,7 +216,7 @@ const CreatorCenterInner = () => {
                     aria-label={t("workspace.creatorNav")}
                     className="flex shrink-0 items-center gap-0.5"
                 >
-                    {CREATOR_TABS.map(({ id, icon: Icon, labelKey }) => {
+                    {CREATOR_TABS.map(({ id, icon: Icon, labelKey, preload }) => {
                         const active = activeTab === id;
                         const hovered = hoveredTab === id;
                         return (
@@ -152,7 +225,10 @@ const CreatorCenterInner = () => {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
-                                onMouseEnter={() => setHoveredTab(id)}
+                                onMouseEnter={() => {
+                                    setHoveredTab(id);
+                                    preload?.();
+                                }}
                                 onClick={() => handleSelectTab(id)}
                                 className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors duration-150 ${
                                     active
@@ -223,14 +299,57 @@ const CreatorCenterInner = () => {
                         );
                     })}
                 </nav>
-            </motion.div>
+
+                {canExpandIsland ? (
+                    <>
+                        <span
+                            className="mx-1 hidden h-4 w-px shrink-0 bg-border md:inline-block"
+                            aria-hidden="true"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setIslandExpanded(true)}
+                            onMouseEnter={() => setHoveredTab("__island_tools__")}
+                            title={islandToggleLabel}
+                            aria-label={islandToggleLabel}
+                            className="group/tools relative hidden h-8 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3 text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink md:flex"
+                        >
+                            {hoveredTab === "__island_tools__" ? (
+                                <motion.span
+                                    layoutId="creator-island-hover-pill"
+                                    aria-hidden="true"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    transition={
+                                        reduceMotion
+                                            ? { duration: 0 }
+                                            : {
+                                                  layout: FLUID_SPRING,
+                                                  opacity: { duration: 0.14 },
+                                              }
+                                    }
+                                    style={{ borderRadius: 9999 }}
+                                    className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
+                                />
+                            ) : null}
+                            <SlidersHorizontal
+                                className="relative z-10 h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/tools:text-ink"
+                                aria-hidden="true"
+                            />
+                            <span className="relative z-10 whitespace-nowrap">
+                                {islandToggleLabel}
+                            </span>
+                        </button>
+                    </>
+                ) : null}
+            </div>
         </LayoutGroup>
     );
 
     return (
         <>
             <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-canvas">
-                <header className="relative z-[var(--z-header,40)] flex h-16 shrink-0 items-center justify-between gap-4 bg-canvas px-4 sm:px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
+                <header className="relative z-[var(--z-header,40)] flex h-14 shrink-0 items-center justify-between gap-3 bg-canvas px-4 sm:px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
                     <div className="flex min-w-0 items-center gap-2 justify-self-start">
                         <button
                             type="button"
@@ -249,11 +368,79 @@ const CreatorCenterInner = () => {
                         </button>
                     </div>
 
-                    <div className="hidden justify-self-center md:flex">
-                        {renderIslandTabs()}
+                    <div
+                        ref={islandContainerRef}
+                        className="relative hidden min-w-0 max-w-full justify-self-center md:flex"
+                    >
+                        <div className="spatial-island relative grid h-10 shrink-0 items-center overflow-hidden rounded-full p-1">
+                            {/* Always mounted so the portal ref never flashes empty */}
+                            <motion.div
+                                ref={setFilterSlotEl}
+                                initial={false}
+                                animate={{
+                                    opacity:
+                                        canExpandIsland && islandExpanded
+                                            ? 1
+                                            : 0,
+                                    scale:
+                                        canExpandIsland && islandExpanded
+                                            ? 1
+                                            : 0.96,
+                                }}
+                                transition={
+                                    reduceMotion
+                                        ? { duration: 0 }
+                                        : {
+                                              duration: 0.16,
+                                              ease: [0.22, 1, 0.36, 1],
+                                          }
+                                }
+                                style={{ originX: 0.5 }}
+                                aria-hidden={!(canExpandIsland && islandExpanded)}
+                                className={`col-start-1 row-start-1 flex items-center justify-center gap-1.5 px-0.5 ${
+                                    canExpandIsland && islandExpanded
+                                        ? "pointer-events-auto relative z-10"
+                                        : "pointer-events-none invisible"
+                                }`}
+                            />
+                            <motion.div
+                                initial={false}
+                                animate={{
+                                    opacity:
+                                        canExpandIsland && islandExpanded
+                                            ? 0
+                                            : 1,
+                                    scale:
+                                        canExpandIsland && islandExpanded
+                                            ? 0.96
+                                            : 1,
+                                }}
+                                transition={
+                                    reduceMotion
+                                        ? { duration: 0 }
+                                        : {
+                                              duration: 0.16,
+                                              ease: [0.22, 1, 0.36, 1],
+                                          }
+                                }
+                                style={{ originX: 0.5 }}
+                                aria-hidden={canExpandIsland && islandExpanded}
+                                className={`col-start-1 row-start-1 flex items-center justify-center ${
+                                    canExpandIsland && islandExpanded
+                                        ? "pointer-events-none invisible"
+                                        : "pointer-events-auto relative z-10"
+                                }`}
+                            >
+                                {renderIslandTabs({ inShell: true })}
+                            </motion.div>
+                        </div>
                     </div>
 
-                    <div className="justify-self-end">
+                    <div className="flex shrink-0 items-center gap-2 justify-self-end">
+                        <div
+                            ref={setActionSlotEl}
+                            className="hidden items-center gap-1.5 md:flex"
+                        />
                         <WorkspaceAccountMenu
                             userInfo={userInfo}
                             onOpenSettings={handleOpenSettings}
@@ -271,13 +458,28 @@ const CreatorCenterInner = () => {
                         fallback={<PageSkeleton variant={fallbackVariant} />}
                     >
                         {activeTab === "articles" ? (
-                            <BlogManagePage />
+                            <BlogManagePage
+                                islandExpanded={islandExpanded}
+                                onToggleIslandExpanded={setIslandExpanded}
+                                filterSlotEl={filterSlotEl}
+                                actionSlotEl={actionSlotEl}
+                            />
                         ) : activeTab === "publish" ? (
-                            <BlogPublishPage />
+                            <BlogPublishPage
+                                islandExpanded={islandExpanded}
+                                onToggleIslandExpanded={setIslandExpanded}
+                                filterSlotEl={filterSlotEl}
+                                actionSlotEl={actionSlotEl}
+                            />
                         ) : planId ? (
                             <BlogPlanDetailPage key={planId} />
                         ) : (
-                            <BlogPlansPage />
+                            <BlogPlansPage
+                                islandExpanded={islandExpanded}
+                                onToggleIslandExpanded={setIslandExpanded}
+                                filterSlotEl={filterSlotEl}
+                                actionSlotEl={actionSlotEl}
+                            />
                         )}
                     </Suspense>
                 </main>

@@ -18,6 +18,7 @@ const NAV_ITEMS = [
         href: "#architecture",
         labelKey: "home.nav.architecture",
     },
+    { id: "blog", href: "/blog", labelKey: "home.nav.blog", isPath: true },
 ];
 
 const HomeNavbar = ({ isAuthenticated }) => {
@@ -94,7 +95,13 @@ const HomeNavbar = ({ isAuthenticated }) => {
                         <a
                             key={item.id}
                             href={item.href}
-                            onClick={(e) => handleAnchorClick(e, item.id)}
+                            onClick={(e) => {
+                                if (item.isPath) {
+                                    setMobileMenuOpen(false);
+                                    return;
+                                }
+                                handleAnchorClick(e, item.id);
+                            }}
                             className="shrink-0 whitespace-nowrap text-body font-medium text-ink-secondary underline-offset-8 transition-colors duration-150 hover:text-ink hover:underline"
                         >
                             {t(item.labelKey)}
@@ -152,9 +159,13 @@ const HomeNavbar = ({ isAuthenticated }) => {
                                 <a
                                     key={item.id}
                                     href={item.href}
-                                    onClick={(e) =>
-                                        handleAnchorClick(e, item.id)
-                                    }
+                                    onClick={(e) => {
+                                        if (item.isPath) {
+                                            setMobileMenuOpen(false);
+                                            return;
+                                        }
+                                        handleAnchorClick(e, item.id);
+                                    }}
                                     className="flex min-h-11 items-center rounded-lg px-3 text-body font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
                                 >
                                     {t(item.labelKey)}

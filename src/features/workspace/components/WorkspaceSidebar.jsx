@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import PropTypes from "prop-types";
 import {
     AnimatePresence,
@@ -13,6 +14,7 @@ import {
     History,
     Image,
     Loader2,
+    Menu,
     MessageSquare,
     PenLine,
     Pin,
@@ -256,6 +258,7 @@ const WorkspaceSidebar = ({
     const reduceMotion = useReducedMotion();
     const sidebarInstanceId = useId();
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [narrowMenuOpen, setNarrowMenuOpen] = useState(false);
     const [historyPinned, setHistoryPinned] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [moving, setMoving] = useState(null);
@@ -513,20 +516,15 @@ const WorkspaceSidebar = ({
 
     return (
         <>
-            {/* Desktop Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island */}
+            {/* Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island (desktop lg+) */}
             <header
                 aria-label="Lyraora Agent"
                 className="relative z-[var(--z-header,40)] hidden h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 bg-canvas px-5 lg:grid"
             >
-                {/* Left quiet anchor: Brand + History toggle (no heavy pill border) */}
+                {/* Left quiet anchor: Brand -> Home (no heavy pill border) */}
                 <div className="flex shrink-0 items-center gap-1 justify-self-start">
-                    <button
-                        type="button"
-                        onClick={
-                            chatEnabled
-                                ? handleNewChat
-                                : () => onSelectView("articles")
-                        }
+                    <Link
+                        to="/"
                         className="flex h-9 items-center gap-2 rounded-full px-2 text-left transition-colors hover:bg-surface-hover"
                         title="Lyraora"
                     >
@@ -538,7 +536,7 @@ const WorkspaceSidebar = ({
                         <span className="text-body font-semibold tracking-tight text-ink">
                             Lyraora
                         </span>
-                    </button>
+                    </Link>
                     {chatEnabled ? (
                         <button
                             type="button"
@@ -773,84 +771,153 @@ const WorkspaceSidebar = ({
                 </div>
             </header>
 
-            {/* Mobile slim single-row top bar (primary navigation lives in WorkspaceMobileTabBar) */}
-            <div className="relative z-[var(--z-header,40)] flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas/95 px-2.5 pt-safe backdrop-blur-md lg:hidden">
-                <div className="flex h-12 min-w-0 flex-1 items-center gap-1.5">
-                    {chatEnabled ? (
-                        <button
-                            type="button"
-                            onClick={() => setHistoryOpen((open) => !open)}
-                            aria-expanded={historyOpen}
-                            aria-label={t("blog.agentChat.recentChats")}
-                            className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors active:scale-95 ${
-                                historyOpen
-                                    ? "bg-brand-soft text-brand-fg"
-                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                            }`}
-                        >
-                            <History className="h-[18px] w-[18px]" aria-hidden="true" />
-                            {hasRunningSession ? (
-                                <span
-                                    className="absolute top-2 right-2 h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
-                        </button>
-                    ) : null}
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
+            {/* Compact Top Bar with official-style hamburger menu when width < lg */}
+            <header
+                aria-label="Lyraora Agent"
+                className="relative z-[var(--z-header,40)] shrink-0 border-b border-border-subtle bg-canvas lg:hidden"
+            >
+                <div className="flex h-14 items-center justify-between gap-3 px-4">
+                    <Link
+                        to="/"
+                        className="flex h-9 min-w-0 items-center gap-2 rounded-full px-1 text-left transition-colors hover:bg-surface-hover"
+                        title="Lyraora"
+                    >
                         <img
                             src="/lyraora-logo.svg?v=lyraora2"
                             alt="Lyraora"
-                            className="h-4 w-4 rounded-[3px] object-contain"
+                            className="h-6 w-6 shrink-0 rounded-md object-contain"
                         />
-                    </span>
-                    <span className="min-w-0 truncate text-body font-semibold text-ink">
-                        {activeView === "images"
-                            ? t("workspace.menu.images")
-                            : activeView === "plugins"
-                              ? t("workspace.menu.plugins")
-                              : activeView === "articles"
-                                ? t("contentLibrary.articles")
-                                : activeView === "plans"
-                                  ? t("workspace.menu.plans")
-                                  : activeConversationId
-                                    ? activeSessionTitle
-                                    : "Lyraora"}
-                    </span>
+                        <span className="truncate text-body font-semibold tracking-tight text-ink">
+                            Lyraora
+                        </span>
+                    </Link>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                        <WorkspaceAccountMenu
+                            userInfo={userInfo}
+                            onOpenSettings={onOpenSettings}
+                            compact
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setNarrowMenuOpen((open) => !open)}
+                            aria-expanded={narrowMenuOpen}
+                            aria-label={
+                                narrowMenuOpen
+                                    ? t("home.nav.closeMenu", "关闭菜单")
+                                    : t("home.nav.openMenu", "打开菜单")
+                            }
+                            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border text-ink transition-colors duration-150 hover:bg-surface"
+                        >
+                            {narrowMenuOpen ? (
+                                <X className="h-5 w-5" aria-hidden="true" />
+                            ) : (
+                                <Menu className="h-5 w-5" aria-hidden="true" />
+                            )}
+                        </button>
+                    </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5">
-                    {chatEnabled ? (
+
+                <AnimatePresence initial={false}>
+                    {narrowMenuOpen ? (
                         <>
-                            <button
-                                type="button"
-                                onClick={handleNewChat}
-                                className={`grid h-10 w-10 place-items-center rounded-xl transition-colors active:scale-95 ${
-                                    chatIsActive
-                                        ? "bg-brand-soft text-brand-fg"
-                                        : "text-ink-muted hover:bg-surface-hover hover:text-ink"
-                                }`}
-                                aria-label={t("workspace.agent.newConversation")}
-                                aria-current={chatIsActive ? "page" : undefined}
+                            <div
+                                aria-hidden="true"
+                                onClick={() => setNarrowMenuOpen(false)}
+                                className="fixed inset-0 top-14 z-40 bg-scrim/20 backdrop-blur-[1px]"
+                            />
+                            <motion.div
+                                initial={reduceMotion ? false : { opacity: 0, y: -8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                className="absolute left-0 right-0 top-full z-50 border-b border-t border-border bg-surface-elevated px-4 py-4 shadow-lg"
                             >
-                                <Plus className="h-[18px] w-[18px]" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={openSearch}
-                                className="grid h-10 w-10 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
-                                aria-label={t("workspace.agent.searchPlaceholder")}
-                            >
-                                <Search className="h-[18px] w-[18px]" />
-                            </button>
+                            <nav className="flex flex-col gap-1">
+                                {chatEnabled ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setNarrowMenuOpen(false);
+                                            handleNewChat();
+                                        }}
+                                        className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-body font-medium transition-colors ${
+                                            chatIsActive
+                                                ? "bg-brand-soft text-brand-fg"
+                                                : "text-ink-secondary hover:bg-surface hover:text-ink"
+                                        }`}
+                                    >
+                                        <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        <span>
+                                            {t("workspace.agent.newConversation", "新建对话")}
+                                        </span>
+                                    </button>
+                                ) : null}
+
+                                {staticUtilityItems.map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <button
+                                            key={item.key}
+                                            type="button"
+                                            onClick={() => {
+                                                setNarrowMenuOpen(false);
+                                                item.onClick?.();
+                                            }}
+                                            className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-body font-medium transition-colors ${
+                                                item.active
+                                                    ? "bg-brand-soft text-brand-fg"
+                                                    : "text-ink-secondary hover:bg-surface hover:text-ink"
+                                            }`}
+                                        >
+                                            {Icon ? (
+                                                <Icon
+                                                    className="h-4 w-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : null}
+                                            <span>{item.label}</span>
+                                        </button>
+                                    );
+                                })}
+
+                                {chatEnabled ? (
+                                    <>
+                                        <div className="my-1.5 h-px bg-border-subtle" />
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setNarrowMenuOpen(false);
+                                                setHistoryOpen(true);
+                                            }}
+                                            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-body font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+                                        >
+                                            <History className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            <span>
+                                                {t("blog.agentChat.recentChats", "历史对话")}
+                                            </span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setNarrowMenuOpen(false);
+                                                openSearch();
+                                            }}
+                                            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-body font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+                                        >
+                                            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            <span>
+                                                {t("workspace.agent.searchPlaceholder", "搜索对话")}
+                                            </span>
+                                        </button>
+                                    </>
+                                ) : null}
+                            </nav>
+                            </motion.div>
                         </>
                     ) : null}
-                    <WorkspaceAccountMenu
-                        userInfo={userInfo}
-                        onOpenSettings={onOpenSettings}
-                        compact
-                    />
-                </div>
-            </div>
+                </AnimatePresence>
+            </header>
 
             {/* Transparent click-away layer when floating glass history card is unpinned */}
             {chatEnabled ? (

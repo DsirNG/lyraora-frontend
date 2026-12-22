@@ -1,6 +1,7 @@
 // Keep this transport-only projection identical to the Mini Program copy.
 export const CARD_TOOLS = {
     emit_quiz: "quiz",
+    generate_3d_model: "files",
     emit_artifact: "files",
     generate_document: "files",
     convert_document: "files",
@@ -371,7 +372,7 @@ export function restoreResultMessages(messages = [], events = [], conversationId
         const data = objectPayload(event.dataContent);
         if (event.eventType === "plan" || typeof data.tool !== "string") continue;
         if (
-            ["emit_artifact", "generate_document", "convert_document", "emit_quiz", "read_skill"].includes(data.tool) &&
+            ["emit_artifact", "generate_3d_model", "generate_document", "convert_document", "emit_quiz", "read_skill"].includes(data.tool) &&
             !data.error &&
             data.result?.ok !== false
         )

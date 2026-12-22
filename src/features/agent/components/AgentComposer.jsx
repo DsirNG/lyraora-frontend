@@ -208,6 +208,9 @@ const AgentComposer = ({
     quickActions = QUICK_ACTIONS,
     t,
 }) => {
+    const modes = ["geometry", "fine"].map(key => ({
+        key, label: t("blog.agentChat.model3d." + key), prefix: t("blog.agentChat.model3d." + key + "Prompt"),
+    }));
     const visibleAttachments = attachmentItems ?? attachments ?? [];
     const submitDraft = () => onSubmit();
     const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -393,6 +396,20 @@ const AgentComposer = ({
             >
                 {visibleAttachments.length > 0 ? (
                     <div className="flex flex-wrap gap-2 px-2 pb-2">
+                        {visibleAttachments.some(item => item.contentType?.startsWith("image/")) &&
+                            <div className="flex w-full flex-wrap gap-2">
+                                {modes.map(({ key, label, prefix }) => {
+                                    const current = modes.find(mode => input.startsWith(mode.prefix));
+                                    return <button type="button" key={key} disabled={locked || isActive}
+                                        aria-pressed={current?.key === key}
+                                        className="rounded-full border border-border px-3 py-1 text-caption hover:bg-surface-muted aria-pressed:bg-ink aria-pressed:text-surface"
+                                        onClick={() => {
+                                            const rest = input.slice(current?.prefix.length ?? 0);
+                                            onInputChange(current?.key === key ? rest : prefix + rest);
+                                            textareaRef.current?.focus();
+                                        }}>{label}</button>;
+                                })}
+                            </div>}
                         {visibleAttachments.map((attachment) => (
                             <AttachmentPreview
                                 key={attachment.clientId || attachment.url}
@@ -585,7 +602,7 @@ const AgentComposer = ({
                         </button>
 
                         {addMenuOpen ? (
-                            <div className="absolute bottom-12 left-0 z-30 w-72 overflow-hidden rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
+                            <div className="absolute bottom-12 left-0 z-30 max-h-[60vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
                                 <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                     {t("workspace.agent.addSection", "添加")}
                                 </div>
@@ -595,7 +612,7 @@ const AgentComposer = ({
                                         fileInputRef.current?.click();
                                         setAddMenuOpen(false);
                                     }}
-                                    className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
+                                    className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-left text-caption font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
                                 >
                                     <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-muted text-ink-secondary">
                                         <Plus
@@ -631,7 +648,7 @@ const AgentComposer = ({
                                                 onClick={() =>
                                                     pickMentionPlugin(plugin)
                                                 }
-                                                className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
+                                                className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-left text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
                                             >
                                                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-surface-muted text-ink-secondary">
                                                     {pluginIcon(plugin)}
@@ -764,7 +781,6 @@ const AgentComposer = ({
                                 <ApprovalModeMenu
                                     mode={approvalMode}
                                     onChange={onChangeApprovalMode}
-                                    disabled={locked}
                                     multiline={multiline}
                                     t={t}
                                 />

@@ -45,14 +45,6 @@ const usePublishForm = ({ isEditMode }) => {
         });
     }, []);
 
-    const setDefaultCategory = useCallback((value) => {
-        if (!value) return;
-        setFormData((current) => ({
-            ...current,
-            categoryId: current.categoryId || value,
-        }));
-    }, []);
-
     useEffect(() => {
         if (isEditMode) return;
         const draft = loadDraft();
@@ -107,7 +99,6 @@ const usePublishForm = ({ isEditMode }) => {
         formData,
         setField,
         resetFromPost,
-        setDefaultCategory,
         draftStatus,
         isDraftStatusVisible,
         consumeDraft,

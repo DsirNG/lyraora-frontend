@@ -7,7 +7,8 @@ vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key) => key }),
     initReactI18next: { type: "3rdParty", init: () => {} },
 }));
-vi.mock("../../services/blogService", () => ({ blogService: { syncToCsdn: vi.fn(), syncToJuejin: vi.fn(), syncToWechatMp: vi.fn() } }));
+vi.mock("@shared/hooks/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+vi.mock("../../services/blogService", () => ({ blogService: { updateBlog: vi.fn(), syncToCsdn: vi.fn(), syncToJuejin: vi.fn(), syncToWechatMp: vi.fn() } }));
 vi.mock("@features/platformIntegrations", async (importOriginal) => {
     const actual = await importOriginal();
     return {
@@ -20,6 +21,19 @@ vi.mock("@features/platformIntegrations", async (importOriginal) => {
 const mount = (post = {}, callbacks = {}) => render(<ArticleSyncModal post={{ id: 17, title: "Article", ...post }} onClose={vi.fn()} {...callbacks} />);
 beforeEach(() => { vi.clearAllMocks(); blogService.syncToCsdn.mockResolvedValue({}); blogService.syncToJuejin.mockResolvedValue({}); blogService.syncToWechatMp.mockResolvedValue({ url: "https://mp.weixin.qq.com/" }); });
 describe("platform sync selection", () => {
+    it("saves a WeChat link against the current draft once without sending a new draft", async () => {
+        const onCompleted = vi.fn();
+        mount({ nativePicture: true, platformSync: [{platform: "wechat_mp", kind: "draft", externalId: "media1"}] }, {onCompleted});
+        const url = "https://mp.weixin.qq.com/s/abc";
+        const field = screen.getByLabelText("articleSync.wechatPublishedLink");
+        fireEvent.change(field, {target: {value: url}});
+        fireEvent.click(screen.getByRole("button", {name: "articleSync.saveLink"}));
+        fireEvent.submit(field.form);
+        await waitFor(() => expect(onCompleted).toHaveBeenCalledOnce());
+        expect(blogService.updateBlog).toHaveBeenCalledOnce();
+        expect(blogService.updateBlog).toHaveBeenCalledWith(17, {wechatPublishedUrl: url, wechatExternalId: "media1"}, {_silent: true});
+        expect(blogService.syncToWechatMp).not.toHaveBeenCalled();
+    });
     it("waits for explicit confirmation and disables platforms already synced", async () => {
         mount({ csdnSynced: true });
         expect(screen.getByRole("checkbox", { name: /CSDN/ })).toBeDisabled();
@@ -55,7 +69,7 @@ describe("platform sync selection", () => {
         fireEvent.click(screen.getByRole("checkbox", { name: /CSDN/ }));
         const confirm = screen.getByRole("button", { name: "articleSync.confirm" });
         fireEvent.click(confirm); fireEvent.click(confirm);
-        fireEvent.click(screen.getByRole("button", { name: "common.close", exact: true }));
+        fireEvent.click(screen.getByRole("button", { name: "common.aria.close", exact: true }));
         expect(onClose).not.toHaveBeenCalled();
         expect(blogService.syncToCsdn).toHaveBeenCalledTimes(1);
         await act(async () => finish({}));
@@ -150,6 +164,20 @@ describe("platform sync selection", () => {
         expect(
             screen.getByText("articleSync.resyncPublishedUnsupported"),
         ).toBeInTheDocument();
+    });
+
+    it.each([
+        { postType: "picture", nativePicture: true, wechatMpStatus: "FAILED" },
+        { postType: "picture", nativePicture: false },
+        { content: "<!-- post_type: picture -->\n\n![](https://media.test/a.png)" },
+    ])("keeps picture posts in the draft box even on a verified auto-publish account %j", async (post) => {
+        const { wechatMpService } = await import("@features/platformIntegrations");
+        wechatMpService.getConfig.mockResolvedValueOnce({ accountType: "verified", publishAction: "freepublish" });
+        mount(post);
+        await waitFor(() => expect(screen.queryByText("articleSync.wechatPublishUnsupported")).toBeNull());
+        fireEvent.click(screen.getByRole("checkbox", { name: /wechat_mp/ }));
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() => expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, "draft", { _silent: true }, false));
     });
 
     it("lets a verified WeChat account publish directly", async () => {

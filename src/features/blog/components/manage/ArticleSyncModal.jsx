@@ -10,6 +10,9 @@ import {
     LogIn,
     RefreshCw,
 } from "lucide-react";
+import { isRequestCancelled } from "@api";
+import { useToast } from "@shared/hooks/useToast";
+import { formInputCls } from "@shared/ui/forms/formStyles";
 import Modal from "@shared/ui/overlays/Modal";
 import Button from "@shared/ui/primitives/Button";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
@@ -80,7 +83,7 @@ const PlatformLogo = ({ src, label }) => (
     </span>
 );
 
-const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
+const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted, onWechatReceipt }) => {
     const { t } = useTranslation();
     const [selected, setSelected] = useState([]);
     const [completed, setCompleted] = useState(() =>
@@ -127,6 +130,37 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     });
     const [localAuthMap, setLocalAuthMap] = useState({});
     const syncingRef = useRef(false);
+    const toast = useToast();
+    const [savingLink, setSavingLink] = useState(false);
+    const [wechatRecord, setWechatRecord] = useState(() =>
+        post?.platformSync?.find((item) => item.platform === "wechat_mp"),
+    );
+    const [publishedUrl, setPublishedUrl] = useState(() =>
+        wechatRecord?.kind === "published" ? wechatRecord.url || "" : "",
+    );
+    const saveLink = async (event) => {
+        event.preventDefault();
+        if (syncingRef.current || !publishedUrl.trim() || !wechatRecord?.externalId) return;
+        syncingRef.current = true;
+        setSavingLink(true);
+        try {
+            await blogService.updateBlog(post.id, {
+                wechatPublishedUrl: publishedUrl.trim(),
+                wechatExternalId: wechatRecord.externalId,
+            }, { _silent: true });
+            setSyncedDelivery((current) => ({ ...current, wechat_mp: "published" }));
+            setSelected((current) => current.filter((id) => id !== "wechat_mp"));
+            onWechatReceipt?.({ ...wechatRecord, platform: "wechat_mp", url: publishedUrl.trim(), kind: "published" });
+            toast.success(t("articleSync.linkSaved"));
+            await onCompleted?.();
+            onClose();
+        } catch (error) {
+            if (!isRequestCancelled(error)) toast.error(error?.response?.data?.message || t("articleSync.linkFailed"));
+        } finally {
+            syncingRef.current = false;
+            setSavingLink(false);
+        }
+    };
     const abortControllerRef = useRef(null);
 
     const cancelSync = useCallback(() => {
@@ -297,7 +331,8 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                 if (cloudPlatform) {
                     // 已同步的草稿走覆盖：形态锁定为账本里记的那一态，避免把已发布文章改回草稿。
                     const resync = isSynced(id) && canResync(id);
-                    const delivery = resync ? syncedKind(id) : cloudDelivery[id];
+                    const delivery = id === "wechat_mp" && isPicturePost
+                        ? "draft" : resync ? syncedKind(id) : cloudDelivery[id];
                     if (
                         cloudPlatform.publishNeedsVerified &&
                         delivery === "published" &&
@@ -319,6 +354,13 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                             resync,
                         );
                         setCompleted((current) => ({ ...current, [id]: true }));
+                        if (id === "wechat_mp") {
+                            setWechatRecord(res);
+                            if (res?.externalId) onWechatReceipt?.({
+                                ...res, platform: "wechat_mp", kind: res.delivery || delivery,
+                            });
+                            setPublishedUrl(res?.delivery === "published" ? res.url || "" : "");
+                        }
                         setSyncedDelivery((current) => ({
                             ...current,
                             [id]:
@@ -442,6 +484,8 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
         }
     };
 
+    const isPicturePost = post?.postType === "picture" ||
+        (!post?.postType && /<!--\s*post[_-]?type\s*:\s*(?:picture|newspic|gallery)\s*-->/i.test(post?.content || ""));
     return (
         <Modal
             isOpen
@@ -467,7 +511,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                     <Button
                         variant="ink"
                         loading={busy}
-                        disabled={!pending.length}
+                        disabled={savingLink || !pending.length}
                         onClick={confirm}
                     >
                         {t("articleSync.confirm")}
@@ -485,6 +529,26 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                 {t("articleSync.dualTrackHint")}
             </div>
 
+            {wechatRecord?.externalId && (
+                <form onSubmit={saveLink} className="mt-4 flex flex-wrap items-end gap-2">
+                    <label className="min-w-0 flex-1 basis-56 text-caption font-medium text-ink">
+                        {t("articleSync.wechatPublishedLink")}
+                        <input
+                            type="url"
+                            required
+                            maxLength={2048}
+                            disabled={busy || savingLink}
+                            value={publishedUrl}
+                            onChange={(event) => setPublishedUrl(event.target.value)}
+                            className={formInputCls}
+                            placeholder="https://mp.weixin.qq.com/s/…"
+                        />
+                    </label>
+                    <Button type="submit" loading={savingLink} disabled={busy || !publishedUrl.trim()}>
+                        {t("articleSync.saveLink")}
+                    </Button>
+                </form>
+            )}
             <div className="mt-4 space-y-5">
                 {/* Track 1: Low-risk Cloud Delivery */}
                 <div className="space-y-2.5">
@@ -552,7 +616,9 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                             </div>
                                             {subtitleKey ? (
                                                 <div className="truncate text-micro text-ink-muted">
-                                                    {t(subtitleKey)}
+                                                    {id === "wechat_mp" && isPicturePost
+                                                        ? t("articleSync.wechatMpPictureSubtitle")
+                                                        : t(subtitleKey)}
                                                 </div>
                                             ) : null}
                                         </div>
@@ -591,7 +657,9 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                             </span>
                                             <span className="text-micro text-ink-faint">
                                                 {t(
-                                                    "articleSync.resyncOverwriteHint",
+                                                    id === "wechat_mp" && isPicturePost
+                                                        ? "articleSync.pictureResync"
+                                                        : "articleSync.resyncOverwriteHint",
                                                     "勾选后覆盖平台上现有的草稿",
                                                 )}
                                             </span>
@@ -615,7 +683,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                                 size="sm"
                                                 layoutId={`cloud-sync-delivery-${id}`}
                                                 ariaLabel={t("articleSync.deliveryLabel")}
-                                                value={cloudDelivery[id]}
+                                                value={id === "wechat_mp" && isPicturePost ? "draft" : cloudDelivery[id]}
                                                 onChange={(next) =>
                                                     setCloudDelivery(
                                                         (current) => ({
@@ -641,6 +709,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                                             "articleSync.localModePublish",
                                                         ),
                                                         disabled:
+                                                            (id === "wechat_mp" && isPicturePost) ||
                                                             (publishNeedsVerified &&
                                                                 !wechatVerified) ||
                                                             busy,

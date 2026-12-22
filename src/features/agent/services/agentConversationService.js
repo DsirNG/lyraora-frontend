@@ -14,6 +14,11 @@ import {
 const BASE = "/api/agent/conversations";
 
 export const agentConversationService = {
+    exportModel: (model, format, signal) =>
+        post("/api/agent/models/export", { model, format }, {
+            responseType: "arraybuffer", signal, timeout: 30000, dedupe: false,
+            _silent: true, _skipRetry: true,
+        }),
     /** 读取后端运行时控制的智能体功能开关（如对话显示开关）。 */
     getConfig: (config) =>
         get("/api/agent/config", undefined, {

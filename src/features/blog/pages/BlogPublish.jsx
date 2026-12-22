@@ -1,6 +1,19 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import {
+    CloudUpload,
+    Columns2,
+    Edit3,
+    Eye,
+    Save,
+    Send,
+    SlidersHorizontal,
+    X,
+} from "lucide-react";
+import Button from "@shared/ui/primitives/Button";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import PublishHeader from "../components/PublishHeader";
 import PublishSettings from "../components/PublishSettings";
 import PublishEditor from "../components/PublishEditor";
@@ -16,10 +29,16 @@ import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 /**
  * 博客发布 / 编辑页面：空间化沉浸式写作工作室（支持专注编辑 / 双栏对照 / 阅读预览）
  */
-const BlogPublish = () => {
+const BlogPublish = ({
+    islandExpanded = false,
+    onToggleIslandExpanded,
+    filterSlotEl = null,
+    actionSlotEl = null,
+}) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const toast = useToast();
+    const hasIslandShell = Boolean(onToggleIslandExpanded && actionSlotEl);
     const [searchParams] = useSearchParams();
     const editId = searchParams.get("id");
     const isEditMode = Boolean(editId);
@@ -38,14 +57,13 @@ const BlogPublish = () => {
         formData,
         setField,
         resetFromPost,
-        setDefaultCategory,
         draftStatus,
         isDraftStatusVisible,
         consumeDraft,
     } = usePublishForm({ isEditMode });
 
     const onDataReady = useCallback(
-        ({ post, formattedOptions, error }) => {
+        ({ post, error }) => {
             if (error) {
                 if (isEditMode) {
                     toast.error(error.message || t("blog.articleNotFound"));
@@ -55,12 +73,16 @@ const BlogPublish = () => {
             }
             if (post) {
                 resetFromPost(post);
-                setDefaultCategory(formattedOptions?.[0]?.value);
-            } else if (formattedOptions?.length > 0) {
-                setDefaultCategory(formattedOptions[0].value);
+                setSyncedFlags({
+                    postType: post.postType,
+                    platformSync: post.platformSync || [],
+                    wechatMpSynced: post.wechatMpSynced,
+                    juejinSynced: post.juejinSynced,
+                    csdnSynced: post.csdnSynced,
+                });
             }
         },
-        [isEditMode, toast, navigate, t, resetFromPost, setDefaultCategory],
+        [isEditMode, toast, navigate, t, resetFromPost],
     );
 
     const { pageLoading, categories, availableTags } = usePublishData({
@@ -70,6 +92,7 @@ const BlogPublish = () => {
     });
 
     const { loading, handlePublish, handleSaveDraft } = usePublishSubmit({
+        onMissingCategory: () => setIsSettingsOpen(true),
         formData,
         isEditMode,
         editId,
@@ -121,37 +144,141 @@ const BlogPublish = () => {
         leavePage();
     };
 
+    const handleEditorModeChange = useCallback((nextMode) => {
+        setEditorMode(nextMode);
+        if (nextMode !== "preview") {
+            setTimeout(() => editorRef.current?.focus(), 10);
+        }
+    }, []);
+
     if (pageLoading) {
         return <PageSkeleton variant="editor" text={t("blog.loading")} />;
     }
 
+    const modeItems = [
+        {
+            value: "write",
+            icon: Edit3,
+            label: t("blog.edit", "编辑"),
+        },
+        ...(!isMobile
+            ? [
+                  {
+                      value: "split",
+                      icon: Columns2,
+                      label: t("blog.splitMode", "分栏"),
+                  },
+              ]
+            : []),
+        {
+            value: "preview",
+            icon: Eye,
+            label: t("blog.preview", "预览"),
+        },
+    ];
+
+    const renderIslandFilterControls = () => (
+        <>
+            <SegmentedTabs
+                size="sm"
+                layoutId="creator-publish-mode-island"
+                value={editorMode}
+                onChange={handleEditorModeChange}
+                items={modeItems}
+                className="!border-0 !bg-transparent !p-0"
+            />
+            <button
+                type="button"
+                onClick={() => onToggleIslandExpanded(false)}
+                aria-label={t("common.close")}
+                title={t("common.close")}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            >
+                <X className="h-3.5 w-3.5" />
+            </button>
+        </>
+    );
+
+    const renderIslandHeaderActions = () => (
+        <>
+            {isEditMode && editId ? (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    icon={CloudUpload}
+                    onClick={() => setSyncModalOpen(true)}
+                    disabled={loading}
+                    title={t("articleSync.multiPlatformSync")}
+                    aria-label={t("articleSync.multiPlatformSync")}
+                    className="h-8 w-8 shrink-0 rounded-full p-0"
+                />
+            ) : null}
+            <Button
+                variant="outline"
+                size="sm"
+                icon={Save}
+                onClick={handleSaveDraft}
+                disabled={loading}
+                title={t("contentLibrary.saveToLibrary")}
+                aria-label={t("contentLibrary.saveToLibrary")}
+                className="h-8 w-8 shrink-0 rounded-full p-0"
+            />
+            <Button
+                variant="outline"
+                size="sm"
+                icon={SlidersHorizontal}
+                onClick={toggleSettings}
+                aria-pressed={isSettingsOpen}
+                aria-label={t("blog.publishSettings", "Document Settings")}
+                title={t("blog.publishSettings", "Document Settings")}
+                className={`h-8 w-8 shrink-0 rounded-full p-0 ${
+                    isSettingsOpen ? "border-border-strong bg-surface-muted text-ink" : ""
+                }`}
+            />
+            <Button
+                variant="ink"
+                size="sm"
+                icon={Send}
+                loading={loading}
+                onClick={handlePublish}
+                className="h-8 shrink-0 rounded-full px-3.5 font-medium"
+            >
+                {loading ? t("blog.publishing") : t("blog.publishNow")}
+            </Button>
+        </>
+    );
+
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas font-sans">
-            <PublishHeader
-                t={t}
-                isEditMode={isEditMode}
-                isMobile={isMobile}
-                editorMode={editorMode}
-                onEditorModeChange={(nextMode) => {
-                    setEditorMode(nextMode);
-                    if (nextMode !== "preview") {
-                        setTimeout(() => editorRef.current?.focus(), 10);
+            {hasIslandShell && actionSlotEl
+                ? createPortal(renderIslandHeaderActions(), actionSlotEl)
+                : null}
+            {hasIslandShell && islandExpanded && filterSlotEl
+                ? createPortal(renderIslandFilterControls(), filterSlotEl)
+                : null}
+
+            <div className={hasIslandShell ? "md:hidden" : ""}>
+                <PublishHeader
+                    t={t}
+                    isEditMode={isEditMode}
+                    isMobile={isMobile}
+                    editorMode={editorMode}
+                    onEditorModeChange={handleEditorModeChange}
+                    loading={loading}
+                    isSettingsOpen={isSettingsOpen}
+                    draftStatus={draftStatus}
+                    showDraftStatus={isDraftStatusVisible && !isEditMode}
+                    onBack={handleBack}
+                    onSaveDraft={handleSaveDraft}
+                    onOpenSync={
+                        isEditMode && editId
+                            ? () => setSyncModalOpen(true)
+                            : undefined
                     }
-                }}
-                loading={loading}
-                isSettingsOpen={isSettingsOpen}
-                draftStatus={draftStatus}
-                showDraftStatus={isDraftStatusVisible && !isEditMode}
-                onBack={handleBack}
-                onSaveDraft={handleSaveDraft}
-                onOpenSync={
-                    isEditMode && editId
-                        ? () => setSyncModalOpen(true)
-                        : undefined
-                }
-                onToggleSettings={toggleSettings}
-                onPublish={handlePublish}
-            />
+                    onToggleSettings={toggleSettings}
+                    onPublish={handlePublish}
+                />
+            </div>
 
             <div className="relative min-h-0 flex-1 overflow-hidden">
                 <main className="h-full min-w-0 overflow-hidden">
@@ -179,6 +306,7 @@ const BlogPublish = () => {
                     categories={categories}
                     availableTags={availableTags}
                     values={formData}
+                    content={formData.content}
                     onChange={markDirty}
                     onToggleSettings={toggleSettings}
                 />
@@ -205,6 +333,13 @@ const BlogPublish = () => {
                         ...syncedFlags,
                     }}
                     onClose={() => setSyncModalOpen(false)}
+                    onWechatReceipt={(receipt) => setSyncedFlags((prev) => ({
+                        ...prev,
+                        platformSync: [
+                            ...(prev.platformSync || []).filter((item) => item.platform !== "wechat_mp"),
+                            receipt,
+                        ],
+                    }))}
                     onSynced={(platformId) =>
                         setSyncedFlags((prev) => ({
                             ...prev,

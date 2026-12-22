@@ -575,7 +575,7 @@ describe("ArtifactCard", () => {
                 name: "blog.agentChat.artifactDownloadFile:合同_签定日期2026年09月30日.pdf",
             }),
         );
-        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(144));
+        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(144, { timeout: 120000, _skipRetry: true }));
         await waitFor(() =>
             expect(clicks).toEqual([
                 {
@@ -648,7 +648,7 @@ describe("ArtifactCard", () => {
                 name: "blog.agentChat.artifactDownloadFile:数学练习_已去除答案.png",
             }),
         );
-        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(178));
+        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(178, { timeout: 120000, _skipRetry: true }));
     });
 
     it("previews attachmentId-backed PDF and PNG tabs inside AgentArtifactPreviewPanel instead of blank code lines", async () => {

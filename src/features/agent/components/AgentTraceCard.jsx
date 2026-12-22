@@ -125,7 +125,7 @@ export const AgentTraceCard = ({ trace }) => {
     const presentation =
         presentationTools.has(trace.tool) ||
         presentationSupportTools.has(trace.tool);
-    const tool = presentation
+    const tool = trace.tool === "generate_3d_model" ? "LyraForm 3D" : presentation
         ? t(`presentation.tools.${trace.tool}`)
         : web
           ? t(

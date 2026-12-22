@@ -116,6 +116,11 @@ beforeEach(() => {
     });
 });
 
+async function selectFilter(index, name) {
+    fireEvent.click(screen.getAllByRole("combobox")[index]);
+    fireEvent.click(await screen.findByRole("option", { name }));
+}
+
 describe("article library", () => {
     it("loads persisted articles and resets pagination when filtering drafts", async () => {
         mount();
@@ -127,11 +132,7 @@ describe("article library", () => {
                 expect.anything(),
             ),
         );
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "profile.blogManage.status.draft",
-            }),
-        );
+        await selectFilter(1, "profile.blogManage.status.draft");
         await waitFor(() =>
             expect(blogService.getMyBlogs).toHaveBeenLastCalledWith(
                 expect.objectContaining({ status: 0, page: 1 }),
@@ -150,7 +151,7 @@ describe("article library", () => {
     it("switches to a platform account and marks the articles synced from this site", async () => {
         mount();
         await screen.findByText("Saved article");
-        fireEvent.click(screen.getByRole("button", { name: "CSDN" }));
+        await selectFilter(0, "CSDN");
         await screen.findByText("Platform only");
         expect(blogService.getPlatformArticles).toHaveBeenCalledWith({
             platform: "csdn",
@@ -174,7 +175,7 @@ describe("article library", () => {
     it("deletes a platform-only article straight from the console", async () => {
         mount();
         await screen.findByText("Saved article");
-        fireEvent.click(screen.getByRole("button", { name: "CSDN" }));
+        await selectFilter(0, "CSDN");
         await screen.findByText("Platform only");
         fireEvent.click(screen.getByText("delete-on-platform"));
         fireEvent.click(
@@ -198,11 +199,7 @@ describe("article library", () => {
     it("opens the WeChat source on the draft box and disables published for an unverified account", async () => {
         mount();
         await screen.findByText("Saved article");
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "profile.platformConnections.platforms.wechat_mp",
-            }),
-        );
+        await selectFilter(0, "profile.platformConnections.platforms.wechat_mp");
         await waitFor(() =>
             expect(blogService.getPlatformArticles).toHaveBeenCalledWith({
                 platform: "wechat_mp",
@@ -229,7 +226,7 @@ describe("article library", () => {
         });
         mount();
         await screen.findByText("Saved article");
-        fireEvent.click(screen.getByRole("button", { name: "profile.platformConnections.platforms.wechat_mp" }));
+        await selectFilter(0, "profile.platformConnections.platforms.wechat_mp");
         await screen.findByText("Long read");
         fireEvent.click(screen.getByRole("button", { name: "articleSync.pictureType" }));
         await screen.findByText("Episode two");

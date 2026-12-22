@@ -6,6 +6,7 @@ import {
     Eye,
     FilePenLine,
     FileText,
+    Images,
     Send,
     Trash2,
     Undo,
@@ -102,6 +103,29 @@ const kindLabel = (kind, t) =>
           ? t("articleSync.kindPublished", "已发布")
           : null;
 
+const renderFormatBadge = (post, t) => {
+    const isPicture = post.postType === "picture";
+    const imageCount = Array.isArray(post.images) ? post.images.length : 0;
+    if (isPicture) {
+        return (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-micro font-medium text-brand-fg">
+                <Images className="h-3 w-3" aria-hidden="true" />
+                <span>
+                    {imageCount > 0
+                        ? t("articleSync.managedPictureCount", { count: imageCount })
+                        : t("blog.postTypePicture", "贴图")}
+                </span>
+            </span>
+        );
+    }
+    return (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
+            <FileText className="h-3 w-3 opacity-70" aria-hidden="true" />
+            <span>{t("blog.postTypeArticle", "文章")}</span>
+        </span>
+    );
+};
+
 const renderPlatformBadges = (post, t, onUnsync) => {
     const localSynced = getLocalSyncedPlatforms(post.id);
     const wechatSynced = Boolean(post.wechatMpSynced || post.wechat_mpSynced);
@@ -113,9 +137,16 @@ const renderPlatformBadges = (post, t, onUnsync) => {
         post.juejinSynced ? "juejin" : null,
         wechatSynced ? "wechat_mp" : null,
     ].filter((platform) => platform && !known.has(platform));
-    const hasAny = synced.length > 0 || legacyOnly.length > 0 || localSynced.length > 0;
+    const waiting = post.wechatMpStatus === "PENDING";
+    const failed = post.wechatMpStatus === "FAILED";
+    const hasAny = waiting || failed || synced.length > 0 || legacyOnly.length > 0 || localSynced.length > 0;
     return (
         <div className="flex flex-wrap gap-1.5">
+            {(waiting || failed) && (
+                <span className={failed ? "text-micro text-danger-fg" : "text-micro text-ink-muted"}>
+                    {t(waiting ? "articleSync.wechatPending" : "articleSync.wechatFailed")}
+                </span>
+            )}
             {synced.map((item) => {
                 const kind = kindLabel(item.kind, t);
                 const label = platformLabel(item.platform, t);
@@ -350,6 +381,7 @@ const BlogManageTable = ({
                                                 </p>
                                                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
                                                     <div className="flex flex-wrap items-center gap-1.5">
+                                                        {renderFormatBadge(post, t)}
                                                         {published ? (
                                                             <span className="inline-flex rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
                                                                 {t(
@@ -427,12 +459,15 @@ const BlogManageTable = ({
                                 variant="thumb"
                             />
                             <div className="min-w-0 flex-1">
-                                <div className="truncate text-body font-medium text-ink">
-                                    {post.title ||
-                                        t(
-                                            "profile.blogManage.untitled",
-                                            "未命名",
-                                        )}
+                                <div className="flex items-center gap-1.5">
+                                    {renderFormatBadge(post, t)}
+                                    <span className="truncate text-body font-medium text-ink">
+                                        {post.title ||
+                                            t(
+                                                "profile.blogManage.untitled",
+                                                "未命名",
+                                            )}
+                                    </span>
                                 </div>
                                 <div className="mt-0.5 line-clamp-1 text-micro text-ink-faint">
                                     {post.summary || post.categoryName || "—"}

@@ -111,7 +111,7 @@ const WorkspaceAccountMenu = ({
 
     const avatar = (
         <span
-            className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-muted font-semibold uppercase text-ink ring-1 ring-border ${compact ? "h-8 w-8 text-xs" : "h-8 w-8 text-caption"}`}
+            className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-muted font-semibold uppercase text-ink ring-1 ring-border ${compact ? "h-7 w-7 text-[11px]" : "h-6 w-6 text-[10px]"}`}
         >
             {avatarText}
             {userInfo?.avatar ? (

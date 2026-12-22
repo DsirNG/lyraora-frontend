@@ -666,22 +666,50 @@ const WorkspaceAgentChatContent = () => {
                     .slice(0, index)
                     .findLast((message) => message.role === "user");
             if (!question?.content) return;
-            if (
-                retry &&
-                input === retry.content &&
-                attachments.length === retry.attachments.length &&
-                attachments.every(
-                    (file, i) => file.url === retry.attachments[i].url,
-                )
-            ) {
-                void submitText(input, attachments);
-            } else {
-                void sendMessage(question.content, {
-                    attachments: question.attachments || [],
-                });
+            // Only an unaccepted submission needs a new user message.
+            if (retry) {
+                if (
+                    input === retry.content &&
+                    attachments.length === retry.attachments.length &&
+                    attachments.every(
+                        (file, i) => file.url === retry.attachments[i].url,
+                    )
+                ) {
+                    void submitText(input, attachments);
+                } else {
+                    void sendMessage(retry.content, {
+                        attachments: retry.attachments,
+                    });
+                }
+                return;
             }
+            const version = conversation?.runVersion;
+            const messageId = Number(question.id);
+            if (
+                !Number.isSafeInteger(version) ||
+                !Number.isSafeInteger(messageId) ||
+                messageId <= 0 ||
+                !Number.isSafeInteger(question.runVersion)
+            ) {
+                toast.error(t("blog.agentChat.editStale"));
+                return;
+            }
+            // Replacing an older turn also removes its descendants.
+            if (question !== visibleMessages.findLast((m) => m.role === "user")) {
+                handleEditMessage(question.id, question.content);
+                setConfirmEdit(true);
+                return;
+            }
+            void sendMessage(question.content, {
+                edit: { messageId, version, anchorVersion: question.runVersion },
+                attachments: question.attachments || [],
+            });
         },
         [
+            conversation?.runVersion,
+            handleEditMessage,
+            t,
+            toast,
             locked,
             visibleMessages,
             failedSubmission,
@@ -1072,6 +1100,8 @@ const WorkspaceAgentChatContent = () => {
                                 onToggleDeepThinking={() =>
                                     setDeepThinking((current) => !current)
                                 }
+                                approvalMode={approvalMode}
+                                onChangeApprovalMode={handleChangeApprovalMode}
                                 plugins={plugins}
                                 onPluginPreview={setPreviewPlugin}
                             />

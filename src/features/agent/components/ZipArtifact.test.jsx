@@ -4,7 +4,6 @@ import {
     screen,
     fireEvent,
     within,
-    waitFor,
 } from "@testing-library/react";
 import {
     AgentImagePreviewProvider,
@@ -13,6 +12,7 @@ import {
 import { ArtifactMessage } from "./AgentMessageParts";
 import { agentConversationService } from "../services/agentConversationService";
 import { zipReader } from "../services/zipReader";
+vi.mock("@shared/hooks/useToast", () => ({ useToast: () => ({ error: vi.fn() }) }));
 vi.mock("../services/zipReader", () => ({ zipReader: vi.fn() }));
 vi.mock("../services/agentConversationService", () => ({
     agentConversationService: { readAttachment: vi.fn() },
@@ -68,4 +68,34 @@ it("opens a historical attachment once and downloads the unchanged original from
     expect(reader.close).toHaveBeenCalled();
     click.mockRestore();
     vi.unstubAllGlobals();
+});
+
+it("opens the model bundle via owned attachment and offers model, viewer and contact sheet", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const reader = {
+        index: vi.fn().mockResolvedValue([
+            { path: "model.glb", type: "application/octet-stream", size: 120 },
+            { path: "preview.jpg", type: "image/jpeg", size: 3 },
+        ]),
+        read: vi.fn().mockResolvedValue(new Blob(["jpg"], { type: "image/jpeg" })),
+        close: vi.fn(),
+    };
+    zipReader.mockReturnValue(reader);
+    agentConversationService.readAttachment.mockResolvedValue(new ArrayBuffer(20));
+    const message = { content: JSON.stringify({
+        kind: "document", files: [{ attachmentId: 195, path: "model.lyraform.zip" }],
+    }) };
+    const view = render(<AgentImagePreviewProvider>
+        <ArtifactMessage message={message} />
+    </AgentImagePreviewProvider>);
+    try {
+        await screen.findByText("blog.agentChat.model3d.openDetail");
+        expect(screen.getByText("blog.agentChat.model3d.getGlb")).toBeTruthy();
+        expect(screen.getByText("blog.agentChat.model3d.getViews")).toBeTruthy();
+        expect(screen.getByText("blog.agentChat.model3d.offline")).toBeTruthy();
+        expect(reader.read).not.toHaveBeenCalledWith("model.glb", expect.anything());
+    } finally {
+        view.unmount();
+        vi.unstubAllGlobals();
+    }
 });

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Globe, Smartphone } from "lucide-react";
+import { AlertTriangle, Globe, Images, Smartphone } from "lucide-react";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import remarkSafeInlineHtml from "./remarkSafeInlineHtml";
 import {
@@ -39,6 +39,11 @@ export function PreviewStyleSwitch({
             value: "wechat",
             icon: Smartphone,
             label: t("blog.wechatPreview.wechatStyle"),
+        },
+        {
+            value: "picture",
+            icon: Images,
+            label: t("blog.wechatPreview.pictureStyle"),
         },
     ];
 
