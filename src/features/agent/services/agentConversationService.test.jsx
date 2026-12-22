@@ -58,3 +58,11 @@ it("ignores obsolete billing consent flags",()=>{
         expect(config).not.toHaveProperty("allowPaidEdit");
     }
 });
+
+it("sends explicit tool and capability choices alongside ordinary turn content", () => {
+    const text = "@generate_3d_model @pack_image test";
+    service.sendMessageStream(7, text, [], vi.fn());
+    expect(postStream).toHaveBeenCalledWith("/api/agent/conversations/7/messages/stream",
+        expect.objectContaining({ content: text, requestedTools: ["generate_3d_model"], requestedCapabilities: ["image"] }),
+        expect.anything());
+});

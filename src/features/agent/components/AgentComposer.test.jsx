@@ -275,3 +275,19 @@ it("selects detailed modeling without submitting or losing the request", () => {
     expect(onInputChange).toHaveBeenCalledWith("blog.agentChat.model3d.finePrompt你好");
     expect(onSubmit).not.toHaveBeenCalled();
 });
+
+it("finds runtime tools in the existing mention picker and inserts the stable identifier", async () => {
+    const { agentPluginService } = await import("../services/agentPluginService");
+    const catalog = vi.spyOn(agentPluginService, "listRuntimeTools").mockResolvedValue([
+        { name: "generate_3d_model", category: "modeling", brief: "3D" },
+    ]);
+    const onInputChange = vi.fn();
+    try {
+        renderComposer({ input: "@generate", onInputChange, t: key => key });
+        const option = await screen.findByRole("option", { name: /generate_3d_model/ });
+        fireEvent.click(option);
+        expect(onInputChange).toHaveBeenCalledWith("@generate_3d_model ");
+    } finally {
+        catalog.mockRestore();
+    }
+});

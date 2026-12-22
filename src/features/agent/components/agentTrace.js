@@ -27,6 +27,7 @@ export const ARTIFACT_TOOLS = new Set([
     "generate_3d_model",
     "generate_document",
     "convert_document",
+    "export_presentation_pdf",
 ]);
 
 /** 轨迹状态：running 执行中、done 成功、error 失败、cancelled 用户停止、interrupted 运行已收口但没有结果。 */

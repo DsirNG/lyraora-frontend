@@ -125,7 +125,14 @@ export const AgentTraceCard = ({ trace }) => {
     const presentation =
         presentationTools.has(trace.tool) ||
         presentationSupportTools.has(trace.tool);
-    const tool = trace.tool === "generate_3d_model" ? "LyraForm 3D" : presentation
+    const runtimeLabel = {
+        load_tools: t("agentRuntime.loading"),
+        search_tools: t("agentRuntime.searching"),
+        export_presentation_pdf: t("agentRuntime.exportPdf"),
+    };
+    const tool = Object.hasOwn(runtimeLabel, trace.tool)
+        ? runtimeLabel[trace.tool]
+        : trace.tool === "generate_3d_model" ? "LyraForm 3D" : presentation
         ? t(`presentation.tools.${trace.tool}`)
         : web
           ? t(

@@ -1,3 +1,4 @@
+import { agentPluginService } from "../services/agentPluginService";
 import FileArtifactIcon from "./FileArtifactIcon";
 import ApprovalModeMenu from "./ApprovalModeMenu";
 import PluginIcon from "./PluginIcon";
@@ -276,12 +277,39 @@ const AgentComposer = ({
         };
     }, [alwaysExpanded, input, multiline, textareaRef]);
 
+    const mentionList = useRef(null);
+    const [runtimeTools, setRuntimeTools] = useState([]);
+    const wantsCatalog = mentionTriggered || addMenuOpen || /(?:^|\s)@/.test(input);
+    useEffect(() => {
+        if (!wantsCatalog) return undefined;
+        let active = true;
+        agentPluginService.listRuntimeTools().then((items) => {
+            if (active && Array.isArray(items)) setRuntimeTools(items);
+        }).catch(() => {
+            if (active) setRuntimeTools([]);
+        });
+        return () => { active = false; };
+    }, [wantsCatalog]);
+
     const orderedPlugins = useMemo(() => {
         const rank = new Map(recentPluginIds.map((id, index) => [id, index]));
-        return [...plugins].sort(
+        const packs = [...new Set(runtimeTools.map(item => item.category))].map(category => ({
+            id: "pack-" + category,
+            key: "pack_" + category,
+            name: "pack_" + category,
+            description: t("agentRuntime.pack", { category }),
+        }));
+        const tools = runtimeTools.map(item => ({
+            id: "tool-" + item.name,
+            key: item.name,
+            name: item.name,
+            description: item.name === "generate_3d_model"
+                ? t("agentRuntime.modeling") : item.brief,
+        }));
+        return [...plugins, ...packs, ...tools].sort(
             (a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999),
         );
-    }, [plugins, recentPluginIds]);
+    }, [plugins, recentPluginIds, runtimeTools, t]);
 
     const activeMention = useMemo(
         () => extractActiveMentionQuery(input, caretPos ?? input.length),
@@ -312,6 +340,10 @@ const AgentComposer = ({
                   : [],
         [activeMention, mentionTriggered, orderedPlugins],
     );
+
+    useEffect(() => {
+        mentionList.current?.children[mentionIndex]?.scrollIntoView?.({ block: "nearest" });
+    }, [mentionIndex]);
 
     const mentionMenuOpen =
         (Boolean(activeMention) || mentionTriggered) &&
@@ -638,7 +670,7 @@ const AgentComposer = ({
                                 ) : null}
                                 <div className="mt-1.5 border-t border-border-subtle pt-1.5">
                                     <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
-                                        {t("workspace.menu.plugins", "插件")}
+                                        {t("agentRuntime.menu")}
                                     </div>
                                     {orderedPlugins.length ? (
                                         orderedPlugins.map((plugin) => (
@@ -689,8 +721,9 @@ const AgentComposer = ({
 
                         {mentionMenuOpen ? (
                             <div
+                                ref={mentionList}
                                 role="listbox"
-                                className="absolute bottom-full left-0 right-0 z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
+                                className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-[45vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
                             >
                                 {mentionCandidates.length ? (
                                     mentionCandidates.map((plugin, index) => {

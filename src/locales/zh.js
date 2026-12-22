@@ -4,6 +4,7 @@
  */
 
 export default {
+    agentRuntime: { loading: "加载工具", searching: "查找工具", exportPdf: "导出演示文稿 PDF", menu: "工具与插件", pack: "能力包 · {{category}}", modeling: "3D建模" },
     gallery: {
         wechatPreview: "公众号贴图预览 · {{count}} 张",
         stack: "叠放",

@@ -11,6 +11,8 @@ import {
     writeCachedBinary,
 } from "./agentMediaCache";
 
+import { runtimeMentions } from "../utils/runtimeMentions";
+
 const BASE = "/api/agent/conversations";
 
 export const agentConversationService = {
@@ -133,6 +135,7 @@ export const agentConversationService = {
                 content,
                 attachments,
                 deepThinking,
+                ...runtimeMentions(content),
                 ...(edit ? { edit } : {}),
                 ...(clientTurnId ? { clientTurnId } : {}),
                 locale: (

@@ -4,6 +4,7 @@
  */
 
 export default {
+    agentRuntime: { loading: "Load tools", searching: "Find tools", exportPdf: "Export presentation PDF", menu: "Tools and plugins", pack: "Tool group · {{category}}", modeling: "3D modeling" },
     gallery: {
         wechatPreview: "WeChat picture preview · {{count}} images",
         stack: "Stack",

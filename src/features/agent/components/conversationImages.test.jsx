@@ -75,8 +75,10 @@ it("opens at a global offset, crosses turns, and keeps selection when another im
             <View />
         </ToastProvider>,
     );
-    fireEvent.click(screen.getByText("1 / 2"));
-    fireEvent.click(screen.getByText("1"));
+    expect(screen.getByAltText("photo-2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Show all images|显示全部图片|查看全部图片/ }));
+    expect(screen.getByRole("button", { name: /^(Image 2|第 2 张)$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^(Image 1|第 1 张)$/ }));
     const panel = screen.getByRole("complementary");
     expect(within(panel).getByText("2 / 3")).toBeInTheDocument();
     fireEvent.keyDown(panel, { key: "ArrowLeft" });

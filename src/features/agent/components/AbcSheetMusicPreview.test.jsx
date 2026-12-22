@@ -5,7 +5,8 @@ import AbcSheetMusicPreview from "./AbcSheetMusicPreview";
 import AgentDocumentPreviewPanel from "./AgentDocumentPreviewPanel";
 import { AgentImagePreviewProvider } from "./AgentImagePreview";
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+    ...await importOriginal(),
     useTranslation: () => ({
         t: (key) => key,
     }),

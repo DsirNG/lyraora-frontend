@@ -9,6 +9,7 @@ export const agentPluginService = {
     // The deployed API exposes the user's active Skills at GET /api/agent/skills.
     // /catalog is not present in the published API and returns 404 in production.
     listSkills: () => get(SKILLS, undefined, { _silent: true }),
+    listRuntimeTools: () => get(`${SKILLS}/tools?view=runtime`, undefined, { _silent: true }),
     listSkillTools: () => get(`${SKILLS}/tools`, undefined, { _silent: true }),
     createSkill: (payload) => post(SKILLS, payload),
     archiveSkill: (id) => deleteRequest(`${SKILLS}/${id}`),
