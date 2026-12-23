@@ -28,6 +28,7 @@ const SERVICE_OPTIONS = [
     "platform-integration",
     "content-automation",
     "bloghtml-preview",
+    "sms",
     "gateway",
 ];
 

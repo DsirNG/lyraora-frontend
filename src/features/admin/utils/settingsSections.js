@@ -9,6 +9,7 @@ export const RUNTIME_OWNERS = [
     "content-automation",
     "platform-integration",
     "bloghtml-preview",
+    "sms",
 ];
 
 export const OWNER_CONFIG_SECTIONS = {
@@ -22,6 +23,7 @@ export const OWNER_CONFIG_SECTIONS = {
     "content-automation": ["all", "storage", "mail"],
     "platform-integration": ["all", "runtime", "storage", "mail", "platform", "publishing"],
     "bloghtml-preview": ["all", "runtime", "storage"],
+    sms: ["all", "runtime"],
 };
 
 export function resolveOwnerConfigSection(owner, requestedSection) {
