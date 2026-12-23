@@ -28,7 +28,8 @@ export async function indexZip(bytes) {
         if (
             path !== entry.unsafeOriginalName ||
             path.length > 512 ||
-            /[\\\x00-\x1f]/.test(path)
+            path.includes("\\") ||
+            Array.from(path).some((character) => character.charCodeAt(0) < 32)
         )
             throw Error("path");
         const size = entry._data?.uncompressedSize ?? 0;

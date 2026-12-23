@@ -10,6 +10,7 @@ export { getPlatformLogoSrc } from "./platformLogos";
 export {
     CLOUD_PUBLISHING_PLATFORMS,
     EXTENSION_DOWNLOAD_URL,
+    EXTENSION_FILENAME,
     getLocalSyncDetails,
     getLocalSyncedPlatforms,
     LOCAL_PUBLISHING_PLATFORMS,

@@ -3,6 +3,7 @@ import { ArrowUpRight, CheckCircle2, ChevronDown, Download, Loader2 } from "luci
 import { useTranslation } from "react-i18next";
 import FileArtifactIcon, { FileArtifactIconStack } from "./FileArtifactIcon";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
+import StorybookPlayer from "./storybook/StorybookPlayer";
 import AgentCodePreview from "./AgentCodePreview";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import { agentConversationService } from "../services/agentConversationService";
@@ -201,6 +202,10 @@ export const ArtifactCard = ({ payload }) => {
             if (objectUrl) URL.revokeObjectURL(objectUrl);
         }
     };
+
+    if (payload?.framework === "AI Storybook" && active?.contentType === "video/mp4" && positiveAttachmentId(active)) {
+        return <StorybookPlayer key={active.attachmentId} id={positiveAttachmentId(active)} title={title} />;
+    }
 
     if (documentArtifact && files.length === 1) {
         const file = files[0];

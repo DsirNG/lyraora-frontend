@@ -1,5 +1,6 @@
 import { agentPluginService } from "../services/agentPluginService";
 import FileArtifactIcon from "./FileArtifactIcon";
+import Button from "@shared/ui/primitives/Button";
 import ApprovalModeMenu from "./ApprovalModeMenu";
 import PluginIcon from "./PluginIcon";
 import {
@@ -304,7 +305,9 @@ const AgentComposer = ({
             key: item.name,
             name: item.name,
             description: item.name === "generate_3d_model"
-                ? t("agentRuntime.modeling") : item.brief,
+                ? t("agentRuntime.modeling")
+                : item.name === "create_storybook" ? t("storybook.create")
+                : item.name === "edit_storybook" ? t("storybook.edit") : item.brief,
         }));
         return [...plugins, ...packs, ...tools].sort(
             (a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999),
@@ -819,6 +822,19 @@ const AgentComposer = ({
                                 />
                             ) : null}
 
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                icon={BookOpen}
+                                className={multiline ? "shrink-0" : "order-3 shrink-0"}
+                                aria-label={t("storybook.launch")}
+                                title={t("storybook.launch")}
+                                disabled={locked || uploadingAttachments || isActive}
+                                onClick={() => onSubmit("storybook")}
+                            >
+                                <span className="hidden md:inline">{t("storybook.brand")}</span>
+                            </Button>
                             {onToggleDeepThinking ? (
                                 <button
                                     type="button"

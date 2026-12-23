@@ -1,8 +1,9 @@
 import { getPlatformLogoSrc } from "./platformLogos";
 
+export const EXTENSION_FILENAME = "lyraora-platform-connector.zip";
 export const EXTENSION_DOWNLOAD_URL =
     import.meta.env.VITE_PLATFORM_EXTENSION_DOWNLOAD_URL ||
-    "/downloads/dinqorai-platform-connector.zip";
+    `/downloads/${EXTENSION_FILENAME}`;
 
 export const PUBLISHING_TRACK = {
     CLOUD: "cloud",

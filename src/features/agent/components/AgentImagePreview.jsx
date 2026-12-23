@@ -1,6 +1,6 @@
 import { mediaDownloadUrl } from "@shared/utils/mediaDownloadUrl";
 import ArchiveButton from "./ArchiveButton";
-import { useEffect, createContext, useCallback, useContext, useState } from "react";
+import { useEffect, createContext, useCallback, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Action, Stage, Thumbs } from "./GalleryControls";
 import { sameImage } from "./conversationImages";
@@ -13,7 +13,6 @@ import {
     Maximize2,
 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import { useRef } from "react";
 import styles from "./AgentPresentationPanel.module.css";
 
 const IMAGE_EXT_BY_MIME = {
@@ -137,9 +136,10 @@ export function AgentImagePreviewPanel({ images = [], chatRef }) {
         try{if(panel.current?.requestFullscreen){await panel.current.requestFullscreen();return;}}catch{/* browser fallback */}
         setImmersive(true);
     }
+    const mountGallery = active?.mount;
     if (!active) return null;
     if (active.galleryKey) return (
-        <aside key={active.galleryKey} ref={active.mount} aria-label={active.title}
+        <aside key={active.galleryKey} ref={mountGallery} aria-label={active.title}
             className={styles.panel + " bg-canvas text-ink"} />
     );
     const found = images.findIndex((item) => sameImage(item, active));

@@ -11,6 +11,7 @@ import WechatMpConnectionCard from "./WechatMpConnectionCard";
 import {
     CLOUD_PUBLISHING_PLATFORMS,
     EXTENSION_DOWNLOAD_URL,
+    EXTENSION_FILENAME,
     LOCAL_PUBLISHING_PLATFORMS,
     PUBLISHING_PLATFORMS,
 } from "../platformCatalog";
@@ -237,7 +238,7 @@ const PlatformConnectionsPanel = () => {
                     </button>
                     <a
                         href={EXTENSION_DOWNLOAD_URL}
-                        download="dinqorai-platform-connector.zip"
+                        download={EXTENSION_FILENAME}
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-caption font-medium text-brand-contrast transition-opacity hover:opacity-90"
                     >

@@ -21,6 +21,26 @@ vi.mock("@features/platformIntegrations", async (importOriginal) => {
 const mount = (post = {}, callbacks = {}) => render(<ArticleSyncModal post={{ id: 17, title: "Article", ...post }} onClose={vi.fn()} {...callbacks} />);
 beforeEach(() => { vi.clearAllMocks(); blogService.syncToCsdn.mockResolvedValue({}); blogService.syncToJuejin.mockResolvedValue({}); blogService.syncToWechatMp.mockResolvedValue({ url: "https://mp.weixin.qq.com/" }); });
 describe("platform sync selection", () => {
+    it("disables source links for local drafts without disabling sync", () => {
+        mount({ status: 0 });
+        fireEvent.click(screen.getByRole("checkbox", { name: /CSDN/ }));
+        expect(screen.getByLabelText("articleSync.includeSourceLink")).toBeDisabled();
+        expect(screen.getByRole("button", { name: "articleSync.confirm" })).toBeEnabled();
+    });
+    it("opts into source links for both supported platforms", async () => {
+        mount({ status: 1 });
+        fireEvent.click(screen.getByRole("checkbox", { name: /CSDN/ }));
+        fireEvent.click(screen.getByRole("checkbox", { name: /blogPlans.juejin/ }));
+        const option = screen.getByLabelText("articleSync.includeSourceLink");
+        expect(option).not.toBeChecked();
+        fireEvent.click(option);
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() => {
+            for (const sync of [blogService.syncToCsdn, blogService.syncToJuejin]) {
+                expect(sync).toHaveBeenCalledWith(17, expect.any(String), { _silent: true }, false, true);
+            }
+        });
+    });
     it("saves a WeChat link against the current draft once without sending a new draft", async () => {
         const onCompleted = vi.fn();
         mount({ nativePicture: true, platformSync: [{platform: "wechat_mp", kind: "draft", externalId: "media1"}] }, {onCompleted});

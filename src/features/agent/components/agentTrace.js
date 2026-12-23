@@ -24,6 +24,8 @@ const IMAGE_TOOLS = new Set([IMAGE_TOOL, IMAGE_EDIT_TOOL, IMAGE_RESEND_TOOL]);
 export const ARTIFACT_TOOL = "emit_artifact";
 export const ARTIFACT_TOOLS = new Set([
     "emit_artifact",
+    "create_storybook",
+    "edit_storybook",
     "generate_3d_model",
     "generate_document",
     "convert_document",

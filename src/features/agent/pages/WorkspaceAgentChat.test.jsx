@@ -196,6 +196,20 @@ describe("WorkspaceAgentChat message editing", () => {
     });
 });
 
+describe("WorkspaceAgentChat Storybook", () => {
+    it.each(["", "A cat and a lantern"])("submits one storybook request for draft %s", (topic) => {
+        const sendMessage = vi.fn().mockResolvedValue(true);
+        hookState.current = { ...baseState, messages: [quizMessage], sendMessage };
+        render(<WorkspaceAgentChat />);
+        if (topic) fireEvent.change(screen.getByRole("textbox"), { target: { value: topic } });
+        fireEvent.click(screen.getByRole("button", { name: /Storybook/i }));
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        const [text] = sendMessage.mock.calls[0];
+        expect(text).toMatch(/^@create_storybook .+/);
+        expect(text).toContain(topic);
+    });
+});
+
 describe("WorkspaceAgentChat 答题卡提交", () => {
     beforeEach(() => {
         vi.clearAllMocks();

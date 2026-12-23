@@ -4,6 +4,18 @@
  */
 
 export default {
+    storybook: {
+        brand: "Storybook",
+        launch: "Generate Storybook in one click",
+        prompt: "Create one continuous animated Storybook with narration and subtitles. Deliver the MP4.",
+        surprise: "Choose a theme for an original bedtime story with a surprise ending.",
+        fromFiles: "Adapt the attached material.",
+        create: "Create Storybook video",
+        edit: "Edit Storybook video",
+        download: "Download MP4",
+        retry: "Reload video",
+        error: "Video could not load. Please retry.",
+    },
     agentRuntime: { loading: "Load tools", searching: "Find tools", exportPdf: "Export presentation PDF", menu: "Tools and plugins", pack: "Tool group · {{category}}", modeling: "3D modeling" },
     gallery: {
         wechatPreview: "WeChat picture preview · {{count}} images",
@@ -4378,6 +4390,7 @@ export default {
             "This link is view-only; the conversation cannot be continued",
     },
     articleSync: {
+        includeSourceLink: "Append a link to the original public Lyraora post on CSDN and Juejin",
         title: "Sync",
         hint: "Select one or more platforms. A synced draft can be selected again to overwrite the existing one.",
         confirm: "Confirm sync",
@@ -5104,6 +5117,7 @@ export default {
             "WECHAT_MINIAPP_APP_SECRET": "Wechat Miniapp App Secret",
             "WECHAT_MINIAPP_LOGIN_PAGE": "Wechat Miniapp Login Page",
             "WECHAT_MINIAPP_ENV_VERSION": "Wechat Miniapp Env Version",
+            "WECHAT_MINIAPP_PHONE_BIND_REQUIRED": "Require Phone Binding for Mini-Program Login",
             "AGENT_OSS_OBJECT_PREFIX": "Agent OSS Object Prefix",
             "AGENT_GENERATED_MEDIA_OSS_PREFIX": "Agent Generated Media OSS Prefix",
             "AGENT_MEDIA_PUBLIC_BASE_URL": "Agent Media Public Base Url",

@@ -19,6 +19,7 @@ import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import {
     checkLocalPlatformAuthStatuses,
     EXTENSION_DOWNLOAD_URL,
+    EXTENSION_FILENAME,
     getLocalSyncDetails,
     getLocalSyncedPlatforms,
     getPlatformConnectorInfo,
@@ -39,14 +40,14 @@ const CLOUD_PLATFORMS = [
         // 实测控制台保存接口 status=2 落草稿箱、status=0 直接公开，两态都可用。
         defaultDelivery: "published",
         logoSrc: getPlatformLogoSrc("csdn"),
-        sync: (id, delivery, config, force) => blogService.syncToCsdn(id, delivery, config, force),
+        sync: (...args) => blogService.syncToCsdn(...args),
     },
     {
         id: "juejin",
         labelKey: "blogPlans.juejin",
         defaultDelivery: "published",
         logoSrc: getPlatformLogoSrc("juejin"),
-        sync: (id, delivery, config, force) => blogService.syncToJuejin(id, delivery, config, force),
+        sync: (...args) => blogService.syncToJuejin(...args),
     },
     {
         id: "wechat_mp",
@@ -85,6 +86,8 @@ const PlatformLogo = ({ src, label }) => (
 
 const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted, onWechatReceipt }) => {
     const { t } = useTranslation();
+    const sourceIsPublic = post?.status === 1;
+    const [includeSourceLink, setIncludeSourceLink] = useState(false);
     const [selected, setSelected] = useState([]);
     const [completed, setCompleted] = useState(() =>
         Object.fromEntries(
@@ -352,6 +355,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted, onWechatReceip
                                 _silent: true,
                             },
                             resync,
+                            ...(sourceIsPublic && includeSourceLink && (id === "csdn" || id === "juejin") ? [true] : []),
                         );
                         setCompleted((current) => ({ ...current, [id]: true }));
                         if (id === "wechat_mp") {
@@ -565,6 +569,17 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted, onWechatReceip
                         </span>
                     </div>
 
+                    {pending.some((id) => id === "csdn" || id === "juejin") && (
+                        <label className="mb-3 flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={sourceIsPublic && includeSourceLink}
+                                disabled={busy || !sourceIsPublic}
+                                onChange={(event) => setIncludeSourceLink(event.target.checked)}
+                            />
+                            {t("articleSync.includeSourceLink")}
+                        </label>
+                    )}
                     <div className="grid gap-2.5 sm:grid-cols-2">
                         {CLOUD_PLATFORMS.map(({
                             id, name, labelKey, subtitleKey, logoSrc,
@@ -796,7 +811,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted, onWechatReceip
                             {!connectorReady ? (
                                 <a
                                     href={EXTENSION_DOWNLOAD_URL}
-                                    download="dinqorai-platform-connector.zip"
+                                    download={EXTENSION_FILENAME}
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-micro font-medium text-brand-contrast transition-opacity hover:opacity-90"
                                 >

@@ -498,7 +498,7 @@ const WorkspaceAgentChatContent = () => {
     }, [conversationId, pageLoading, showingTimeline]);
 
     const submitText = useCallback(
-        async (text, selectedAttachments = []) => {
+        async (text, selectedAttachments = [], draft = text) => {
             const trimmed =
                 text.trim() || t("blog.agentChat.analyzeAttachments");
             if (!trimmed && selectedAttachments.length === 0) return;
@@ -515,7 +515,7 @@ const WorkspaceAgentChatContent = () => {
                     navigate(`/app/${detail.conversation.id}`, {
                         replace: true,
                     });
-                    setInput((current) => (current === text ? "" : current));
+                    setInput((current) => (current === draft ? "" : current));
                     clearAttachments(selectedAttachments);
                 } catch (error) {
                     toast.error(
@@ -524,7 +524,7 @@ const WorkspaceAgentChatContent = () => {
                 }
                 return;
             }
-            setInput((current) => (current === text ? "" : current));
+            setInput((current) => (current === draft ? "" : current));
             clearAttachments(selectedAttachments);
             // A new user turn owns a new result surface. Do not keep the previous
             // generated-article panel visible while this turn is running.
@@ -721,8 +721,13 @@ const WorkspaceAgentChatContent = () => {
         ],
     );
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (mode) => {
         if (locked || uploadingAttachments) return;
+        if (mode === "storybook") {
+            const topic = input.trim() || t(attachments.length ? "storybook.fromFiles" : "storybook.surprise");
+            await submitText("@create_storybook " + t("storybook.prompt") + " " + topic, attachments, input);
+            return;
+        }
         if (!input.trim() && attachments.length === 0) {
             toast.warning(t("blog.agentChat.inputRequired"));
             return;

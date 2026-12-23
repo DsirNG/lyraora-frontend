@@ -126,6 +126,8 @@ export const AgentTraceCard = ({ trace }) => {
         presentationTools.has(trace.tool) ||
         presentationSupportTools.has(trace.tool);
     const runtimeLabel = {
+        create_storybook: t("storybook.create"),
+        edit_storybook: t("storybook.edit"),
         load_tools: t("agentRuntime.loading"),
         search_tools: t("agentRuntime.searching"),
         export_presentation_pdf: t("agentRuntime.exportPdf"),

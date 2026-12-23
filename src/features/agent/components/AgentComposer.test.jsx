@@ -29,6 +29,12 @@ const renderComposer = (overrides = {}) => {
     return { onSubmit, onCancel };
 };
 
+it("requests Storybook immediately even with an empty draft", () => {
+    const { onSubmit } = renderComposer({ input: "", canSend: false });
+    fireEvent.click(screen.getByRole("button", { name: "storybook.launch" }));
+    expect(onSubmit).toHaveBeenCalledWith("storybook");
+});
+
 describe("AgentComposer 回车发送", () => {
     it("keeps the expanded draft stable when its text fits only at the wider expanded width", () => {
         const scrollHeight = vi

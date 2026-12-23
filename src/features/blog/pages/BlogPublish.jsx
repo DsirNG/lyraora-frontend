@@ -74,6 +74,7 @@ const BlogPublish = ({
             if (post) {
                 resetFromPost(post);
                 setSyncedFlags({
+                    status: post.status,
                     postType: post.postType,
                     platformSync: post.platformSync || [],
                     wechatMpSynced: post.wechatMpSynced,

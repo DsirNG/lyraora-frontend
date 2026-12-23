@@ -4,6 +4,18 @@
  */
 
 export default {
+    storybook: {
+        brand: "Storybook",
+        launch: "一键生成 Storybook",
+        prompt: "生成一条剧情连贯、有配音和字幕的 Storybook 动画视频，直接交付 MP4。",
+        surprise: "请自选主题，讲一个有惊喜结尾的原创睡前故事。",
+        fromFiles: "根据附件内容改编。",
+        create: "生成 Storybook 视频",
+        edit: "修改 Storybook 视频",
+        download: "下载 MP4",
+        retry: "重新加载视频",
+        error: "视频加载失败，请重试",
+    },
     agentRuntime: { loading: "加载工具", searching: "查找工具", exportPdf: "导出演示文稿 PDF", menu: "工具与插件", pack: "能力包 · {{category}}", modeling: "3D建模" },
     gallery: {
         wechatPreview: "公众号贴图预览 · {{count}} 张",
@@ -4280,6 +4292,7 @@ export default {
         readOnly: "此链接仅供查看，无法继续对话",
     },
     articleSync: {
+        includeSourceLink: "在文末附加本站原文链接（仅限本站已公开文章，适用于 CSDN 和掘金）",
         title: "同步",
         hint: "选择需要同步的平台，支持多选；已同步的草稿可重新勾选覆盖原稿。",
         confirm: "确认同步",
@@ -5004,6 +5017,7 @@ export default {
             "WECHAT_MINIAPP_APP_SECRET": "兼容小程序 AppSecret",
             "WECHAT_MINIAPP_LOGIN_PAGE": "小程序登录页面",
             "WECHAT_MINIAPP_ENV_VERSION": "兼容小程序环境",
+            "WECHAT_MINIAPP_PHONE_BIND_REQUIRED": "小程序登录强制绑定手机号",
             "AGENT_OSS_OBJECT_PREFIX": "Agent 附件存储前缀",
             "AGENT_GENERATED_MEDIA_OSS_PREFIX": "生成媒体存储前缀",
             "AGENT_MEDIA_PUBLIC_BASE_URL": "媒体公开地址",
