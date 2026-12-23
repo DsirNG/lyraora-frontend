@@ -4932,7 +4932,8 @@ export default {
                 "payment": "支付服务",
                 "content-automation": "内容与自动化",
                 "platform-integration": "邮件与平台集成",
-                "bloghtml-preview": "HTML 沙箱预览"
+                "bloghtml-preview": "HTML 沙箱预览",
+                "sms": "短信接码（HeroSMS）"
             },
             "source": {
                 "admin": "管理端专属覆盖",
@@ -4954,6 +4955,9 @@ export default {
             "ALIYUN_PNVS_PRIVACY_URL": "手机号登录隐私政策地址",
             "ALIYUN_PNVS_TERMS_URL": "手机号登录用户协议地址",
             "HOT_TOPICS_ENABLED": "启用今日爆款选题",
+            "HERO_SMS_ENABLED": "启用短信接码",
+            "HERO_SMS_API_KEY": "HeroSMS API Key",
+            "HERO_SMS_BASE_URL": "HeroSMS API 地址",
             "HOT_TOPICS_AGGREGATOR_URL": "热榜聚合服务地址",
             "STORAGE_SERVICE_URL": "存储服务地址",
             "STORAGE_SERVICE_TOKEN": "存储服务业务令牌",
@@ -5356,6 +5360,7 @@ export default {
                 "platform-integration": "平台与邮件集成（Integration）",
                 "content-automation": "内容与定时任务（Content）",
                 "bloghtml-preview": "HTML 沙箱预览（Preview）",
+                "sms": "短信接码（SMS）",
                 "ppt-renderer": "PPT 容器渲染器（External）",
                 "document-converter": "文档转换容器（External）",
                 "code-sandbox": "Python 代码沙箱容器（External）",

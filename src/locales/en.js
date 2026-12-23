@@ -5032,7 +5032,8 @@ export default {
                 "payment": "Payment",
                 "content-automation": "Content and automation",
                 "platform-integration": "Mail and platform integration",
-                "bloghtml-preview": "HTML sandbox preview"
+                "bloghtml-preview": "HTML sandbox preview",
+                "sms": "SMS activation (HeroSMS)"
             },
             "source": {
                 "admin": "Service override",
@@ -5054,6 +5055,9 @@ export default {
             "ALIYUN_PNVS_PRIVACY_URL": "Phone login privacy policy URL",
             "ALIYUN_PNVS_TERMS_URL": "Phone login terms URL",
             "HOT_TOPICS_ENABLED": "Enable trending topics",
+            "HERO_SMS_ENABLED": "Enable SMS activation",
+            "HERO_SMS_API_KEY": "HeroSMS API key",
+            "HERO_SMS_BASE_URL": "HeroSMS API base URL",
             "HOT_TOPICS_AGGREGATOR_URL": "Trending topics aggregator URL",
             "STORAGE_SERVICE_URL": "Storage service URL",
             "STORAGE_SERVICE_TOKEN": "Storage service token",
@@ -5456,6 +5460,7 @@ export default {
                 "platform-integration": "Platform & Mail Integration",
                 "content-automation": "Content & Automation",
                 "bloghtml-preview": "BlogHTML Sandbox Preview",
+                "sms": "SMS Activation (SMS)",
                 "ppt-renderer": "PPT Container Renderer",
                 "document-converter": "Document Converter (External)",
                 "code-sandbox": "Python Code Sandbox (External)",
