@@ -32,6 +32,7 @@ import {
     BlogPlanDetailPage,
     BlogPublishPage,
 } from "@features/blog";
+import { SmsReceivePage } from "@features/sms";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Drawer from "@shared/ui/overlays/Drawer";
@@ -63,6 +64,7 @@ const WorkspaceLayoutInner = () => {
         "plans",
         "publish",
         "hot-topics",
+        "sms",
     ].includes(requestedView)
         ? requestedView
         : null;
@@ -292,6 +294,15 @@ const WorkspaceLayoutInner = () => {
     ) : activeView === "hot-topics" ? (
         <Suspense fallback={<PageSkeleton variant="cards" />}>
             <HotTopicsPage />
+        </Suspense>
+    ) : activeView === "sms" ? (
+        <Suspense fallback={<PageSkeleton variant="table" />}>
+            <SmsReceivePage
+                onOpenRecharge={() => {
+                    setSettingsTab("subscription");
+                    setSettingsOpen(true);
+                }}
+            />
         </Suspense>
     ) : activeView === "images" ? (
         <Suspense fallback={<PageSkeleton variant="cards" />}>

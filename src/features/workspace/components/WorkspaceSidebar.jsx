@@ -16,6 +16,7 @@ import {
     Loader2,
     Menu,
     MessageSquare,
+    MessageSquareCode,
     PenLine,
     Pin,
     PinOff,
@@ -313,6 +314,11 @@ const WorkspaceSidebar = ({
                 .then((mod) => mod.prefetchHotTopicsPage?.())
                 .catch(() => {});
         }
+        if (view === "sms") {
+            import("@features/sms")
+                .then((mod) => mod.prefetchSmsReceivePage?.())
+                .catch(() => {});
+        }
     };
 
     const isViewActive = (view) =>
@@ -351,6 +357,7 @@ const WorkspaceSidebar = ({
         () => [
             { view: "hot-topics", icon: Flame, label: t("workspace.menu.hotTopics") },
             { view: "images", icon: Image, label: t("workspace.menu.images") },
+            { view: "sms", icon: MessageSquareCode, label: t("workspace.menu.smsReceive") },
             { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
         ],
         [t],
@@ -1230,6 +1237,7 @@ WorkspaceSidebar.propTypes = {
         "plans",
         "hot-topics",
         "images",
+        "sms",
         "plugins",
         "authenticator",
         "writing",
