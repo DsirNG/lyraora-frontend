@@ -19,6 +19,16 @@ const PRIVACY_SECTIONS = [
         bodyKey: "legal.privacy.sections.thirdParty.body",
     },
     {
+        id: "googleData",
+        titleKey: "legal.privacy.sections.googleData.title",
+        bodyKey: "legal.privacy.sections.googleData.body",
+    },
+    {
+        id: "googleLimitedUse",
+        titleKey: "legal.privacy.sections.googleLimitedUse.title",
+        bodyKey: "legal.privacy.sections.googleLimitedUse.body",
+    },
+    {
         id: "storageSecurity",
         titleKey: "legal.privacy.sections.storageSecurity.title",
         bodyKey: "legal.privacy.sections.storageSecurity.body",

@@ -4709,13 +4709,13 @@ export default {
             kicker: "开放插件与 MCP 生态",
             title: "按需接入外部工具，把私有知识与工作流连成一体",
             subtitle:
-                "区分内置技能与自定义 MCP 服务，已支持 Notion 等外部插件授权，让智能体在受控权限内读取并协作处理你的真实业务数据。",
+                "区分内置技能与自定义 MCP 服务，已支持 Notion、Gmail、Google 日历等外部插件授权。Google 插件为只读接入：智能体可按你的指令搜索读取邮件、查看日程与忙闲，不能发送邮件，也不能修改日程。",
             item1Title: "内置技能与自定义 MCP 并行",
             item1Body:
                 "开箱即用内置能力，同时允许自由配置标准 MCP 服务端点，动态工具结果自动适配通用详情卡片。",
             item2Title: "标准 OAuth 授权与细粒度隔离",
             item2Body:
-                "凭据统一收口至服务端加密管理，浏览器不接触明文密钥，随时可撤销授权。",
+                "凭据统一收口至服务端加密管理，浏览器不接触明文密钥；插件按最小权限授权，随时可在插件页断开并撤销。",
             imageAlt: "极简工业设计摄影，展示整齐排列的拉丝铝合金模块与磨砂玻璃棱柱",
         },
         architecture: {
@@ -6337,15 +6337,15 @@ export default {
         brand: "Lyraora",
         backToLogin: "返回登录",
         backToHome: "前往工作台",
-        effectiveDate: "生效日期：2026-12-04",
+        effectiveDate: "生效日期：2026-12-24",
         nav: {
             privacy: "隐私政策",
             terms: "用户协议",
         },
         privacy: {
             title: "隐私政策",
-            subtitle: "说明 Lyraora 在提供账号登录、手机号短信认证及平台服务时如何收集、使用与保护您的信息。",
-            intro: "Lyraora 尊重并保护所有使用本平台服务的用户隐私。本政策说明您在注册、登录（包括手机号短信验证码登录）及使用工作台功能时，我们如何处理相关个人信息。",
+            subtitle: "说明 Lyraora 在提供账号登录、手机号短信认证、第三方插件（含 Gmail 与 Google 日历）及平台服务时如何收集、使用与保护您的信息。",
+            intro: "Lyraora 尊重并保护所有使用本平台服务的用户隐私。本政策说明您在注册、登录（包括手机号短信验证码登录）、连接第三方插件及使用工作台功能时，我们如何处理相关个人信息。",
             sections: {
                 scope: {
                     title: "我们收集的信息范围",
@@ -6358,6 +6358,14 @@ export default {
                 thirdParty: {
                     title: "第三方服务与阿里云号码认证说明",
                     body: "手机号短信验证码的生成、下发与核验由阿里云号码认证服务（PNVS）提供。为完成发送与校验，您的手机号会通过加密传输提交至阿里云接口进行处理，并遵循阿里云相关的安全与隐私合规规范。除为完成身份认证或法律法规明确要求外，我们不会向任何其他第三方出售、出租或共享您的手机号信息。",
+                },
+                googleData: {
+                    title: "Google 账号与插件数据（Gmail 与 Google 日历）",
+                    body: "当您主动连接 Gmail 或 Google 日历插件时，我们仅在您通过 Google OAuth 明确授权后，按您指令的任务访问您的 Google 数据。访问范围限于：您的 Google 账号邮箱地址（用于标识已连接的账号）；您要求智能体搜索或读取的 Gmail 邮件；您的日历列表、日程与忙闲状态。两个插件均为只读：Lyraora 不能发送、删除或修改您的邮件，也不能创建、修改或删除您的日程。我们仅将这些数据用于完成您在工作台中指令的任务，例如总结邮件、提取待跟进事项、查询日程安排与空闲时间；不将 Google 用户数据用于广告，也不出售 Google 用户数据。为生成回复，您要求处理的相关内容会作为对话上下文发送给平台配置的 AI 模型供应商处理；除此之外，我们不向其他第三方共享您的 Google 用户数据。授权令牌以加密形式保存在服务端，浏览器不接触令牌明文；邮件与日程内容仅在处理您的请求时读取，智能体的回复可能随您的对话记录保存在平台中。您可以随时在 Lyraora 插件页断开连接，断开后我们会向 Google 撤销授权并删除保存的令牌；您也可以在 myaccount.google.com/permissions 自行撤销授权。如需删除与 Google 数据相关的对话记录或注销账号，可联系平台管理员，我们将在核实身份后处理。",
+                },
+                googleLimitedUse: {
+                    title: "Google API 服务用户数据政策与 Limited Use",
+                    body: "Lyraora 对从 Google API 获得的信息的使用与传输，遵循 Google API Services User Data Policy，包括其中的 Limited Use 要求（https://developers.google.com/terms/api-services-user-data-policy）。我们仅在提供或改进您所使用的面向用户的功能所必需的范围内使用 Google 用户数据，不将其用于广告投放、用户画像或出售给数据经纪商，也不允许人工读取您的 Google 用户数据，除非取得您的明确同意、出于安全原因或法律法规要求。",
                 },
                 storageSecurity: {
                     title: "信息存储、安全与风控",
