@@ -60,12 +60,17 @@ function ModelBrandIcon({ model, className = "h-4 w-4 shrink-0" }) {
  * Compact pill + upward popover in the chat composer for choosing the AI chat model
  * from the admin-configured selectable models list.
  */
+function modelLabel(item) {
+    const label = item?.label || item?.model || "";
+    return label.replace(/^gpt-(\d+(?:\.\d+)?)-([a-z]+)$/i,
+        (_, version, name) => "GPT-" + version + " " + name[0].toUpperCase() + name.slice(1));
+}
+
 export default function ModelSelectMenu({
     models = [],
     value = "",
     onChange,
     disabled = false,
-    multiline = false,
     t,
 }) {
     const [open, setOpen] = useState(false);
@@ -93,12 +98,12 @@ export default function ModelSelectMenu({
         models.find((item) => item.model === value) ||
         models.find((item) => item.isDefault) ||
         models[0];
-    const activeLabel = active?.label || active?.model || "";
+    const activeLabel = modelLabel(active);
 
     return (
         <div
             ref={rootRef}
-            className={`relative shrink-0 ${multiline ? "" : "order-3"}`}
+            className="relative min-w-0"
         >
             <button
                 type="button"
@@ -108,7 +113,7 @@ export default function ModelSelectMenu({
                 aria-label={t("blog.agentChat.selectModel")}
                 title={activeLabel}
                 onClick={() => setOpen((current) => !current)}
-                className="flex h-9 max-w-48 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-transparent px-3 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full max-w-48 cursor-pointer items-center gap-1.5 rounded-full px-2 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
             >
                 <ModelBrandIcon model={active?.model} className="h-4 w-4 shrink-0" />
                 <span className="truncate">{activeLabel}</span>
@@ -124,7 +129,7 @@ export default function ModelSelectMenu({
                 <div
                     role="menu"
                     aria-label={t("blog.agentChat.selectModelTitle")}
-                    className="absolute bottom-full left-0 z-40 mb-2 w-64 overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:left-auto sm:right-0"
+                    className="absolute bottom-full -right-10 z-40 mb-2 w-64 max-w-[calc(100vw-4rem)] overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:right-0"
                 >
                     <div className="px-2.5 pb-2 pt-1 text-micro font-medium text-ink-muted">
                         {t("blog.agentChat.selectModelTitle")}
@@ -158,7 +163,7 @@ export default function ModelSelectMenu({
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-1.5">
                                                 <span className="truncate text-caption font-semibold text-ink">
-                                                    {item.label || item.model}
+                                                    {modelLabel(item)}
                                                 </span>
                                                 {item.isDefault ? (
                                                     <span className="shrink-0 rounded-full bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-border-subtle">

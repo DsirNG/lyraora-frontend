@@ -59,7 +59,7 @@ describe("AgentComposer 回车发送", () => {
         }
     });
 
-    it("collapses an expanded draft after the input is cleared", () => {
+    it("shrinks the text area but keeps both rows after clearing", () => {
         const scrollHeight = vi
             .spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
             .mockImplementation(function () {
@@ -86,10 +86,12 @@ describe("AgentComposer 回车发送", () => {
                 "data-multiline",
                 "true",
             );
+            expect(textarea.style.height).toBe("64px");
             fireEvent.change(textarea, { target: { value: "" } });
+            expect(textarea.style.height).toBe("40px");
             expect(textarea.closest("[data-multiline]")).toHaveAttribute(
                 "data-multiline",
-                "false",
+                "true",
             );
         } finally {
             scrollHeight.mockRestore();
@@ -316,4 +318,22 @@ it("keeps tools but hides capability packs and fits the add menu above the compo
         rect.mockRestore();
         catalog.mockRestore();
     }
+});
+
+it("keeps controls below the empty draft and submits the original model ID", () => {
+    const onChangeModel = vi.fn();
+    renderComposer({
+        input: "",
+        availableModels: [{ model: "gpt-6.3-astra" }, { model: "gpt-6-luna" }],
+        onChangeModel,
+        onChangeApprovalMode: vi.fn(),
+    });
+    const layout = screen.getByRole("textbox").closest(".agent-composer-layout");
+    expect(layout).toHaveClass("flex-col");
+    const toolbar = layout.querySelector(".agent-composer-toolbar");
+    expect(toolbar).toContainElement(screen.getByText("GPT-6.3 Astra"));
+    expect(toolbar).toContainElement(screen.getByLabelText("blog.agentChat.send"));
+    fireEvent.click(screen.getByText("GPT-6.3 Astra"));
+    fireEvent.click(screen.getByText("GPT-6 Luna"));
+    expect(onChangeModel).toHaveBeenCalledWith("gpt-6-luna");
 });

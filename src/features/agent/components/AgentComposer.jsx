@@ -192,7 +192,6 @@ const AgentComposer = ({
     isCancelling = false,
     fileInputRef,
     textareaRef,
-    alwaysExpanded = false,
     showQuickActions = false,
     approvalMode = "ask",
     availableModels = [],
@@ -220,7 +219,6 @@ const AgentComposer = ({
     const [mentionDismissed, setMentionDismissed] = useState(false);
     const [mentionIndex, setMentionIndex] = useState(0);
     const [caretPos, setCaretPos] = useState(null);
-    const [multiline, setMultiline] = useState(alwaysExpanded);
     const mirrorRef = useRef(null);
     const [recentPluginIds, setRecentPluginIds] = useState(() => {
         try {
@@ -251,20 +249,11 @@ const AgentComposer = ({
         const measureLines = () => {
             textarea.style.height = "auto";
             const naturalHeight = textarea.scrollHeight;
-            // The expanded layout gives the textarea more width. Collapsing as
-            // soon as that wider text fits would wrap it again in the compact
-            // row and synchronously toggle layouts forever. Keep the expanded
-            // layout for this draft; an empty draft returns to the compact row.
-            const shouldExpand =
-                alwaysExpanded ||
-                (input.length > 0 && (multiline || naturalHeight > 41));
             textarea.style.height = `${Math.min(
                 Math.max(naturalHeight, 40),
                 280,
             )}px`;
-            setMultiline((current) =>
-                current === shouldExpand ? current : shouldExpand,
-            );
+
         };
 
         measureLines();
@@ -276,7 +265,7 @@ const AgentComposer = ({
         return () => {
             observer?.disconnect();
         };
-    }, [alwaysExpanded, input, multiline, textareaRef]);
+    }, [input, textareaRef]);
 
     const addList = useRef(null);
     const mentionList = useRef(null);
@@ -445,10 +434,8 @@ const AgentComposer = ({
     return (
         <>
             <div
-                data-multiline={multiline ? "true" : "false"}
-                className={`agent-composer relative rounded-[1.75rem] border border-border bg-canvas transition-colors ${
-                    multiline ? "min-h-[88px] p-2" : "min-h-[48px] p-1"
-                }`}
+                data-multiline="true"
+                className="agent-composer relative rounded-3xl border border-border-subtle bg-canvas p-3"
             >
                 {visibleAttachments.length > 0 ? (
                     <div className="flex flex-wrap gap-2 px-2 pb-2">
@@ -480,16 +467,10 @@ const AgentComposer = ({
 
                 <div
                     ref={menuRef}
-                    className={`agent-composer-layout relative flex min-h-0 ${
-                        multiline ? "flex-col" : "flex-row items-center gap-2"
-                    }`}
+                    className="agent-composer-layout relative flex min-h-0 flex-col gap-2"
                 >
                     <div
-                        className={`relative min-w-0 ${
-                            multiline
-                                ? "order-1 min-h-[48px] w-full flex-1"
-                                : "order-2 flex flex-1 items-center"
-                        }`}
+                        className="relative min-h-12 w-full min-w-0"
                     >
                         {hasInlineMention ? (
                             <div
@@ -628,20 +609,12 @@ const AgentComposer = ({
                                 hasInlineMention
                                     ? "text-transparent caret-ink"
                                     : "text-ink"
-                            } ${
-                                multiline
-                                    ? "min-h-[40px] max-h-[280px] overflow-y-auto"
-                                    : "min-h-[40px] max-h-[280px] flex-1"
-                            }`}
+                            } min-h-[40px] max-h-[280px] overflow-y-auto`}
                         />
                     </div>
 
                     <div
-                        className={`agent-composer-toolbar shrink-0 items-center gap-2 ${
-                            multiline
-                                ? "order-2 mt-1 flex w-full justify-between"
-                                : "contents"
-                        }`}
+                        className="agent-composer-toolbar flex min-h-10 w-full items-center gap-1"
                     >
                         <button
                             type="button"
@@ -649,9 +622,7 @@ const AgentComposer = ({
                                 setAddMenuOpen((open) => !open);
                                 setMentionDismissed(true);
                             }}
-                            className={`agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 ${
-                                multiline ? "" : "order-1"
-                            }`}
+                            className="agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                             title={t("blog.agentChat.addAttachment", "添加")}
                         >
                             <Plus className="h-5 w-5" />
@@ -827,29 +798,21 @@ const AgentComposer = ({
                             }}
                         />
 
-                        <div
-                            className={
-                                multiline
-                                    ? "flex items-center gap-1.5"
-                                    : "contents"
-                            }
-                        >
-                            {onChangeApprovalMode ? (
-                                <ApprovalModeMenu
-                                    mode={approvalMode}
-                                    onChange={onChangeApprovalMode}
-                                    multiline={multiline}
-                                    t={t}
-                                />
-                            ) : null}
+                        {onChangeApprovalMode ? (
+                            <ApprovalModeMenu
+                                mode={approvalMode}
+                                onChange={onChangeApprovalMode}
+                                t={t}
+                            />
+                        ) : null}
 
+                        <div className="ml-auto flex min-w-0 items-center gap-1.5">
                             {availableModels.length > 0 ? (
                                 <ModelSelectMenu
                                     models={availableModels}
                                     value={selectedModel}
                                     onChange={onChangeModel}
                                     disabled={isActive}
-                                    multiline={multiline}
                                     t={t}
                                 />
                             ) : null}
@@ -869,9 +832,7 @@ const AgentComposer = ({
                                             ? t("blog.agentChat.stopping")
                                             : t("blog.agentChat.stop")
                                     }
-                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80 ${
-                                        multiline ? "" : "order-4"
-                                    }`}
+                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80"
                                 >
                                     {isCancelling ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -896,9 +857,7 @@ const AgentComposer = ({
                                               )
                                             : undefined
                                     }
-                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:opacity-35 ${
-                                        multiline ? "" : "order-4"
-                                    }`}
+                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:opacity-35"
                                 >
                                     <ArrowUp className="h-5 w-5" />
                                 </button>

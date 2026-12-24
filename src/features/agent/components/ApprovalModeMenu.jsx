@@ -15,7 +15,6 @@ export default function ApprovalModeMenu({
     mode = "ask",
     onChange,
     disabled = false,
-    multiline = false,
     t,
 }) {
     const [open, setOpen] = useState(false);
@@ -41,15 +40,15 @@ export default function ApprovalModeMenu({
 
     const pillStyle =
         active.id === "full_access"
-            ? "border-warning/40 bg-warning-soft text-warning-fg hover:bg-warning-soft/80"
+            ? "text-warning-fg hover:bg-warning-soft"
             : active.id === "smart"
-              ? "border-brand/25 bg-brand-soft text-brand-fg"
-              : "border-transparent text-ink-muted hover:bg-surface-hover hover:text-ink";
+              ? "text-brand-fg hover:bg-surface-hover"
+              : "text-ink-muted hover:bg-surface-hover hover:text-ink";
 
     return (
         <div
             ref={rootRef}
-            className={`relative shrink-0 ${multiline ? "" : "order-2"}`}
+            className="relative shrink-0"
         >
             <button
                 type="button"
@@ -59,7 +58,7 @@ export default function ApprovalModeMenu({
                 aria-label={t(`blog.agentChat.approvalModes.${active.id}.short`)}
                 title={t(`blog.agentChat.approvalModes.${active.id}.title`)}
                 onClick={() => setOpen((current) => !current)}
-                className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${pillStyle}`}
+                className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-caption font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${pillStyle}`}
             >
                 <ActiveIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
@@ -71,7 +70,7 @@ export default function ApprovalModeMenu({
                 <div
                     role="menu"
                     aria-label={t("blog.agentChat.approvalModeTitle")}
-                    className="absolute bottom-full left-0 z-40 mb-2 w-72 overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:left-auto sm:right-0"
+                    className="absolute bottom-full -left-10 z-40 mb-2 w-72 max-w-[calc(100vw-4rem)] overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:left-0"
                 >
                     <div className="px-2.5 pb-2 pt-1 text-micro font-medium text-ink-muted">
                         {t("blog.agentChat.approvalModeTitle")}
