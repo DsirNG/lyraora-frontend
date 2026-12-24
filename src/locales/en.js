@@ -4807,13 +4807,13 @@ export default {
             kicker: "Open Plugins & MCP",
             title: "Connect external tools and private workspaces cleanly",
             subtitle:
-                "Distinguish built-in skills from custom MCP servers, authorize integrations such as Notion, and let the agent work with real business context inside clear permission boundaries.",
+                "Distinguish built-in skills from custom MCP servers, and authorize integrations such as Notion, Gmail, and Google Calendar. The Google plugins are read-only: the agent can search and read email and check your schedule and availability at your instruction, but cannot send mail or modify events.",
             item1Title: "Built-in skills alongside custom MCP servers",
             item1Body:
                 "Start immediately with built-in capabilities and attach standard MCP endpoints whose outputs render automatically through structured detail cards.",
             item2Title: "Encrypted server-side credentials & OAuth",
             item2Body:
-                "Secrets stay write-only on the server with revision checks and audit trails; the browser never holds plaintext infrastructure keys.",
+                "Credentials are encrypted and managed server-side; the browser never holds plaintext keys. Plugins request least-privilege access and can be disconnected and revoked at any time.",
             imageAlt: "Minimalist industrial design still life of brushed aluminum blocks and frosted glass prisms in a modular grid",
         },
         architecture: {
@@ -6451,15 +6451,15 @@ export default {
         brand: "Lyraora",
         backToLogin: "Back to Sign In",
         backToHome: "Open Workspace",
-        effectiveDate: "Effective Date: 2026-12-04",
+        effectiveDate: "Effective Date: 2026-12-24",
         nav: {
             privacy: "Privacy Policy",
             terms: "Terms of Service",
         },
         privacy: {
             title: "Privacy Policy",
-            subtitle: "How Lyraora collects, uses, and protects information during sign-in, SMS phone verification, and platform use.",
-            intro: "Lyraora respects and protects the privacy of all users. This policy explains how we handle personal information when you register, sign in (including via SMS verification code), and use workspace features.",
+            subtitle: "How Lyraora collects, uses, and protects information during sign-in, SMS phone verification, third-party plugins (including Gmail and Google Calendar), and platform use.",
+            intro: "Lyraora respects and protects the privacy of all users. This policy explains how we handle personal information when you register, sign in (including via SMS verification code), connect third-party plugins, and use workspace features.",
             sections: {
                 scope: {
                     title: "Information We Collect",
@@ -6472,6 +6472,14 @@ export default {
                 thirdParty: {
                     title: "Third-Party Processing (Alibaba Cloud PNVS)",
                     body: "SMS verification code generation, delivery, and verification are processed by Alibaba Cloud Phone Number Verification Service (PNVS). Your phone number is transmitted over encrypted channels to Alibaba Cloud solely to complete authentication in accordance with applicable security and privacy standards. We do not sell, rent, or share your phone number with unrelated third parties.",
+                },
+                googleData: {
+                    title: "Google Account and Plugin Data (Gmail and Google Calendar)",
+                    body: "When you choose to connect the Gmail or Google Calendar plugin, we access your Google data only after your explicit authorization through Google OAuth, and only to carry out the tasks you instruct. Access is limited to: your Google account email address (to identify the connected account); Gmail messages you ask the agent to search or read; and your calendar list, events, and free/busy availability. Both plugins are read-only: Lyraora cannot send, delete, or modify your email, and cannot create, modify, or delete calendar events. We use this data solely to perform the tasks you request in your workspace, such as summarizing email, extracting follow-up items, and checking your schedule and availability. We do not use Google user data for advertising, and we do not sell Google user data. To generate a response, the content you ask the agent to process is sent as conversation context to the AI model provider configured for the platform; we do not share your Google user data with any other third party. OAuth tokens are stored encrypted on the server and are never exposed to the browser. Email and calendar content is read only while processing your request, and the agent's replies may be retained as part of your conversation history on the platform. You can disconnect the plugin at any time in Lyraora; disconnecting revokes the authorization with Google and deletes the stored tokens. You can also revoke access yourself at myaccount.google.com/permissions. To request deletion of conversation records related to Google data or to close your account, contact the platform administrator and we will process the request after verifying your identity.",
+                },
+                googleLimitedUse: {
+                    title: "Google API Services User Data Policy and Limited Use",
+                    body: "Lyraora's use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements (https://developers.google.com/terms/api-services-user-data-policy). We use Google user data only as necessary to provide or improve the user-facing features you use. We do not use it for advertising, user profiling, or sale to data brokers, and we do not allow humans to read your Google user data unless you explicitly consent, it is necessary for security purposes, or it is required by law.",
                 },
                 storageSecurity: {
                     title: "Storage, Security & Abuse Prevention",
