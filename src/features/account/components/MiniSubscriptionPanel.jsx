@@ -44,21 +44,48 @@ function SubscriptionContent({ userInfo, refresh }) {
                     <div className="mt-1 flex items-center gap-2.5">
                         <span className="text-display font-bold tracking-tight text-ink">{tier}</span>
                         <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary">
-                            {tier !== "FREE" && userInfo?.tierExpiresAt ? t("webAccount.expires", { date: userInfo.tierExpiresAt.slice(0, 10) }) : t("webAccount.freePlan")}
+                            {tier === "FREE"
+                                ? t("webAccount.freePlan")
+                                : userInfo?.tierExpiresAt
+                                  ? t("webAccount.expires", {
+                                        date: userInfo.tierExpiresAt.slice(0, 10),
+                                    })
+                                  : t("webAccount.permanentPlan")}
                         </span>
                     </div>
                 </div>
                 <Button variant="ghost" size="sm" loading={loading} onClick={onPaid} className="rounded-full">{t("webAccount.refresh")}</Button>
             </div>
             {error ? <div role="alert" className="text-caption text-danger-fg">{t("webAccount.loadFailed")}</div> : null}
-            <div className="grid overflow-hidden rounded-card border border-border-subtle bg-surface/60 divide-y divide-border-subtle sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                {[ ["balance", data.wallet.balance], ["subscriptionBalance", data.wallet.subscriptionBalance], ["permanentBalance", data.wallet.permanentBalance] ].map(([key, value]) => (
-                    <div key={key} className="px-4 py-3.5">
-                        <div className="text-micro font-medium text-ink-muted">{t(`webAccount.${key}`)}</div>
-                        <div className="mt-1 text-title font-semibold tabular-nums text-ink">{formatPoints(value)}</div>
+            {(() => {
+                const smsEligible = data.wallet.smsEligibleBalance ?? data.wallet.balance ?? 0;
+                const bonusPoints = Math.max(0, Number(data.wallet.balance ?? 0) - Number(smsEligible));
+                return (
+                    <div className="space-y-2">
+                        <div className="grid grid-cols-2 overflow-hidden rounded-card border border-border-subtle bg-surface/60 divide-y divide-border-subtle sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                            {[
+                                ["balance", data.wallet.balance],
+                                ["subscriptionBalance", data.wallet.subscriptionBalance],
+                                ["permanentBalance", data.wallet.permanentBalance],
+                                ["smsEligibleBalance", smsEligible],
+                            ].map(([key, value], index) => (
+                                <div
+                                    key={key}
+                                    className={`px-4 py-3.5 ${index % 2 === 1 ? "border-l border-border-subtle sm:border-l-0" : ""}`}
+                                >
+                                    <div className="text-micro font-medium text-ink-muted">{t(`webAccount.${key}`)}</div>
+                                    <div className="mt-1 text-title font-semibold tabular-nums text-ink">{formatPoints(value)}</div>
+                                </div>
+                            ))}
+                        </div>
+                        {bonusPoints > 0 ? (
+                            <div className="text-micro text-ink-muted">
+                                {t("webAccount.registrationBonusNote", { points: formatPoints(bonusPoints) })}
+                            </div>
+                        ) : null}
                     </div>
-                ))}
-            </div>
+                );
+            })()}
             {data.wallet.nextExpiry ? <div className="text-micro text-ink-muted">{t("webAccount.pointsExpiry", { date: data.wallet.nextExpiry.slice(0, 10) })}</div> : null}
             {!data.catalog.enabled ? <div role="status" className="rounded-control bg-surface-muted px-3.5 py-2.5 text-caption text-ink-muted">{t("webAccount.unavailable")}</div> : null}
             {["subscription", "points"].map(kind => <div key={kind} className="space-y-3">

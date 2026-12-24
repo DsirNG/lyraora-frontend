@@ -34,7 +34,11 @@ import {
     prefetchAgentConfig,
     resetAgentConfigCache,
 } from "../services/agentConfigCache";
-import { agentConversationService } from "../services/agentConversationService";
+import {
+    agentConversationService,
+    readSelectedChatModel,
+    saveSelectedChatModel,
+} from "../services/agentConversationService";
 import WorkspaceAgentLibraryView from "../components/WorkspaceAgentLibraryView";
 import AgentConversationTimeline from "../components/AgentConversationTimeline";
 import WorkspaceAgentConversationMessage, {
@@ -221,8 +225,6 @@ const WorkspaceAgentChatContent = () => {
         liveSteps,
         thoughtDurations,
         thinkingStartedAt,
-        deepThinking,
-        setDeepThinking,
         sendMessage,
         cancelTurn,
         decideApproval,
@@ -232,17 +234,49 @@ const WorkspaceAgentChatContent = () => {
     const [approvalMode, setApprovalMode] = useState(
         () => getCachedAgentConfig()?.approvalMode || "ask",
     );
+    const [availableModels, setAvailableModels] = useState(
+        () => getCachedAgentConfig()?.availableModels || [],
+    );
+    const [selectedModel, setSelectedModel] = useState(() => {
+        const cached = getCachedAgentConfig();
+        const stored = readSelectedChatModel();
+        if (stored && cached?.availableModels?.some((m) => m.model === stored)) {
+            return stored;
+        }
+        return cached?.defaultModel || stored || "";
+    });
 
     useEffect(() => {
         let active = true;
         prefetchAgentConfig().then((config) => {
-            if (active && config?.approvalMode) {
+            if (!active || !config) return;
+            if (config.approvalMode) {
                 setApprovalMode(config.approvalMode);
+            }
+            if (Array.isArray(config.availableModels)) {
+                setAvailableModels(config.availableModels);
+                const stored = readSelectedChatModel();
+                const validStored = config.availableModels.find(
+                    (m) => m.model === stored,
+                )?.model;
+                const fallback =
+                    config.defaultModel ||
+                    config.availableModels.find((m) => m.isDefault)?.model ||
+                    config.availableModels[0]?.model ||
+                    "";
+                const next = validStored || fallback;
+                setSelectedModel(next);
+                saveSelectedChatModel(next);
             }
         });
         return () => {
             active = false;
         };
+    }, []);
+
+    const handleChangeModel = useCallback((nextModel) => {
+        setSelectedModel(nextModel);
+        saveSelectedChatModel(nextModel);
     }, []);
 
     const handleChangeApprovalMode = useCallback(
@@ -1063,16 +1097,13 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             onSubmit={handleSubmit}
                                             onCancel={cancelTurn}
-                                            deepThinking={deepThinking}
                                             approvalMode={approvalMode}
                                             onChangeApprovalMode={
                                                 handleChangeApprovalMode
                                             }
-                                            onToggleDeepThinking={() =>
-                                                setDeepThinking(
-                                                    (current) => !current,
-                                                )
-                                            }
+                                            availableModels={availableModels}
+                                            selectedModel={selectedModel}
+                                            onChangeModel={handleChangeModel}
                                             plugins={plugins}
                                             t={t}
                                         />
@@ -1101,12 +1132,11 @@ const WorkspaceAgentChatContent = () => {
                                 onRetryAttachment={handleRetryAttachment}
                                 onSubmit={handleSubmit}
                                 onCancel={cancelTurn}
-                                deepThinking={deepThinking}
-                                onToggleDeepThinking={() =>
-                                    setDeepThinking((current) => !current)
-                                }
                                 approvalMode={approvalMode}
                                 onChangeApprovalMode={handleChangeApprovalMode}
+                                availableModels={availableModels}
+                                selectedModel={selectedModel}
+                                onChangeModel={handleChangeModel}
                                 plugins={plugins}
                                 onPluginPreview={setPreviewPlugin}
                             />
@@ -1230,16 +1260,13 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             onSubmit={handleSubmit}
                                             onCancel={cancelTurn}
-                                            deepThinking={deepThinking}
                                             approvalMode={approvalMode}
                                             onChangeApprovalMode={
                                                 handleChangeApprovalMode
                                             }
-                                            onToggleDeepThinking={() =>
-                                                setDeepThinking(
-                                                    (current) => !current,
-                                                )
-                                            }
+                                            availableModels={availableModels}
+                                            selectedModel={selectedModel}
+                                            onChangeModel={handleChangeModel}
                                             plugins={plugins}
                                             t={t}
                                         />

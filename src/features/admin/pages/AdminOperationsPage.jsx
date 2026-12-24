@@ -85,8 +85,9 @@ export default function AdminOperationsPage({ kind }) {
             render: (row) =>
                 row.userId ? (
                     <Link
-                        className="font-medium text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
+                        className="block max-w-44 truncate font-medium text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
                         to={`/admin/users/${row.userId}`}
+                        title={row.username || `#${row.userId}`}
                     >
                         {row.username || `#${row.userId}`}
                     </Link>

@@ -1,7 +1,7 @@
 import { agentPluginService } from "../services/agentPluginService";
 import FileArtifactIcon from "./FileArtifactIcon";
-import Button from "@shared/ui/primitives/Button";
 import ApprovalModeMenu from "./ApprovalModeMenu";
+import ModelSelectMenu from "./ModelSelectMenu";
 import PluginIcon from "./PluginIcon";
 import {
     extractActiveMentionQuery,
@@ -16,7 +16,6 @@ import {
     AtSign,
     Blocks,
     BookOpen,
-    Brain,
     Check,
     Globe,
     Image as ImageIcon,
@@ -195,16 +194,17 @@ const AgentComposer = ({
     textareaRef,
     alwaysExpanded = false,
     showQuickActions = false,
-    deepThinking = false,
     approvalMode = "ask",
+    availableModels = [],
+    selectedModel = "",
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
     onRetryAttachment,
     onSubmit,
     onCancel,
-    onToggleDeepThinking,
     onChangeApprovalMode,
+    onChangeModel,
     onOpenContext,
     plugins = [],
     quickActions = QUICK_ACTIONS,
@@ -278,6 +278,7 @@ const AgentComposer = ({
         };
     }, [alwaysExpanded, input, multiline, textareaRef]);
 
+    const addList = useRef(null);
     const mentionList = useRef(null);
     const [runtimeTools, setRuntimeTools] = useState([]);
     const wantsCatalog = mentionTriggered || addMenuOpen || /(?:^|\s)@/.test(input);
@@ -294,12 +295,6 @@ const AgentComposer = ({
 
     const orderedPlugins = useMemo(() => {
         const rank = new Map(recentPluginIds.map((id, index) => [id, index]));
-        const packs = [...new Set(runtimeTools.map(item => item.category))].map(category => ({
-            id: "pack-" + category,
-            key: "pack_" + category,
-            name: "pack_" + category,
-            description: t("agentRuntime.pack", { category }),
-        }));
         const tools = runtimeTools.map(item => ({
             id: "tool-" + item.name,
             key: item.name,
@@ -309,7 +304,7 @@ const AgentComposer = ({
                 : item.name === "create_storybook" ? t("storybook.create")
                 : item.name === "edit_storybook" ? t("storybook.edit") : item.brief,
         }));
-        return [...plugins, ...packs, ...tools].sort(
+        return [...plugins, ...tools].sort(
             (a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999),
         );
     }, [plugins, recentPluginIds, runtimeTools, t]);
@@ -352,6 +347,32 @@ const AgentComposer = ({
         (Boolean(activeMention) || mentionTriggered) &&
         !mentionDismissed &&
         orderedPlugins.length > 0;
+
+    useLayoutEffect(() => {
+        if (!addMenuOpen && !mentionMenuOpen) return;
+        const anchor = menuRef.current;
+        const fitMenus = () => {
+            let top = 0;
+            for (let parent = anchor.parentElement; parent; parent = parent.parentElement) {
+                if (getComputedStyle(parent).overflowY.match(/hidden|clip|auto|scroll/)) {
+                    top = Math.max(top, parent.getBoundingClientRect().top);
+                }
+            }
+            for (const menu of [addList.current, mentionList.current]) {
+                if (!menu) continue;
+                const available = menu.getBoundingClientRect().bottom - top - 12;
+                menu.style.maxHeight = "min(24rem, " + Math.max(0, available) + "px)";
+            }
+        };
+        fitMenus();
+        const observer = typeof ResizeObserver === "function" ? new ResizeObserver(fitMenus) : null;
+        observer?.observe(anchor);
+        window.addEventListener("resize", fitMenus);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", fitMenus);
+        };
+    }, [addMenuOpen, mentionMenuOpen]);
 
     useEffect(() => {
         setMentionIndex(0);
@@ -637,7 +658,7 @@ const AgentComposer = ({
                         </button>
 
                         {addMenuOpen ? (
-                            <div className="absolute bottom-12 left-0 z-30 max-h-[60vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
+                            <div ref={addList} className="absolute bottom-12 left-0 z-30 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
                                 <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                     {t("workspace.agent.addSection", "添加")}
                                 </div>
@@ -726,7 +747,7 @@ const AgentComposer = ({
                             <div
                                 ref={mentionList}
                                 role="listbox"
-                                className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-[45vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
+                                className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
                             >
                                 {mentionCandidates.length ? (
                                     mentionCandidates.map((plugin, index) => {
@@ -822,44 +843,15 @@ const AgentComposer = ({
                                 />
                             ) : null}
 
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="xs"
-                                icon={BookOpen}
-                                className={multiline ? "shrink-0" : "order-3 shrink-0"}
-                                aria-label={t("storybook.launch")}
-                                title={t("storybook.launch")}
-                                disabled={locked || uploadingAttachments || isActive}
-                                onClick={() => onSubmit("storybook")}
-                            >
-                                <span className="hidden md:inline">{t("storybook.brand")}</span>
-                            </Button>
-                            {onToggleDeepThinking ? (
-                                <button
-                                    type="button"
-                                    onClick={onToggleDeepThinking}
-                                    aria-pressed={Boolean(deepThinking)}
-                                    aria-label={t(
-                                        "blog.agentChat.deepThinking",
-                                    )}
-                                    title={t("blog.agentChat.deepThinkingHint")}
-                                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-150 ${
-                                        multiline ? "" : "order-3"
-                                    } ${
-                                        deepThinking
-                                            ? "border-brand/25 bg-brand-soft text-brand-fg"
-                                            : "border-transparent text-ink-muted hover:bg-surface-hover hover:text-ink"
-                                    }`}
-                                >
-                                    <Brain
-                                        className="h-4 w-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span className="hidden sm:inline">
-                                        {t("blog.agentChat.deepThinking")}
-                                    </span>
-                                </button>
+                            {availableModels.length > 0 ? (
+                                <ModelSelectMenu
+                                    models={availableModels}
+                                    value={selectedModel}
+                                    onChange={onChangeModel}
+                                    disabled={isActive}
+                                    multiline={multiline}
+                                    t={t}
+                                />
                             ) : null}
 
                             {isActive ? (

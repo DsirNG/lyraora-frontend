@@ -79,6 +79,14 @@ export const authService = {
             dedupe: false,
         }),
 
+    /** Bind or update the signed-in user's email after verifying the 6-digit code. */
+    updateEmail: (data) =>
+        put(`${BASE}/email`, data, {
+            _sensitive: true,
+            _skipRetry: true,
+            dedupe: false,
+        }),
+
     /**
      * 登录（支持密码或验证码）
      * POST /api/auth/login

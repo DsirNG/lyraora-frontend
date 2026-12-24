@@ -147,7 +147,7 @@ function OrdersContent({ refresh }) {
             <ConfirmModal isOpen={Boolean(quote)} title={t("webAccount.refundTitle")} confirming={Boolean(busy)} onClose={() => { if (!lock.current) setQuote(null); }} onConfirm={confirmRefund}>
                 {quote ? <div className="space-y-3 text-caption text-ink-secondary"><div>{t("webAccount.refundBody", { remaining: quote.remainingPoints ?? 0, original: quote.originalPoints ?? 0, amount: money(quote.amount, i18n.language) })}</div>{quote.terminatesSubscription ? <div>{t("webAccount.refundEndsPlan")}</div> : null}{error ? <div role="alert" className="text-danger-fg">{error === "actionFailed" ? t("webAccount.actionFailed") : error}</div> : null}</div> : null}
             </ConfirmModal>
-            {target ? <MiniPaymentQrModal target={target} onClose={() => setTarget(null)} onPaid={onPaid} /> : null}
+            {target ? <MiniPaymentQrModal target={target} onClose={() => { setTarget(null); void load(); }} onPaid={onPaid} /> : null}
         </section>
     );
 }

@@ -14,6 +14,31 @@ import {
 import { runtimeMentions } from "../utils/runtimeMentions";
 
 const BASE = "/api/agent/conversations";
+const SELECTED_MODEL_STORAGE_KEY = "agent.selectedModel";
+
+export const readSelectedChatModel = () => {
+    try {
+        return (
+            window.localStorage.getItem(SELECTED_MODEL_STORAGE_KEY)?.trim() ||
+            ""
+        );
+    } catch {
+        return "";
+    }
+};
+
+export const saveSelectedChatModel = (model) => {
+    try {
+        const trimmed = typeof model === "string" ? model.trim() : "";
+        if (trimmed) {
+            window.localStorage.setItem(SELECTED_MODEL_STORAGE_KEY, trimmed);
+        } else {
+            window.localStorage.removeItem(SELECTED_MODEL_STORAGE_KEY);
+        }
+    } catch {
+        // Ignore storage restrictions.
+    }
+};
 
 export const agentConversationService = {
     exportModel: (model, format, signal) =>
@@ -126,16 +151,21 @@ export const agentConversationService = {
         content,
         attachments,
         onEvent,
-        { clientTurnId, edit, allowPaidEdit: _obsolete, ...config } = {},
-        deepThinking = false,
-    ) =>
-        postStream(
+        { clientTurnId, edit, model, allowPaidEdit: _obsolete, ...config } = {},
+        _deepThinking = false,
+    ) => {
+        const effectiveModel =
+            typeof model === "string" && model.trim()
+                ? model.trim()
+                : readSelectedChatModel();
+        return postStream(
             `${BASE}/${id}/messages/stream`,
             {
                 content,
                 attachments,
-                deepThinking,
+                deepThinking: false,
                 ...runtimeMentions(content),
+                ...(effectiveModel ? { model: effectiveModel } : {}),
                 ...(edit ? { edit } : {}),
                 ...(clientTurnId ? { clientTurnId } : {}),
                 locale: (
@@ -149,7 +179,8 @@ export const agentConversationService = {
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
             },
             { onEvent, ...config },
-        ),
+        );
+    },
     /** 请求停止当前正在执行的一轮 */
     cancel: (id, target, config) => post(`${BASE}/${id}/cancel`, target, config),
     /** Reads durable approval requests so a reload can restore a paused action. */

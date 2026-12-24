@@ -125,12 +125,24 @@ const AdminFeatureModelConfigsPage = () => {
             key: "primary",
             title: t("admin.configs.primary"),
             width: "28%",
-            render: (config) =>
-                renderSlot(
-                    config.primaryProviderId,
-                    config.primaryModel,
-                    config.primaryApiStyle,
-                ),
+            render: (config) => (
+                <div className="space-y-1">
+                    {renderSlot(
+                        config.primaryProviderId,
+                        config.primaryModel,
+                        config.primaryApiStyle,
+                    )}
+                    {config.featureKey === "agent" &&
+                        Array.isArray(config.selectableModels) &&
+                        config.selectableModels.length > 0 && (
+                            <div className="text-micro text-ink-muted">
+                                {t("admin.configs.selectableCount", {
+                                    count: config.selectableModels.length,
+                                })}
+                            </div>
+                        )}
+                </div>
+            ),
         },
         {
             key: "fallback",

@@ -118,16 +118,47 @@ const AdminUsersPage = () => {
         },
         {
             key: "email",
-            title: t("admin.users.email"),
-            width: "17%",
-            render: (user) => (
-                <span
-                    className="block truncate text-caption text-ink-muted"
-                    title={user.email}
-                >
-                    {user.email || "—"}
-                </span>
-            ),
+            title: t("admin.users.loginMethods"),
+            width: "19%",
+            render: (user) => {
+                const methods = [
+                    user.phoneBound
+                        ? user.phoneMasked
+                            ? `${t("admin.users.methodPhone")} · ${user.phoneMasked}`
+                            : t("admin.users.methodPhone")
+                        : null,
+                    user.wechatBound ? t("admin.users.methodWechat") : null,
+                    user.email ? t("admin.users.methodEmail") : null,
+                ].filter(Boolean);
+                return (
+                    <div className="min-w-0 space-y-1">
+                        {user.email ? (
+                            <span
+                                className="block truncate text-caption text-ink-muted"
+                                title={user.email}
+                            >
+                                {user.email}
+                            </span>
+                        ) : null}
+                        <div className="flex flex-wrap gap-1">
+                            {methods.length > 0 ? (
+                                methods.map((label) => (
+                                    <span
+                                        key={label}
+                                        className="inline-flex rounded-full bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary"
+                                    >
+                                        {label}
+                                    </span>
+                                ))
+                            ) : (
+                                <span className="text-caption text-ink-faint">
+                                    —
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                );
+            },
         },
         {
             key: "role",

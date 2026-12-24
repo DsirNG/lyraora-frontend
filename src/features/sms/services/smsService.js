@@ -133,9 +133,61 @@ export const getOrderCostPoints = (order, pointsPerUsd) => {
     return usdToSmsPoints(order?.price, pointsPerUsd);
 };
 
+const extractDurationPrices = (value) => {
+    const map = {};
+    const add = (hoursRaw, priceRaw) => {
+        const hours = Number(hoursRaw);
+        const price = Number(priceRaw);
+        if (Number.isInteger(hours) && hours > 0 && hours <= 4320 && Number.isFinite(price) && price > 0) {
+            map[hours] = price;
+        }
+    };
+    const visit = (source) => {
+        if (!source || typeof source !== "object") return;
+        if (Array.isArray(source)) {
+            for (const item of source) {
+                if (item && typeof item === "object") {
+                    add(item.duration?.value ?? item.duration ?? item.durationHours ?? item.hours, item.price ?? item.cost);
+                }
+            }
+            return;
+        }
+        for (const [k, v] of Object.entries(source)) {
+            if (/^\d+$/.test(k)) {
+                add(k, typeof v === "object" && v !== null ? (v.price ?? v.cost ?? v.default) : v);
+            }
+        }
+    };
+    const prices = value?.prices;
+    if (prices && typeof prices === "object") {
+        visit(prices);
+        visit(prices.durations);
+        visit(prices.custom);
+        visit(prices.extended);
+    }
+    visit(value?.durations);
+    return map;
+};
+
+const extractLowestMapPrice = (priceMap) => {
+    if (!priceMap || typeof priceMap !== "object" || Array.isArray(priceMap)) return null;
+    let lowest = null;
+    for (const [priceKey, countRaw] of Object.entries(priceMap)) {
+        const price = Number(priceKey);
+        const count = Number(countRaw);
+        if (!Number.isFinite(price) || price <= 0) continue;
+        if (Number.isFinite(count) && count <= 0) continue;
+        if (lowest === null || price < lowest) lowest = price;
+    }
+    return lowest;
+};
+
 const extractPriceAndCount = (value) => {
     if (!value || typeof value !== "object") return null;
     const rawPrice =
+        extractLowestMapPrice(value.map) ??
+        value.prices?.min ??
+        value.prices?.retail ??
         value.prices?.default ??
         value.price ??
         value.cost ??
@@ -152,10 +204,12 @@ const extractPriceAndCount = (value) => {
     const price = Number(rawPrice);
     const count = rawCount === undefined || rawCount === null ? null : Number(rawCount);
     if (!Number.isFinite(price) && !Number.isFinite(count)) return null;
+    const durationPrices = extractDurationPrices(value);
     return {
         price: Number.isFinite(price) ? price : null,
         count: Number.isFinite(count) ? count : null,
         operator: typeof value.operator === "string" ? value.operator : "",
+        ...(Object.keys(durationPrices).length ? { durationPrices } : {}),
     };
 };
 
@@ -297,6 +351,9 @@ export const smsService = {
 
     replaceActivation: (id, config) =>
         http.post(`/api/sms/activations/${encodeURIComponent(id)}/replace`, {}, config),
+
+    resendActivation: (id, config) =>
+        http.post(`/api/sms/activations/${encodeURIComponent(id)}/resend`, {}, config),
 
     getProlongOptions: (id, config) =>
         http.get(`/api/sms/activations/${encodeURIComponent(id)}/prolong/options`, {}, config),

@@ -772,12 +772,9 @@ const AgentConversationTimeline = memo(
                         />
                     )}
                     {cancelling && (
-                        <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3 text-body font-semibold text-ink-secondary">
-                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                            <span className="min-w-0 whitespace-pre-wrap break-words">
-                                {t("blog.agentChat.stopping")}
-                            </span>
-                        </div>
+                        <ThinkingIndicator
+                            label={t("blog.agentChat.stopping")}
+                        />
                     )}
                     <div ref={chatEndRef} className="h-2" />
                 </div>

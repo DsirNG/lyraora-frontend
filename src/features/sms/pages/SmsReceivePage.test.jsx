@@ -44,6 +44,11 @@ async function chooseService(name = /Telegram/) {
     fireEvent.click(await screen.findByRole("button", { name }));
 }
 
+async function selectProvider(provider) {
+    fireEvent.click(document.getElementById("sms-provider-select"));
+    fireEvent.click(await screen.findByRole("option", { name: new RegExp(`smsReceive\\.providers\\.${provider}`) }));
+}
+
 describe("SmsReceivePage", () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -252,7 +257,7 @@ describe("SmsReceivePage", () => {
         );
         expect(await screen.findByText("116.862")).toBeInTheDocument();
 
-        expect(screen.getByText("smsReceive.heroNotice")).toBeInTheDocument();
+        expect(screen.getByText("smsReceive.usageGuide.heroWindow")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "smsReceive.finish" })).toBeNull();
         if (received) {
             fireEvent.click(screen.getByRole("button", { name: /smsReceive\.checkCode/ }));
@@ -365,9 +370,26 @@ describe("SmsReceivePage", () => {
         const logo = zeta.querySelector("img");
         expect(logo.src).toContain("/service/acz0.webp");
         fireEvent.error(logo);
+        expect(zeta.querySelector("img").src).toBe("https://cdn.simpleicons.org/zetaapp");
+        fireEvent.error(zeta.querySelector("img"));
+        expect(zeta.querySelector("img").src).toBe("https://icons.duckduckgo.com/ip3/zetaapp.com.ico");
+        fireEvent.error(zeta.querySelector("img"));
         expect(zeta.querySelector("img")).toBeNull();
         expect(zeta).toHaveTextContent("ZetaApp");
-        fireEvent.click(screen.getByRole("tab", { name: /Bee-SMS/ }));
+        await selectProvider("bee");
+        fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "Mail2World" } });
+        const beeRow = await screen.findByRole("button", { name: /Mail2World/ });
+        const beeLogo = beeRow.querySelector("img");
+        expect(beeLogo.src).toContain("/service/m2w0.webp");
+        fireEvent.error(beeLogo);
+        expect(beeRow.querySelector("img").src).toContain("bee-sms.com/image/m2w.png");
+        fireEvent.error(beeRow.querySelector("img"));
+        expect(beeRow.querySelector("img").src).toBe("https://cdn.simpleicons.org/mail2world");
+        fireEvent.error(beeRow.querySelector("img"));
+        expect(beeRow.querySelector("img").src).toBe("https://icons.duckduckgo.com/ip3/mail2world.com.ico");
+        fireEvent.error(beeRow.querySelector("img"));
+        expect(beeRow.querySelector("img")).toBeNull();
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
         await chooseService(/OpenAI/);
         expect(screen.queryByText(/smsReceive.pointsRateNotice/)).not.toBeInTheDocument();
         fireEvent.click(await screen.findByRole("button", { name: /smsReceive.getNumber/ }));
@@ -435,7 +457,7 @@ describe("SmsReceivePage", () => {
             await screen.findByText('smsReceive.pointsAmount:{"points":"14"}'),
         ).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("tab", { name: /Bee-SMS/ }));
+        await selectProvider("bee");
         expect(screen.getByText("smsReceive.selectToQuery")).toBeInTheDocument();
         expect(httpGetMock.mock.calls.filter(([url]) => url === "/api/sms/offers")).toHaveLength(1);
         const picker = await screen.findByRole("combobox", { name: "smsReceive.chooseService" });
@@ -465,12 +487,12 @@ describe("SmsReceivePage", () => {
         expect(screen.queryByRole("button", { name: "smsReceive.replace" })).toBeNull();
         expect(screen.queryByRole("button", { name: "smsReceive.prolong" })).toBeNull();
         expect(screen.getByText(/smsReceive.timeLeft/)).toBeInTheDocument();
-        expect(screen.getByText("smsReceive.beeNotice")).toBeInTheDocument();
+        expect(screen.getByText("smsReceive.usageGuide.beeCancel")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /smsReceive.cancelIn/ })).toBeDisabled();
         expect(await screen.findByRole("button", { name: "smsReceive.cancel" }, { timeout: 3500 })).toBeEnabled();
 
-        // Switching back to HeroSMS tab must keep the Bee order visible in the right panel
-        fireEvent.click(screen.getByRole("tab", { name: /HeroSMS/ }));
+        // Switching back to Pro Channel must keep the in-progress Economy order visible in the right panel
+        await selectProvider("herosms");
         expect(screen.getByText("15550009901")).toBeInTheDocument();
     });
 
@@ -534,5 +556,161 @@ describe("SmsReceivePage", () => {
                 { _silent: true },
             );
         });
+    });
+
+    it("surfaces WRONG_MAX_PRICE minimum price, auto-refreshes offers, and applies floor for retry", async () => {
+        httpGetMock.mockImplementation(async (url) => {
+            if (url === "/api/sms/config") return { enabled: true, pointsPerUsd: 70 };
+            if (url === "/api/sms/offers") return [{ service: "wa", country: 187, price: 1.5, count: 12 }];
+            return [];
+        });
+        httpPostMock
+            .mockRejectedValueOnce({
+                response: {
+                    status: 422,
+                    data: {
+                        code: 422,
+                        message: "当前号码最低价已涨至 129.5 积分，请重新查询报价",
+                        data: { code: "WRONG_MAX_PRICE", minPriceUsd: 1.85, minPricePoints: 129.5 },
+                    },
+                },
+            })
+            .mockResolvedValueOnce({
+                data: [{ id: "act-new", service: "wa", country: 187, phone: "12025550100", status: 4, costMilli: 129500 }],
+            });
+
+        render(<SmsReceivePage />);
+        await chooseService(/WhatsApp/);
+        fireEvent.click(await screen.findByRole("button", { name: /#187/ }));
+        fireEvent.click(await screen.findByRole("button", { name: /smsReceive.getNumber/ }));
+
+        await waitFor(() => {
+            expect(toastMock.error).toHaveBeenCalledWith(
+                'smsReceive.priceIncreasedWithMin:{"points":"129.5"}',
+            );
+        });
+        await waitFor(() => {
+            expect(httpGetMock.mock.calls.filter(([url]) => url === "/api/sms/offers")).toHaveLength(2);
+        });
+        expect((await screen.findAllByText(/129\.5/)).length).toBeGreaterThan(0);
+        fireEvent.click(screen.getByRole("button", { name: /smsReceive.getNumber/ }));
+        await waitFor(() => {
+            expect(httpPostMock).toHaveBeenLastCalledWith(
+                "/api/sms/activations",
+                expect.objectContaining({ provider: "herosms", service: "wa", country: 187, maxPrice: 1.85 }),
+                { _silent: true },
+            );
+        });
+    });
+
+    it("supports HeroSMS duration selection, 2-min replace cooldown, free resend, and provider usage guide", async () => {
+        httpGetMock.mockImplementation(async (url) => {
+            if (url === "/api/sms/config") {
+                return {
+                    enabled: true,
+                    pointsPerUsd: 70,
+                    providers: [
+                        { id: "herosms", enabled: true },
+                        { id: "bee", enabled: true },
+                    ],
+                };
+            }
+            if (url === "/api/sms/offers") {
+                return {
+                    data: {
+                        wa: {
+                            187: {
+                                prices: { default: 1.5, retail: 1.95, min: 1.95 },
+                                counts: { total: 50, defaultPrice: 50 },
+                                map: { "1.9500": 50, "2.6000": 60 },
+                            },
+                        },
+                    },
+                };
+            }
+            if (url === "/api/sms/activations") {
+                return {
+                    data: [
+                        {
+                            id: "hero-resend-1",
+                            provider: "herosms",
+                            service: "wa",
+                            country: 187,
+                            phone: "14155550199",
+                            status: 6,
+                            smsCode: "888999",
+                            otpReceivedAt: new Date().toISOString(),
+                            createdAt: new Date().toISOString(),
+                            expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+                            costMilli: 136500,
+                        },
+                    ],
+                };
+            }
+            return [];
+        });
+        httpPostMock.mockImplementation(async (url) => {
+            if (url === "/api/sms/activations/hero-resend-1/resend") {
+                return {
+                    id: "hero-resend-1",
+                    provider: "herosms",
+                    service: "wa",
+                    country: 187,
+                    phone: "14155550199",
+                    status: 3,
+                    smsCode: "888999",
+                    otpReceivedAt: new Date().toISOString(),
+                    createdAt: new Date().toISOString(),
+                    expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+                    costMilli: 136500,
+                };
+            }
+            if (url === "/api/sms/activations") {
+                return {
+                    data: [
+                        {
+                            id: "hero-dur-24",
+                            provider: "herosms",
+                            service: "wa",
+                            country: 187,
+                            phone: "14155550200",
+                            status: 4,
+                            durationHours: 24,
+                            createdAt: new Date().toISOString(),
+                            costMilli: 273000,
+                        },
+                    ],
+                };
+            }
+            return {};
+        });
+
+        render(<SmsReceivePage />);
+
+        // Provider-specific usage guide renders HeroSMS tips
+        expect(await screen.findByText("smsReceive.usageGuide.heroWindow")).toBeInTheDocument();
+
+        // Free resend button is visible for active HeroSMS order with received code within expiry
+        fireEvent.click(await screen.findByRole("button", { name: "smsReceive.resend" }));
+        await waitFor(() => {
+            expect(httpPostMock).toHaveBeenCalledWith("/api/sms/activations/hero-resend-1/resend", {}, { _silent: true });
+        });
+
+        // Select WhatsApp -> US #187 -> 1 day (24h) duration -> buy sends duration: 24 & maxPrice: 3.9
+        await chooseService(/WhatsApp/);
+        fireEvent.click(await screen.findByRole("button", { name: /#187/ }));
+        fireEvent.click(await screen.findByRole("button", { name: /smsReceive\.durationDays:\{"days":1\}/ }));
+        fireEvent.click(screen.getByRole("button", { name: /smsReceive.getNumber/ }));
+
+        await waitFor(() => {
+            expect(httpPostMock).toHaveBeenCalledWith(
+                "/api/sms/activations",
+                expect.objectContaining({ provider: "herosms", service: "wa", country: 187, duration: 24, maxPrice: 3.9 }),
+                { _silent: true },
+            );
+        });
+
+        // Newly purchased HeroSMS order shows 2-minute replace cooldown disabled button
+        expect(await screen.findByRole("button", { name: /smsReceive\.replaceIn/ })).toBeDisabled();
     });
 });

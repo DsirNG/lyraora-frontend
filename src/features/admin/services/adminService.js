@@ -72,6 +72,8 @@ export const adminService = {
         post(`/api/admin/users/${id}/points-grants`, payload, config),
     deductUserPoints: (id, payload, config) =>
         post(`/api/admin/users/${id}/points-deductions`, payload, config),
+    grantUserSubscription: (id, payload, config) =>
+        post(`/api/admin/users/${id}/subscription-grants`, payload, config),
     getMail: (_params, config) => get("/api/admin/mail", undefined, config),
     saveMail: (payload, config) => put("/api/admin/mail", payload, config),
     getMailLogs: (params, config) =>

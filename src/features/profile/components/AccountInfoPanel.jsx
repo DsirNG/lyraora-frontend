@@ -1,20 +1,33 @@
 import Button from "@shared/ui/primitives/Button";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
     AtSign,
     CalendarDays,
     Camera,
+    Check,
     CheckCircle2,
+    KeyRound,
     Loader2,
+    Pencil,
     Shield,
     UserRound,
+    X,
 } from "lucide-react";
 import { upload as uploadFile } from "@api";
-import { updateProfile, useAuthSession } from "@features/auth";
+import {
+    sendEmailCode,
+    updateEmail,
+    updateProfile,
+    useAuthSession,
+} from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
 import FormField from "@shared/ui/forms/FormField";
 import { formInputCls } from "@shared/ui/forms/formStyles";
+
+const USERNAME_PATTERN = /^[A-Za-z0-9_@.+-]{3,30}$/;
+const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_CONTENT_TYPES = new Set([
@@ -38,7 +51,25 @@ const AccountInfoPanel = () => {
     const [saving, setSaving] = useState(false);
     const [avatarUploading, setAvatarUploading] = useState(false);
     const [avatarError, setAvatarError] = useState(false);
+    const [editingUsername, setEditingUsername] = useState(false);
+    const [usernameDraft, setUsernameDraft] = useState(userInfo?.username || "");
+    const [savingUsername, setSavingUsername] = useState(false);
+    const [editingEmail, setEditingEmail] = useState(false);
+    const [emailDraft, setEmailDraft] = useState(userInfo?.email || "");
+    const [emailCode, setEmailCode] = useState("");
+    const [sendingEmailCode, setSendingEmailCode] = useState(false);
+    const [emailCountdown, setEmailCountdown] = useState(0);
+    const [savingEmail, setSavingEmail] = useState(false);
     const avatarInputRef = useRef(null);
+
+    useEffect(() => {
+        if (emailCountdown <= 0) return undefined;
+        const timer = setTimeout(
+            () => setEmailCountdown((seconds) => Math.max(0, seconds - 1)),
+            1000,
+        );
+        return () => clearTimeout(timer);
+    }, [emailCountdown]);
 
     const dateFormatter = useMemo(
         () =>
@@ -127,6 +158,126 @@ const AccountInfoPanel = () => {
         }
     };
 
+    const openUsernameEditor = () => {
+        setUsernameDraft(userInfo?.username || "");
+        setEditingUsername(true);
+    };
+
+    const handleSaveUsername = async () => {
+        const trimmedUsername = usernameDraft.trim();
+        if (!USERNAME_PATTERN.test(trimmedUsername)) {
+            toast.error(t("profile.account.usernameInvalid"));
+            return;
+        }
+        if (trimmedUsername === userInfo?.username) {
+            setEditingUsername(false);
+            return;
+        }
+        setSavingUsername(true);
+        try {
+            const updated = await updateProfile({
+                username: trimmedUsername,
+                nickname: (
+                    userInfo?.nickname ||
+                    nickname.trim() ||
+                    trimmedUsername
+                ).trim(),
+                avatar: (userInfo?.avatar ?? avatar.trim() ?? "").trim(),
+            });
+            window.dispatchEvent(
+                new CustomEvent("auth:user-updated", {
+                    detail: { user: updated },
+                }),
+            );
+            setEditingUsername(false);
+            toast.success(t("profile.account.usernameSaved"));
+        } catch {
+            // Shared HTTP handling presents the server error (e.g. username already taken).
+        } finally {
+            setSavingUsername(false);
+        }
+    };
+
+    const openEmailEditor = () => {
+        setEmailDraft(userInfo?.email || "");
+        setEmailCode("");
+        setEditingEmail(true);
+    };
+
+    const handleSendEmailCode = async () => {
+        const trimmedEmail = emailDraft.trim().toLowerCase();
+        if (!EMAIL_PATTERN.test(trimmedEmail)) {
+            toast.error(t("profile.account.emailInvalid"));
+            return;
+        }
+        if (sendingEmailCode || emailCountdown > 0) return;
+        setSendingEmailCode(true);
+        try {
+            await sendEmailCode(trimmedEmail, "bind");
+            setEmailCountdown(60);
+            toast.success(t("profile.account.emailCodeSent"));
+        } catch {
+            // Shared HTTP handling presents the server error.
+        } finally {
+            setSendingEmailCode(false);
+        }
+    };
+
+    const handleSaveEmail = async () => {
+        const trimmedEmail = emailDraft.trim().toLowerCase();
+        const trimmedCode = emailCode.trim();
+        if (!EMAIL_PATTERN.test(trimmedEmail)) {
+            toast.error(t("profile.account.emailInvalid"));
+            return;
+        }
+        if (!/^\d{6}$/.test(trimmedCode)) {
+            toast.error(t("profile.account.emailCodeInvalid"));
+            return;
+        }
+        setSavingEmail(true);
+        try {
+            const updated = await updateEmail({
+                email: trimmedEmail,
+                code: trimmedCode,
+            });
+            window.dispatchEvent(
+                new CustomEvent("auth:user-updated", {
+                    detail: { user: updated },
+                }),
+            );
+            setEditingEmail(false);
+            setEmailCode("");
+            toast.success(t("profile.account.emailSaved"));
+        } catch {
+            // Shared HTTP handling presents the server error.
+        } finally {
+            setSavingEmail(false);
+        }
+    };
+
+    const loginMethodBadges = [
+        userInfo?.phoneBound
+            ? {
+                  key: "phone",
+                  label: userInfo?.phoneMasked
+                      ? `${t("profile.account.methodPhone")} · ${userInfo.phoneMasked}`
+                      : t("profile.account.methodPhone"),
+              }
+            : null,
+        userInfo?.wechatBound
+            ? {
+                  key: "wechat",
+                  label: t("profile.account.methodWechat"),
+              }
+            : null,
+        userInfo?.email
+            ? {
+                  key: "email",
+                  label: t("profile.account.methodEmail"),
+              }
+            : null,
+    ].filter(Boolean);
+
     const readonlyFields = [
         {
             key: "username",
@@ -137,7 +288,8 @@ const AccountInfoPanel = () => {
         {
             key: "email",
             label: t("profile.account.email"),
-            value: userInfo?.email || userInfo?.username || "—",
+            value: userInfo?.email || t("profile.account.unbound"),
+            isMutedValue: !userInfo?.email,
             icon: AtSign,
         },
         {
@@ -262,35 +414,289 @@ const AccountInfoPanel = () => {
                 </div>
             </div>
 
-            {/* 2x2 Hairline Account Metadata Grid */}
-            <div className="grid overflow-hidden rounded-card border border-border-subtle bg-surface/40 divide-y divide-border-subtle sm:grid-cols-2 sm:divide-y-0">
-                {readonlyFields.map((field, index) => {
-                    const Icon = field.icon;
-                    return (
-                        <div
-                            key={field.key}
-                            className={`flex items-center gap-3.5 px-4 py-3.5 border-border-subtle transition-colors hover:bg-surface/80 ${
-                                index >= 2 ? "sm:border-t" : ""
-                            } ${index % 2 === 1 ? "sm:border-l" : ""}`}
-                        >
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-muted text-ink-muted">
-                                <Icon className="h-3.5 w-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                                <div className="text-micro font-medium text-ink-faint">
-                                    {field.label}
-                                </div>
-                                <div
-                                    className="truncate text-caption font-semibold text-ink"
-                                    title={field.value}
-                                >
-                                    {field.value}
+            {/* 2x2 Hairline Account Metadata Grid + Login Methods */}
+            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface/40">
+                <div className="grid divide-y divide-border-subtle sm:grid-cols-2 sm:divide-y-0">
+                    {readonlyFields.map((field, index) => {
+                        const Icon = field.icon;
+                        const isUsernameField = field.key === "username";
+                        const isEmailField = field.key === "email";
+                        return (
+                            <div
+                                key={field.key}
+                                className={`flex items-center gap-3.5 border-border-subtle px-4 py-3.5 transition-colors hover:bg-surface/80 ${
+                                    index >= 2 ? "sm:border-t" : ""
+                                } ${index % 2 === 1 ? "sm:border-l" : ""}`}
+                            >
+                                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-muted text-ink-muted">
+                                    <Icon className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="text-micro font-medium text-ink-faint">
+                                        {field.label}
+                                    </div>
+                                    {isUsernameField && editingUsername ? (
+                                        <div className="mt-1 flex items-center gap-1.5">
+                                            <input
+                                                type="text"
+                                                maxLength={30}
+                                                value={usernameDraft}
+                                                onChange={(event) =>
+                                                    setUsernameDraft(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (event.key === "Enter") {
+                                                        void handleSaveUsername();
+                                                    } else if (
+                                                        event.key === "Escape"
+                                                    ) {
+                                                        setEditingUsername(
+                                                            false,
+                                                        );
+                                                    }
+                                                }}
+                                                disabled={savingUsername}
+                                                placeholder={t(
+                                                    "profile.account.usernamePlaceholder",
+                                                )}
+                                                className={`${formInputCls} h-7 min-w-0 flex-1 rounded-lg px-2.5 text-caption`}
+                                                autoFocus
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void handleSaveUsername()
+                                                }
+                                                disabled={savingUsername}
+                                                aria-label={t(
+                                                    "profile.account.save",
+                                                )}
+                                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-ink text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
+                                            >
+                                                {savingUsername ? (
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                ) : (
+                                                    <Check className="h-3.5 w-3.5" />
+                                                )}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setEditingUsername(false)
+                                                }
+                                                disabled={savingUsername}
+                                                aria-label={t("common.cancel")}
+                                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border-subtle bg-surface text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center gap-1.5">
+                                            <div
+                                                className={`truncate text-caption font-semibold ${
+                                                    field.isMutedValue
+                                                        ? "text-ink-faint"
+                                                        : "text-ink"
+                                                }`}
+                                                title={field.value}
+                                            >
+                                                {field.value}
+                                            </div>
+                                            {isUsernameField ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={openUsernameEditor}
+                                                    title={t(
+                                                        "profile.account.editUsername",
+                                                    )}
+                                                    aria-label={t(
+                                                        "profile.account.editUsername",
+                                                    )}
+                                                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-muted hover:text-ink"
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                </button>
+                                            ) : null}
+                                            {isEmailField ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={openEmailEditor}
+                                                    title={t(
+                                                        "profile.account.editEmail",
+                                                    )}
+                                                    aria-label={t(
+                                                        "profile.account.editEmail",
+                                                    )}
+                                                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-muted hover:text-ink"
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
+                        );
+                    })}
+                </div>
+
+                {/* Bound Login Methods Strip */}
+                <div className="flex flex-wrap items-center gap-3.5 border-t border-border-subtle px-4 py-3.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-muted text-ink-muted">
+                        <KeyRound className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <div className="text-micro font-medium text-ink-faint">
+                            {t("profile.account.loginMethods")}
                         </div>
-                    );
-                })}
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                            {loginMethodBadges.length > 0 ? (
+                                loginMethodBadges.map((item) => (
+                                    <span
+                                        key={item.key}
+                                        className="inline-flex items-center rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary"
+                                    >
+                                        {item.label}
+                                    </span>
+                                ))
+                            ) : (
+                                <span className="text-caption text-ink-faint">
+                                    —
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            {/* Email Bind / Change Modal (only closable via the X button) */}
+            {editingEmail && typeof document !== "undefined"
+                ? createPortal(
+                      <div
+                          className="fixed inset-0 z-[70] flex items-center justify-center bg-canvas/70 p-4 backdrop-blur-sm"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-labelledby="account-email-modal-title"
+                      >
+                          <div className="w-full max-w-md space-y-5 rounded-modal border border-border bg-surface-elevated p-5 shadow-float">
+                              <div className="flex items-start justify-between gap-3">
+                                  <div>
+                                      <h3
+                                          id="account-email-modal-title"
+                                          className="text-title font-semibold text-ink"
+                                      >
+                                          {userInfo?.email
+                                              ? t("profile.account.changeEmailTitle")
+                                              : t("profile.account.bindEmailTitle")}
+                                      </h3>
+                                      <p className="mt-1 text-caption text-ink-muted">
+                                          {t("profile.account.emailEditHint")}
+                                      </p>
+                                  </div>
+                                  <button
+                                      type="button"
+                                      onClick={() => setEditingEmail(false)}
+                                      disabled={savingEmail}
+                                      aria-label={t("common.close")}
+                                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+                                  >
+                                      <X className="h-4 w-4" />
+                                  </button>
+                              </div>
+                              <div className="space-y-4">
+                                  <FormField
+                                      label={t("profile.account.email")}
+                                      htmlFor="account-email-input"
+                                  >
+                                      <input
+                                          id="account-email-input"
+                                          type="email"
+                                          value={emailDraft}
+                                          onChange={(event) =>
+                                              setEmailDraft(event.target.value)
+                                          }
+                                          placeholder={t(
+                                              "profile.account.emailPlaceholder",
+                                          )}
+                                          disabled={savingEmail}
+                                          className={`${formInputCls} rounded-xl`}
+                                          autoFocus
+                                      />
+                                  </FormField>
+                                  <FormField
+                                      label={t("profile.account.emailCodeLabel")}
+                                      htmlFor="account-email-code"
+                                  >
+                                      <div className="flex items-center gap-2">
+                                          <input
+                                              id="account-email-code"
+                                              type="text"
+                                              inputMode="numeric"
+                                              maxLength={6}
+                                              value={emailCode}
+                                              onChange={(event) =>
+                                                  setEmailCode(
+                                                      event.target.value.replace(
+                                                          /\D/g,
+                                                          "",
+                                                      ),
+                                                  )
+                                              }
+                                              placeholder={t(
+                                                  "profile.account.emailCodePlaceholder",
+                                              )}
+                                              disabled={savingEmail}
+                                              className={`${formInputCls} min-w-0 flex-1 rounded-xl`}
+                                          />
+                                          <Button
+                                              type="button"
+                                              variant="outline"
+                                              size="sm"
+                                              loading={sendingEmailCode}
+                                              disabled={
+                                                  emailCountdown > 0 ||
+                                                  savingEmail
+                                              }
+                                              onClick={() =>
+                                                  void handleSendEmailCode()
+                                              }
+                                              className="shrink-0 rounded-xl"
+                                          >
+                                              {emailCountdown > 0
+                                                  ? t(
+                                                        "profile.account.resendCode",
+                                                        {
+                                                            seconds:
+                                                                emailCountdown,
+                                                        },
+                                                    )
+                                                  : t(
+                                                        "profile.account.sendCode",
+                                                    )}
+                                          </Button>
+                                      </div>
+                                  </FormField>
+                              </div>
+                              <div className="flex justify-end">
+                                  <Button
+                                      type="button"
+                                      variant="ink"
+                                      size="sm"
+                                      loading={savingEmail}
+                                      onClick={() => void handleSaveEmail()}
+                                      className="rounded-full px-5"
+                                  >
+                                      {t("profile.account.saveEmail")}
+                                  </Button>
+                              </div>
+                          </div>
+                      </div>,
+                      document.body,
+                  )
+                : null}
         </section>
     );
 };

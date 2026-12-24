@@ -12,5 +12,7 @@ export {
     isLoggedIn,
     logout,
     changePassword,
+    sendEmailCode,
+    updateEmail,
     updateProfile,
 } from "./capabilities";

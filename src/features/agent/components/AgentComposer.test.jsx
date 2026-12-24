@@ -297,3 +297,23 @@ it("finds runtime tools in the existing mention picker and inserts the stable id
         catalog.mockRestore();
     }
 });
+
+it("keeps tools but hides capability packs and fits the add menu above the composer", async () => {
+    const { agentPluginService } = await import("../services/agentPluginService");
+    const catalog = vi.spyOn(agentPluginService, "listRuntimeTools").mockResolvedValue([
+        { name: "generate_3d_model", category: "modeling", brief: "3D" },
+    ]);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 260 });
+    try {
+        renderComposer({ input: "@", t: key => key });
+        await screen.findByRole("option", { name: /generate_3d_model/ });
+        expect(screen.queryByText("pack_modeling")).toBeNull();
+        fireEvent.click(screen.getByTitle("blog.agentChat.addAttachment"));
+        const tool = await screen.findByText("generate_3d_model");
+        expect(screen.queryByText("pack_modeling")).toBeNull();
+        expect(tool.closest(".overflow-y-auto").style.maxHeight).toContain("248px");
+    } finally {
+        rect.mockRestore();
+        catalog.mockRestore();
+    }
+});

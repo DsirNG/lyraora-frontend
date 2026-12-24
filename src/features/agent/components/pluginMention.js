@@ -45,15 +45,27 @@ export const extractActiveMentionQuery = (text, caret = text?.length ?? 0) => {
     };
 };
 
-/** Filters candidate plugins by `@query` against key, name, or description. */
+/** Filters candidate plugins by `@query` against key, name, or description, ranking name/segment hits first. */
 export const filterMentionPlugins = (plugins, query) => {
     const normalized = String(query || "").trim().toLowerCase();
     if (!normalized) return plugins;
-    return plugins.filter((plugin) => {
-        const haystack =
-            `${plugin.key || ""} ${plugin.name || ""} ${plugin.description || ""}`.toLowerCase();
-        return haystack.includes(normalized);
-    });
+    const score = (plugin) => {
+        const key = String(plugin.key || "").toLowerCase();
+        const name = String(plugin.name || "").toLowerCase();
+        if (key === normalized || name === normalized) return 0;
+        if (key.startsWith(normalized) || name.startsWith(normalized)) return 1;
+        const segments = `${key}_${name}`.split(/[^a-z0-9\u4e00-\u9fa5]+/).filter(Boolean);
+        if (segments.some((seg) => seg.startsWith(normalized))) return 2;
+        if (key.includes(normalized) || name.includes(normalized)) return 3;
+        const desc = String(plugin.description || "").toLowerCase();
+        if (desc.includes(normalized)) return 4;
+        return -1;
+    };
+    return plugins
+        .map((plugin, index) => ({ plugin, rank: score(plugin), index }))
+        .filter((entry) => entry.rank >= 0)
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .map((entry) => entry.plugin);
 };
 
 /**

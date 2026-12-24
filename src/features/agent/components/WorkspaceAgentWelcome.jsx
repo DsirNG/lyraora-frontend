@@ -19,10 +19,11 @@ const WorkspaceAgentWelcome = ({
     onRetryAttachment,
     onSubmit,
     onCancel,
-    deepThinking,
-    onToggleDeepThinking,
     approvalMode,
     onChangeApprovalMode,
+    availableModels,
+    selectedModel,
+    onChangeModel,
     plugins,
     onPluginPreview,
 }) => {
@@ -64,10 +65,11 @@ const WorkspaceAgentWelcome = ({
                     onRetryAttachment={onRetryAttachment}
                     onSubmit={onSubmit}
                     onCancel={onCancel}
-                    deepThinking={deepThinking}
-                    onToggleDeepThinking={onToggleDeepThinking}
                     approvalMode={approvalMode}
                     onChangeApprovalMode={onChangeApprovalMode}
+                    availableModels={availableModels}
+                    selectedModel={selectedModel}
+                    onChangeModel={onChangeModel}
                     t={t}
                 />
             </div>
