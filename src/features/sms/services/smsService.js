@@ -1,4 +1,10 @@
 import http from "@api";
+import { SMS_REGIONS } from "./smsRegions";
+
+const regionNames = {
+    en: new Intl.DisplayNames(["en"], { type: "region" }),
+    zh: new Intl.DisplayNames(["zh"], { type: "region" }),
+};
 
 export const POPULAR_SMS_COUNTRIES = [
     { id: 187, zh: "美国", en: "United States" },
@@ -39,6 +45,37 @@ export const POPULAR_SMS_SERVICES = [
     { code: "ot", zh: "其他服务 (Other)", en: "Other Service" },
 ];
 
+const extraBrands = new Set([
+    "netflix", "spotify", "paypal", "linkedin", "snapchat", "reddit", "github", "yahoo",
+    "airbnb", "uber", "steam", "pinterest", "twitch", "wechat", "line", "viber",
+    "alipay", "ebay", "binance", "baidu", "protonmail", "signal", "perplexity", "claude",
+    "anthropic", "deepseek", "tinder", "slack", "zoom", "nike", "adobe", "dropbox",
+    "bluesky", "canva", "shopify", "kakaotalk", "vk",
+]);
+const brandNames = [
+    ["tg", /^telegram\b/i], ["wa", /^whatsapp\b/i], ["go", /^google\b|^gmail$/i],
+    ["dr", /^(openai|chatgpt)\b/i], ["ds", /^discord\b/i], ["tw", /^(twitter|x)\b/i],
+    ["ig", /^instagram\b/i], ["fb", /^facebook\b/i], ["lf", /^tiktok\b/i],
+    ["wx", /^apple\b/i], ["mm", /^microsoft\b/i], ["am", /^amazon\b/i],
+];
+
+export function serviceDirectory(rows, provider, lang) {
+    const source = rows?.length ? rows : provider === "herosms" ? POPULAR_SMS_SERVICES : [];
+    const options = new Map();
+    for (const row of source) {
+        const code = row.code.toLowerCase();
+        const name = row.name || (lang.startsWith("en") ? row.en : row.zh);
+        const firstWord = name.toLowerCase().split(/[^a-z0-9]/, 1)[0];
+        const brand = extraBrands.has(firstWord) ? firstWord : brandNames.find(([, pattern]) => pattern.test(name))?.[0];
+        const displayName = provider === "herosms" && SERVICE_MAP.has(code)
+            ? getServiceLabel(code, lang) : `${name} (${code})`;
+        options.set(code, { value: code, label: displayName, name, brand });
+    }
+    const priority = POPULAR_SMS_SERVICES.map((item) => item.code);
+    const rank = (item) => priority.includes(item.brand) ? priority.indexOf(item.brand) : priority.length;
+    return [...options.values()].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
 const COUNTRY_MAP = new Map(POPULAR_SMS_COUNTRIES.map((item) => [item.id, item]));
 const SERVICE_MAP = new Map(POPULAR_SMS_SERVICES.map((item) => [item.code, item]));
 
@@ -56,8 +93,10 @@ export const generateSmsRequestId = () => {
 export const getCountryLabel = (countryId, lang = "zh") => {
     const num = Number(countryId);
     const entry = COUNTRY_MAP.get(num);
-    if (!entry) return `#${countryId}`;
-    const name = lang?.startsWith("en") ? entry.en : entry.zh;
+    const locale = lang?.startsWith("en") ? "en" : "zh";
+    const iso = SMS_REGIONS[num];
+    const name = entry?.[locale] || (iso && regionNames[locale].of(iso));
+    if (!name) return `#${countryId}`;
     return `${name} (#${num})`;
 };
 
@@ -225,6 +264,8 @@ export const SMS_PROVIDER_CAPABILITIES = {
 
 export const smsService = {
     getConfig: (config) => http.get("/api/sms/config", {}, config),
+
+    getServices: ({ provider }, config) => http.get("/api/sms/services", { provider }, config),
 
     getCountries: ({ provider = "herosms" } = {}, config) =>
         http.get("/api/sms/countries", { provider }, config),

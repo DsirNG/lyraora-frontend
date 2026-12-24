@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useTranslation } from "react-i18next";
 import {
-    CheckCircle2,
     Coins,
     Copy,
     History,
+    Globe2,
+    Plus,
     MessageSquareCode,
     PhoneCall,
     PlusCircle,
     RefreshCw,
     RotateCcw,
-    Search,
+    ChevronRight,
+    ShoppingCart,
     Smartphone,
     XCircle,
 } from "lucide-react";
@@ -28,9 +30,7 @@ import Modal from "@shared/ui/overlays/Modal";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { useToast } from "@shared/hooks/useToast";
 import smsService, {
-    POPULAR_SMS_COUNTRIES,
     SMS_PROVIDER_CAPABILITIES,
-    POPULAR_SMS_SERVICES,
     formatSmsPoints,
     generateSmsRequestId,
     getCountryLabel,
@@ -38,8 +38,66 @@ import smsService, {
     getServiceLabel,
     isFinalSmsStatus,
     normalizeOffers,
+    serviceDirectory,
     usdToSmsPoints,
 } from "../services/smsService";
+
+import regionSprite from "../assets/regions.svg?url";
+import serviceSprite from "../assets/services.svg?url";
+import { SMS_REGIONS } from "../services/smsRegions";
+
+const localLogos = Object.fromEntries(
+    Object.entries(import.meta.glob("../assets/brands/*", { eager: true, import: "default", query: "?url" }))
+        .map(([path, url]) => [path.split("/").pop().split(".")[0], url]),
+);
+
+function ServiceLogo({ brand, code, name, provider, large = false }) {
+    const [failedUrl, setFailedUrl] = useState("");
+    const size = large ? "h-8 w-8" : "h-5 w-5";
+    if (brand) return (
+        <svg aria-hidden="true" className={`${size} shrink-0 rounded-md dark:bg-white dark:p-0.5`}>
+            <use href={`${serviceSprite}#${brand}`} />
+        </svg>
+    );
+    if (!code || code === CUSTOM_OPTION) return <Plus aria-hidden="true" className={size} />;
+    const key = encodeURIComponent(code.toLowerCase());
+    const url = provider === "bee"
+        ? `https://bee-sms.com/image/${key}.png`
+        : localLogos[key] || `https://cdn.hero-sms.io/assets/img/service/${key}0.webp`;
+    if (failedUrl !== url) return (
+        <img
+            alt=""
+            className={`${size} shrink-0 rounded-md object-contain`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            src={url}
+            onError={() => setFailedUrl(url)}
+        />
+    );
+    const hue = [...code].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) % 360, 0);
+    return (
+        <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-md font-semibold text-white`}
+            style={{ backgroundColor: `hsl(${hue} 58% 36%)` }}>
+            {[...(name || code).trim()][0]?.toUpperCase()}
+        </span>
+    );
+}
+ServiceLogo.propTypes = {
+    brand: PropTypes.string, code: PropTypes.string, name: PropTypes.string,
+    provider: PropTypes.string, large: PropTypes.bool,
+};
+
+function RegionFlag({ country, large = false }) {
+    const iso = SMS_REGIONS[Number(country)];
+    const size = large ? "h-7 w-7" : "h-5 w-5";
+    if (!iso) return <Globe2 aria-hidden="true" className={`${size} shrink-0 text-ink-muted`} />;
+    return (
+        <svg aria-hidden="true" className={`${size} shrink-0 rounded-full ring-1 ring-border-subtle`}>
+            <use href={`${regionSprite}#${iso}`} />
+        </svg>
+    );
+}
+RegionFlag.propTypes = { country: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), large: PropTypes.bool };
 
 const POLL_INTERVAL_MS = 5000;
 const CUSTOM_OPTION = "__custom__";
@@ -105,6 +163,71 @@ ProviderBadge.propTypes = {
     t: PropTypes.func.isRequired,
 };
 
+function hasReceivedCode(order) {
+    return Boolean(order.smsCode || order.otpReceivedAt);
+}
+
+function OrderTiming({ order }) {
+    const { t } = useTranslation();
+    const [now, setNow] = useState(Date.now);
+    const expiry = Date.parse(order.expiresAt);
+    const seconds = Math.ceil((expiry - now) / 1000);
+    const running = seconds > 0 && !isFinalSmsStatus(order.status);
+    useEffect(() => {
+        if (!running) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [running]);
+
+    if (hasReceivedCode(order)) return <span>{t("smsReceive.noRefund")}</span>;
+    if (Number(order.status) === 8) return <span>{t("smsReceive.refundNotice")}</span>;
+    if (isFinalSmsStatus(order.status)) return null;
+    const remaining = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map((value) => String(value).padStart(2, "0")).join(":");
+    return (
+        <div className="w-full space-y-1 tabular-nums">
+            {Number.isFinite(expiry) ? (
+                <div>{running
+                    ? t("smsReceive.timeLeft", { remaining, time: formatDateTime(order.expiresAt) })
+                    : t("smsReceive.confirmingExpiry")}</div>
+            ) : (
+                <div>{order.durationHours
+                    ? t("smsReceive.orderedHours", { hours: order.durationHours })
+                    : t(order.provider === "bee" ? "smsReceive.beeWindow" : "smsReceive.heroWindow")}</div>
+            )}
+            <div>{t("smsReceive.orderPolicy")}</div>
+        </div>
+    );
+}
+
+function CancelOrderButton({ order, onCancel, compact = false }) {
+    const { t } = useTranslation();
+    const created = Date.parse(order.createdAt);
+    const deadline = order.provider === "bee" && Number.isFinite(created) ? created + 30000 : 0;
+    const [now, setNow] = useState(Date.now);
+    const seconds = Math.ceil((deadline - now) / 1000);
+    const waiting = seconds > 0 && seconds <= 30;
+
+    useEffect(() => {
+        if (!waiting) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [waiting, deadline]);
+
+    return (
+        <Button
+            size={compact ? "xs" : "sm"}
+            variant="ghost"
+            className="text-danger-fg hover:text-danger-fg tabular-nums"
+            disabled={waiting}
+            onClick={() => onCancel(order)}
+        >
+            {!compact && <XCircle className="mr-1.5 h-3.5 w-3.5" />}
+            {waiting ? t("smsReceive.cancelIn", { seconds }) : t("smsReceive.cancel")}
+        </Button>
+    );
+}
+
 export default function SmsReceivePage({ onOpenRecharge = null }) {
     const { t, i18n } = useTranslation();
     const toast = useToast();
@@ -116,15 +239,20 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     const [serviceDisabled, setServiceDisabled] = useState(false);
     const [tab, setTab] = useState("receive");
     const [providerTab, setProviderTab] = useState("herosms");
-    const [beeCountries, setBeeCountries] = useState([]);
+    const [countries, setCountries] = useState([]);
     const [providerFilter, setProviderFilter] = useState("all");
     const [extendModal, setExtendModal] = useState(null);
     const [otpModal, setOtpModal] = useState(null);
 
     // Offer query controls
-    const [countryChoice, setCountryChoice] = useState(String(POPULAR_SMS_COUNTRIES[0].id));
-    const [customCountry, setCustomCountry] = useState("");
-    const [serviceChoice, setServiceChoice] = useState(POPULAR_SMS_SERVICES[0].code);
+    const isBee = providerTab === "bee";
+    const [catalogues, setCatalogues] = useState({});
+    const [serviceLimit, setServiceLimit] = useState(60);
+    const [serviceSearch, setServiceSearch] = useState("");
+    const [heroCountry, setHeroCountry] = useState(null);
+    const [countrySearch, setCountrySearch] = useState("");
+    const [serviceChoice, setServiceChoice] = useState("");
+    const [refreshIndex, setRefreshIndex] = useState(0);
     const [customService, setCustomService] = useState("");
     const [verificationType, setVerificationType] = useState("sms");
 
@@ -200,17 +328,29 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         return formatSmsPoints(Number(pointsBalanceMilli) / 1000);
     }, [pointsBalanceMilli]);
 
-    const effectiveCountry = useMemo(() => {
-        const raw = countryChoice === CUSTOM_OPTION ? customCountry.trim() : countryChoice;
-        if (!/^\d{1,3}$/.test(raw)) return null;
-        const num = Number(raw);
-        return Number.isInteger(num) && num >= 0 && num <= 999 ? num : null;
-    }, [countryChoice, customCountry]);
+    const catalogue = catalogues[providerTab];
+    useEffect(() => {
+        if (!config?.enabled || catalogue !== undefined) return;
+        let current = true;
+        smsService.getServices({ provider: providerTab }, { _silent: true })
+            .then((res) => {
+                if (!current) return;
+                const rows = res?.data ?? res;
+                setCatalogues((prev) => ({ ...prev, [providerTab]: Array.isArray(rows) ? rows : [] }));
+            })
+            .catch((error) => {
+                if (!current || isRequestCancelled(error)) return;
+                setCatalogues((prev) => ({ ...prev, [providerTab]: [] }));
+                toastRef.current.error(tRef.current("smsReceive.catalogueFailed"));
+            });
+        return () => { current = false; };
+    }, [config?.enabled, catalogue, providerTab]);
 
     const effectiveService = useMemo(() => {
         const raw = (serviceChoice === CUSTOM_OPTION ? customService : serviceChoice).trim().toLowerCase();
+        if (isBee) return catalogue?.some((row) => row.code === raw) ? raw : "";
         return /^[a-z]{2,4}$/.test(raw) ? raw : "";
-    }, [serviceChoice, customService]);
+    }, [serviceChoice, customService, isBee, catalogue]);
 
     const activeOrder = useMemo(() => {
         if (activeOrderId) {
@@ -244,79 +384,83 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         }
     }, []);
 
-    const fetchOffers = useCallback(
-        async ({
-            country = effectiveCountry,
-            service = effectiveService,
-            type = verificationType,
-            provider = providerTab,
-            silent = false,
-        } = {}) => {
-            if (country === null || !service) {
-                if (!silent) toastRef.current.error(tRef.current("smsReceive.invalidSelection"));
-                return;
-            }
-            setOffersLoading(true);
+    const hasService = Boolean(effectiveService);
+    useEffect(() => {
+        if (!hasService) return;
+        let current = true;
+        smsService.getCountries({ provider: providerTab }, { _silent: true })
+            .then((res) => {
+                const rows = res?.data ?? res;
+                if (current && Array.isArray(rows)) setCountries(rows);
+            })
+            .catch(() => {
+                // Country names are optional. Keep the local labels and numeric IDs.
+            });
+        return () => {
+            current = false;
+        };
+    }, [providerTab, hasService]);
+
+    useEffect(() => {
+        setOffers([]);
+        setOffersQueried(false);
+        setOffersLoading(Boolean(effectiveService));
+        if (!effectiveService) return;
+
+        let current = true;
+        const load = async () => {
             try {
                 const res = await smsService.getOffers(
                     {
-                        verificationType: provider === "bee" ? "sms" : type,
-                        countries: [country],
-                        services: [service],
-                        provider,
+                        verificationType: providerTab === "bee" ? "sms" : verificationType,
+                        services: [effectiveService],
+                        provider: providerTab,
                     },
                     { _silent: true },
                 );
-                if (!mountedRef.current) return;
-                const list = normalizeOffers(res, { country, service });
-                setOffers(list);
+                if (!current) return;
+                const list = normalizeOffers(res, { service: effectiveService });
+                setOffers(list.filter((offer) =>
+                    offer.service === effectiveService && offer.country >= 0 && offer.country <= 999,
+                ));
                 setOffersQueried(true);
             } catch (error) {
-                if (isRequestCancelled(error) || !mountedRef.current) return;
-                setOffers([]);
-                setOffersQueried(true);
-                if (!silent) {
-                    toastRef.current.error(
-                        error?.response?.data?.message || error?.message || tRef.current("smsReceive.offersLoadFailed"),
-                    );
-                }
+                if (!current || isRequestCancelled(error)) return;
+                toastRef.current.error(
+                    error?.response?.data?.message || error?.message || tRef.current("smsReceive.offersLoadFailed"),
+                );
             } finally {
-                if (mountedRef.current) setOffersLoading(false);
+                if (current) setOffersLoading(false);
             }
-        },
-        [effectiveCountry, effectiveService, verificationType, providerTab],
-    );
+        };
+        const timer = serviceChoice === CUSTOM_OPTION ? setTimeout(load, 300) : null;
+        if (timer === null) load();
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+    }, [effectiveService, serviceChoice, verificationType, providerTab, refreshIndex]);
 
-    const fetchOffersRef = useRef(fetchOffers);
-    fetchOffersRef.current = fetchOffers;
+    const resetRegion = () => {
+        setHeroCountry(null);
+        setCountrySearch("");
+        setVerificationType(config?.verificationTypes?.[0] || "sms");
+    };
 
-    const loadBeeCountries = useCallback(async () => {
-        try {
-            const res = await smsService.getCountries({ provider: "bee" }, { _silent: true });
-            if (!mountedRef.current) return;
-            const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-            setBeeCountries(list.filter((item) => Number.isInteger(Number(item?.id))));
-        } catch {
-            // Fall back to the common country list when catalogue loading fails.
-        }
-    }, []);
+    const changeService = (value) => {
+        resetRegion();
+        setServiceLimit(60);
+        setServiceSearch("");
+        setServiceChoice(value);
+        setCustomService("");
+    };
 
     const handleProviderTabChange = (next) => {
         if (next === providerTab || !providerEnabled(next)) return;
         setProviderTab(next);
         pendingBuyRequestRef.current = { key: "", requestId: "" };
-        const nextType = next === "bee" ? "sms" : verificationType;
-        setVerificationType(nextType);
-        setOffers([]);
-        setOffersQueried(false);
-        if (next === "bee") loadBeeCountries();
-        fetchOffersRef.current({
-            country: effectiveCountry,
-            service: effectiveService,
-            type: nextType,
-            provider: next,
-            silent: true,
-        });
+        setCountries([]);
+        changeService("");
     };
 
     const loadInitial = useCallback(async () => {
@@ -346,16 +490,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 : false;
             const initialProvider = heroOn ? "herosms" : beeOn ? "bee" : "herosms";
             setProviderTab(initialProvider);
-            if (beeOn) loadBeeCountries();
-            if (enabled) {
-                fetchOffersRef.current({
-                    country: POPULAR_SMS_COUNTRIES[0].id,
-                    service: POPULAR_SMS_SERVICES[0].code,
-                    type: initialProvider === "bee" ? "sms" : cfg?.verificationTypes?.[0] || "sms",
-                    provider: initialProvider,
-                    silent: true,
-                });
-            }
+            setVerificationType(initialProvider === "bee" ? "sms" : cfg?.verificationTypes?.[0] || "sms");
         } catch (error) {
             if (isRequestCancelled(error) || !mountedRef.current) return;
             if (getHttpStatus(error) === 503) {
@@ -368,7 +503,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         } finally {
             if (mountedRef.current) setLoading(false);
         }
-    }, [loadBeeCountries]);
+    }, []);
 
     useEffect(() => {
         loadInitial();
@@ -407,7 +542,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 }
                 if (updated.smsCode && updated.smsCode !== previous?.smsCode) {
                     toastRef.current.success(tRef.current("smsReceive.codeReceived", { code: updated.smsCode }));
-                } else if (!silent) {
+                } else if (!silent && !isFinalSmsStatus(updated.status)) {
                     toastRef.current.info(
                         updated.smsCode
                             ? tRef.current("smsReceive.codeAlreadyReceived")
@@ -442,9 +577,9 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     const handleBuy = async (offer) => {
         const activeProvider = offer?.provider || providerTab;
         const service = offer?.service || effectiveService;
-        const country = offer?.country ?? effectiveCountry;
+        const country = offer?.country;
         const maxPrice = Number(offer?.price);
-        if (!service || country === null) {
+        if (!service || !Number.isInteger(country)) {
             toastRef.current.error(tRef.current("smsReceive.invalidSelection"));
             return;
         }
@@ -513,29 +648,6 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
             if (mountedRef.current) setBuyingKey("");
         }
     };
-
-    const handleFinish = useCallback(
-        async (id) => {
-            setActionLoading((cur) => ({ ...cur, [`finish:${id}`]: true }));
-            try {
-                const updated = await smsService.finishActivation(id, { _silent: true });
-                if (!mountedRef.current) return;
-                if (updated) upsertActivation(updated);
-                toastRef.current.success(tRef.current("smsReceive.finishSuccess"));
-                refreshBalance();
-            } catch (error) {
-                if (isRequestCancelled(error) || !mountedRef.current) return;
-                toastRef.current.error(
-                    error?.response?.data?.message || error?.message || tRef.current("smsReceive.finishFailed"),
-                );
-            } finally {
-                if (mountedRef.current) {
-                    setActionLoading((cur) => ({ ...cur, [`finish:${id}`]: false }));
-                }
-            }
-        },
-        [refreshBalance, upsertActivation],
-    );
 
     const handleReplace = async (id) => {
         setActionLoading((cur) => ({ ...cur, [`replace:${id}`]: true }));
@@ -703,34 +815,62 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         [pointsPerUsd, t],
     );
 
-    const countryOptions = useMemo(() => {
-        const source =
-            providerTab === "bee" && beeCountries.length > 0
-                ? beeCountries.map((item) => ({
-                      id: Number(item.id),
-                      label: `${lang?.startsWith("en") ? item.nameEn || item.name : item.name} (#${item.id})`,
-                  }))
-                : POPULAR_SMS_COUNTRIES.map((item) => ({
-                      id: item.id,
-                      label: getCountryLabel(item.id, lang),
-                  }));
-        const dedup = new Map(source.map((item) => [String(item.id), item]));
-        return [
-            ...[...dedup.values()].map((item) => ({ value: String(item.id), label: item.label })),
-            { value: CUSTOM_OPTION, label: t("smsReceive.customCountryOption") },
-        ];
-    }, [beeCountries, lang, providerTab, t]);
+    const countryLabels = useMemo(() => {
+        const labels = new Map();
+        for (const item of countries) {
+            const name = lang?.startsWith("en") ? item?.nameEn || item?.name : item?.name;
+            if (name && !/^#?\d+$/.test(name.trim())) labels.set(Number(item.id), `${name} (#${item.id})`);
+        }
+        return labels;
+    }, [countries, lang]);
 
-    const serviceOptions = useMemo(
-        () => [
-            ...POPULAR_SMS_SERVICES.map((item) => ({
-                value: item.code,
-                label: getServiceLabel(item.code, lang),
-            })),
-            { value: CUSTOM_OPTION, label: t("smsReceive.customServiceOption") },
-        ],
-        [lang, t],
-    );
+    const regionLabel = useCallback((id) => {
+        const label = countryLabels.get(id) || getCountryLabel(id, lang);
+        return label.startsWith("#") ? t("smsReceive.unknownRegion", { id }) : label;
+    }, [countryLabels, lang, t]);
+
+    const visibleOffers = useMemo(() => {
+        if (heroCountry !== null) return offers.filter((offer) => offer.country === heroCountry);
+        const query = countrySearch.trim().toLowerCase();
+        return offers.filter(({ country }) => {
+            return [regionLabel(country), getCountryLabel(country, "en"), getCountryLabel(country, "zh")]
+                .some((label) => label.toLowerCase().includes(query));
+        });
+    }, [offers, countrySearch, regionLabel, heroCountry]);
+
+    const directories = useMemo(() => ({
+        herosms: serviceDirectory(catalogues.herosms, "herosms", lang),
+        bee: serviceDirectory(catalogues.bee, "bee", lang),
+    }), [catalogues, lang]);
+    const orderService = useCallback((order) => {
+        const provider = normalizeOrderProvider(order);
+        const option = directories[provider].find((item) => item.value === order.service);
+        return (
+            <span className="inline-flex items-center gap-2">
+                <ServiceLogo brand={option?.brand} code={order.service} name={option?.name} provider={provider} />
+                {option?.label || getServiceLabel(order.service, lang)}
+            </span>
+        );
+    }, [directories, lang]);
+    const serviceOptions = useMemo(() => isBee ? directories.bee : [
+        ...directories.herosms,
+        { value: CUSTOM_OPTION, label: t("smsReceive.customServiceOption") },
+    ], [directories, isBee, t]);
+    const selectedService = serviceOptions.find((item) => item.value === serviceChoice);
+    const beeOptions = useMemo(() => isBee ? serviceOptions.map(({ value, label, brand }) => ({
+        value,
+        label: <span className="flex items-center gap-2"><ServiceLogo brand={brand} code={value} name={label} provider="bee" />{label}</span>,
+    })) : [], [serviceOptions, isBee]);
+    const quickServices = ["wa", "tg", "lf", "go", "am", "dr"]
+        .map((key) => serviceOptions.find((item) => item.brand === key))
+        .filter(Boolean);
+    const matchingServices = useMemo(() => {
+        const query = serviceSearch.trim().toLowerCase();
+        if (!query) return serviceOptions;
+        return serviceOptions.filter((item) => item.value === CUSTOM_OPTION || item.label.toLowerCase().includes(query)
+            || item.name?.toLowerCase().includes(query));
+    }, [serviceOptions, serviceSearch]);
+    const choosingRegion = !isBee && heroCountry === null;
 
     const verificationTypeOptions = useMemo(() => {
         const types =
@@ -799,7 +939,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 width: 140,
                 render: (row) => (
                     <span className="text-body text-ink">
-                        {getServiceLabel(row.service, lang)}
+                        {orderService(row)}
                     </span>
                 ),
             },
@@ -809,7 +949,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 width: 140,
                 render: (row) => (
                     <span className="text-caption text-ink-secondary">
-                        {getCountryLabel(row.country, lang)}
+                        <span className="inline-flex items-center gap-2"><RegionFlag country={row.country} />{getCountryLabel(row.country, lang)}</span>
                     </span>
                 ),
             },
@@ -891,23 +1031,8 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                     >
                                         {t("smsReceive.checkCode")}
                                     </Button>
-                                    <Button
-                                        size="xs"
-                                        variant="ghost"
-                                        loading={Boolean(actionLoading[`finish:${row.id}`])}
-                                        onClick={() => handleFinish(row.id)}
-                                    >
-                                        {t("smsReceive.finish")}
-                                    </Button>
-                                    {row.provider !== "bee" || !row.smsCode ? (
-                                        <Button
-                                            size="xs"
-                                            variant="ghost"
-                                            className="text-danger-fg hover:text-danger-fg"
-                                            onClick={() => setCancelTarget(row)}
-                                        >
-                                            {t("smsReceive.cancel")}
-                                        </Button>
+                                    {!hasReceivedCode(row) ? (
+                                        <CancelOrderButton key={row.id} order={row} onCancel={setCancelTarget} compact />
                                     ) : null}
                                 </>
                             ) : (
@@ -927,7 +1052,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 },
             },
         ],
-        [actionLoading, copyText, formatOrderPoints, handleFinish, lang, refreshActivation, t],
+        [actionLoading, copyText, formatOrderPoints, lang, orderService, refreshActivation, t],
     );
 
     if (loading) {
@@ -1072,79 +1197,101 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                 );
                             })}
                         </div>
-                        {providerTab === "bee" ? (
-                            <div className="mt-2 rounded-control bg-surface-muted px-3 py-2 text-caption text-ink-secondary">
-                                {t("smsReceive.beeNotice")}
-                            </div>
-                        ) : null}
+                        <div className="mt-2 space-y-1 rounded-control bg-surface-muted px-3 py-2 text-caption text-ink-secondary">
+                            <p>{t(providerTab === "bee" ? "smsReceive.beeNotice" : "smsReceive.heroNotice")}</p>
+                            <p>{t("smsReceive.refundPolicy")}</p>
+                        </div>
                     </div>
                     <div className="mx-auto grid max-w-6xl gap-4 sm:gap-5 lg:grid-cols-12">
-                        {/* Left: Country / Service selector + Offers */}
-                        <div className="space-y-4 lg:col-span-7">
+                        <div className="min-w-0 space-y-4 lg:col-span-7">
                             <div className="rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
-                                <div className="text-title text-ink">
-                                    {t("smsReceive.selectorTitle")}
-                                </div>
-                                <div className="mt-1 text-caption text-ink-muted">
-                                    {t("smsReceive.selectorHint")}
-                                </div>
-
-                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                    <FormField label={t("smsReceive.countryLabel")}>
+                                <h2 className="mb-3 text-title text-ink">{t("smsReceive.selectorTitle")}</h2>
+                                {catalogue?.length > 0 && (
+                                    <div className="mb-2 text-caption text-ink-muted">
+                                        {t("smsReceive.catalogueSize", { count: catalogue.length })}
+                                    </div>
+                                )}
+                                {catalogue?.length === 0 && (
+                                    <Button variant="secondary" size="sm" onClick={() => {
+                                        setCatalogues((prev) => ({ ...prev, [providerTab]: undefined }));
+                                    }}>
+                                        {t("smsReceive.retryCatalogue")}
+                                    </Button>
+                                )}
+                                {(!serviceChoice || isBee) && catalogue !== undefined && (
+                                    <input
+                                        type="search"
+                                        className={`${formInputSmCls} mb-2 w-full`}
+                                        aria-label={t("smsReceive.searchService")}
+                                        placeholder={t("smsReceive.searchService")}
+                                        value={serviceSearch}
+                                        onChange={(event) => {
+                                            setServiceSearch(event.target.value);
+                                            setServiceLimit(60);
+                                        }}
+                                    />
+                                )}
+                                {catalogue === undefined && config?.enabled ? (
+                                    <LoadingSpinner fullScreen={false} text={t("smsReceive.loading")} />
+                                ) : isBee && !serviceSearch.trim() ? (
+                                    <>
                                         <CustomSelect
-                                            size="sm"
-                                            value={countryChoice}
-                                            options={countryOptions}
-                                            onChange={(val) => {
-                                                setCountryChoice(val);
-                                                if (val !== CUSTOM_OPTION && effectiveService) {
-                                                    fetchOffers({
-                                                        country: Number(val),
-                                                        service: effectiveService,
-                                                        type: verificationType,
-                                                        silent: true,
-                                                    });
-                                                }
-                                            }}
-                                        />
-                                    </FormField>
-
-                                    <FormField label={t("smsReceive.serviceLabel")}>
-                                        <CustomSelect
-                                            size="sm"
+                                            placeholder={t("smsReceive.chooseService")}
                                             value={serviceChoice}
-                                            options={serviceOptions}
-                                            onChange={(val) => {
-                                                setServiceChoice(val);
-                                                if (val !== CUSTOM_OPTION && effectiveCountry !== null) {
-                                                    fetchOffers({
-                                                        country: effectiveCountry,
-                                                        service: val,
-                                                        type: verificationType,
-                                                        silent: true,
-                                                    });
-                                                }
-                                            }}
+                                            options={beeOptions}
+                                            onChange={changeService}
                                         />
-                                    </FormField>
-
-                                    {countryChoice === CUSTOM_OPTION ? (
-                                        <FormField
-                                            label={t("smsReceive.customCountryCode")}
-                                            hint={t("smsReceive.customCountryHint")}
-                                        >
-                                            <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                value={customCountry}
-                                                onChange={(e) => setCustomCountry(e.target.value)}
-                                                placeholder="187"
-                                                className={formInputSmCls}
-                                            />
-                                        </FormField>
-                                    ) : null}
-
-                                    {serviceChoice === CUSTOM_OPTION ? (
+                                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                            {quickServices.map(({ value: code, name, brand }) => (
+                                                <button
+                                                    key={code}
+                                                    type="button"
+                                                    aria-pressed={serviceChoice === code}
+                                                    onClick={() => changeService(code)}
+                                                    className="flex min-h-10 items-center justify-center gap-2 rounded-control border border-border px-2 text-caption font-medium text-ink hover:bg-surface-hover aria-pressed:border-ink aria-pressed:bg-surface-muted"
+                                                >
+                                                    <ServiceLogo brand={brand} code={code} name={name} provider="bee" />
+                                                    <span className="min-w-0 break-words">{name}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </>
+                                ) : !isBee && serviceChoice ? (
+                                    <div className="flex items-center justify-between gap-2 rounded-full bg-surface-muted py-1 pl-4 pr-1">
+                                        <span className="flex min-w-0 items-center gap-2 text-body font-medium text-ink">
+                                            <ServiceLogo brand={selectedService?.brand} code={serviceChoice} name={selectedService?.name} provider={providerTab} />
+                                            {selectedService?.label}
+                                        </span>
+                                        <Button size="sm" variant="ghost" onClick={() => changeService("")}>
+                                            {t("smsReceive.changeService")}
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="mt-2 max-h-[40dvh] divide-y divide-border-subtle overflow-y-auto">
+                                            {matchingServices.slice(0, serviceLimit).map(({ value, label, brand }) => (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    onClick={() => changeService(value)}
+                                                    className="flex w-full items-center gap-3 rounded-control px-2 py-2.5 text-left text-body font-medium text-ink hover:bg-surface-hover"
+                                                >
+                                                    <ServiceLogo brand={brand} code={value} name={label} provider={providerTab} large />
+                                                    <span className="flex-1">{label}</span>
+                                                    <ChevronRight className="h-4 w-4 text-ink-muted" />
+                                                </button>
+                                            ))}
+                                            {matchingServices.length > serviceLimit && (
+                                                <Button variant="ghost" className="w-full" onClick={() => setServiceLimit((n) => n + 60)}>
+                                                    {t("smsReceive.moreServices", { count: matchingServices.length - serviceLimit })}
+                                                </Button>
+                                            )}
+                                            {!matchingServices.length && <div className="text-caption text-ink-muted">{t("smsReceive.noService")}</div>}
+                                        </div>
+                                    </>
+                                )}
+                                {serviceChoice === CUSTOM_OPTION ? (
+                                    <div className="mt-3">
                                         <FormField
                                             label={t("smsReceive.customServiceCode")}
                                             hint={t("smsReceive.customServiceHint")}
@@ -1152,135 +1299,172 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                             <input
                                                 type="text"
                                                 value={customService}
-                                                onChange={(e) => setCustomService(e.target.value)}
+                                                onChange={(e) => {
+                                                    setCustomService(e.target.value);
+                                                    resetRegion();
+                                                }}
                                                 placeholder="tg"
                                                 className={formInputSmCls}
                                             />
                                         </FormField>
-                                    ) : null}
-
-                                    <FormField label={t("smsReceive.verificationTypeLabel")}>
-                                        <CustomSelect
-                                            size="sm"
-                                            value={verificationType}
-                                            options={verificationTypeOptions}
-                                            onChange={(val) => {
-                                                setVerificationType(val);
-                                                if (effectiveCountry !== null && effectiveService) {
-                                                    fetchOffers({
-                                                        country: effectiveCountry,
-                                                        service: effectiveService,
-                                                        type: val,
-                                                        silent: true,
-                                                    });
-                                                }
-                                            }}
-                                        />
-                                    </FormField>
-
-                                    <div className="flex items-end">
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            className="w-full"
-                                            loading={offersLoading}
-                                            onClick={() => fetchOffers()}
-                                        >
-                                            <Search className="mr-1.5 h-3.5 w-3.5" />
-                                            {t("smsReceive.queryOffers")}
-                                        </Button>
                                     </div>
-                                </div>
+                                ) : null}
                             </div>
 
-                            {/* Offers List */}
-                            <div className="rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="text-title text-ink">
-                                        {t("smsReceive.offersTitle")}
+                            {isBee || hasService ? (
+                                <div className="rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="text-title text-ink">
+                                            {isBee && hasService
+                                                ? t("smsReceive.beeRegions", { service: selectedService?.label })
+                                                : t("smsReceive.offersTitle")}
+                                        </h2>
+                                        {hasService && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                loading={offersLoading}
+                                                onClick={() => setRefreshIndex((index) => index + 1)}
+                                            >
+                                                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                                                {t("smsReceive.queryOffers")}
+                                            </Button>
+                                        )}
                                     </div>
-                                    <span className="text-micro text-ink-muted">
-                                        {offerPointsPerUsd
-                                            ? t("smsReceive.pointsRateNotice", {
-                                                  rate: formatSmsPoints(Number(offerPointsPerUsd.toFixed(4))),
-                                              })
-                                            : t("smsReceive.pointsBillingNotice")}
-                                    </span>
-                                </div>
-
-                                {offersLoading ? (
-                                    <div className="py-10">
-                                        <LoadingSpinner text={t("smsReceive.loadingOffers")} />
-                                    </div>
-                                ) : offers.length > 0 ? (
-                                    <div className="mt-3 divide-y divide-border-subtle">
-                                        {offers.map((offer, index) => {
-                                            const buyKey = `${offer.service}:${offer.country}:${verificationType}:${offer.price}`;
-                                            const outOfStock = offer.count !== null && offer.count <= 0;
-                                            const offerPoints = usdToSmsPoints(offer.price, offerPointsPerUsd);
-                                            const priceText =
-                                                offerPoints !== null
-                                                    ? t("smsReceive.pointsAmount", {
-                                                          points: formatSmsPoints(offerPoints),
-                                                      })
-                                                    : "-";
-                                            return (
-                                                <div
-                                                    key={`${buyKey}:${offer.operator || index}`}
-                                                    className="flex flex-col gap-3 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
-                                                >
-                                                    <div className="min-w-0">
-                                                        <div className="text-body font-medium text-ink">
-                                                            {getServiceLabel(offer.service, lang)} ·{" "}
-                                                            {getCountryLabel(offer.country, lang)}
-                                                        </div>
-                                                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
-                                                            <span>
-                                                                {t("smsReceive.stockLabel", {
-                                                                    count:
-                                                                        offer.count === null
-                                                                            ? t("smsReceive.stockUnknown")
-                                                                            : offer.count,
-                                                                })}
+                                    {heroCountry !== null && (
+                                        <>
+                                            <div className="mt-3 flex items-center justify-between gap-2 rounded-full bg-surface-muted py-1 pl-4 pr-1">
+                                                <span className="flex min-w-0 items-center gap-2 text-body font-medium text-ink">
+                                                    <RegionFlag country={heroCountry} />
+                                                    {regionLabel(heroCountry)}
+                                                </span>
+                                                <Button size="sm" variant="ghost" onClick={resetRegion}>
+                                                    {t("smsReceive.changeRegion")}
+                                                </Button>
+                                            </div>
+                                            <fieldset className="mt-5 border-t border-border-subtle pt-3">
+                                                <legend className="pr-3 text-title text-ink">{t("smsReceive.heroPurchase")}</legend>
+                                                <div className="mb-2 text-caption text-ink-muted">{t("smsReceive.verificationTypeLabel")}</div>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {verificationTypeOptions.map(({ value, label }) => (
+                                                        <label key={value} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-control border border-border px-3 text-caption text-ink has-checked:border-ink has-checked:bg-surface-muted">
+                                                            <input
+                                                                type="radio"
+                                                                name="sms-verification"
+                                                                value={value}
+                                                                checked={value === verificationType}
+                                                                onChange={() => setVerificationType(value)}
+                                                            />
+                                                            {label}
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            </fieldset>
+                                        </>
+                                    )}
+                                    {heroCountry === null && offers.length > 0 ? (
+                                        <input
+                                            type="search"
+                                            aria-label={t("smsReceive.countryLabel")}
+                                            placeholder={t("smsReceive.searchCountry")}
+                                            className={`${formInputSmCls} mt-3 w-full`}
+                                            value={countrySearch}
+                                            onChange={(event) => setCountrySearch(event.target.value)}
+                                        />
+                                    ) : null}
+                                    {offersLoading ? (
+                                        <div className="py-10">
+                                            <LoadingSpinner fullScreen={false} text={t("smsReceive.loadingOffers")} />
+                                        </div>
+                                    ) : visibleOffers.length > 0 ? (
+                                        <div className="mt-3 max-h-[50dvh] divide-y divide-border-subtle overflow-y-auto">
+                                            {visibleOffers.map((offer, index) => {
+                                                const buyKey = `${providerTab}:${offer.service}:${offer.country}:${verificationType}:${offer.price}`;
+                                                const outOfStock = offer.count !== null && offer.count <= 0;
+                                                const offerPoints = usdToSmsPoints(offer.price, offerPointsPerUsd);
+                                                const priceText =
+                                                    offerPoints !== null
+                                                        ? t("smsReceive.pointsAmount", {
+                                                              points: formatSmsPoints(offerPoints),
+                                                          })
+                                                        : "-";
+                                                const key = `${buyKey}:${offer.operator || index}`;
+                                                const details = (
+                                                    <span className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                                                        <RegionFlag country={offer.country} large />
+                                                        <span className="min-w-0">
+                                                            <span className="block break-words text-body font-medium text-ink">
+                                                                {regionLabel(offer.country)}
                                                             </span>
-                                                            {offer.operator ? (
-                                                                <span>· {offer.operator}</span>
-                                                            ) : null}
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex items-center justify-between gap-3 sm:justify-end">
-                                                        <div className="font-mono text-heading text-ink">
-                                                            {priceText}
-                                                        </div>
+                                                            <span className="block text-caption text-ink-muted">
+                                                                {t("smsReceive.stockLabel", { count: offer.count ?? t("smsReceive.stockUnknown") })}
+                                                                {offer.operator && ` · ${offer.operator}`}
+                                                            </span>
+                                                        </span>
+                                                    </span>
+                                                );
+                                                if (choosingRegion) {
+                                                    return (
+                                                        <button
+                                                            key={key}
+                                                            type="button"
+                                                            className="flex w-full items-center gap-3 rounded-control px-2 py-3 hover:bg-surface-hover"
+                                                            onClick={() => setHeroCountry(offer.country)}
+                                                        >
+                                                            {details}
+                                                            <span className="font-mono text-body text-ink">{priceText}</span>
+                                                            <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" />
+                                                        </button>
+                                                    );
+                                                }
+                                                return (
+                                                    <div key={key} className={isBee ? "flex flex-wrap items-center gap-3 py-3" : "space-y-3 py-3"}>
+                                                        {isBee ? details : (
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                {details}
+                                                                <span className="font-mono text-heading text-ink">{priceText}</span>
+                                                            </div>
+                                                        )}
                                                         <Button
                                                             variant="ink"
-                                                            size="sm"
-                                                            disabled={
-                                                                outOfStock ||
-                                                                Boolean(buyingKey) ||
-                                                                !Number.isFinite(Number(offer.price))
-                                                            }
+                                                            size={isBee ? "sm" : "md"}
+                                                            className={isBee ? "shrink-0" : "w-full"}
+                                                            disabled={outOfStock || Boolean(buyingKey) || !Number.isFinite(offer.price) || offer.price <= 0}
                                                             loading={buyingKey === buyKey}
                                                             onClick={() => handleBuy(offer)}
                                                         >
-                                                            <PhoneCall className="mr-1.5 h-3.5 w-3.5" />
-                                                            {t("smsReceive.getNumber")}
+                                                            {isBee ? (
+                                                                <>
+                                                                    <ShoppingCart className="mr-1.5 h-4 w-4" />
+                                                                    <span className="sr-only">{t("smsReceive.getNumber")}</span>
+                                                                    {priceText}
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <PhoneCall className="mr-1.5 h-4 w-4" />
+                                                                    {t("smsReceive.getNumber")}
+                                                                </>
+                                                            )}
                                                         </Button>
                                                     </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                ) : (
-                                    <div className="mt-4 rounded-control border border-dashed border-border bg-canvas px-4 py-6 text-center">
-                                        <div className="text-body text-ink-secondary">
-                                            {offersQueried
-                                                ? t("smsReceive.noOffersFound")
-                                                : t("smsReceive.selectToQuery")}
+                                                );
+                                            })}
                                         </div>
-                                    </div>
-                                )}
-                            </div>
+                                    ) : (
+                                        <div className="mt-4 rounded-control border border-dashed border-border bg-canvas px-4 py-6 text-center">
+                                            <div className="text-body text-ink-secondary">
+                                                {heroCountry !== null
+                                                    ? t("smsReceive.noVerificationOffer")
+                                                    : offers.length > 0
+                                                    ? t("smsReceive.noMatchingCountry")
+                                                    : offersQueried
+                                                    ? t("smsReceive.noOffersFound")
+                                                    : t("smsReceive.selectToQuery")}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : null}
                         </div>
 
                         {/* Right: Active Number & Live SMS Code */}
@@ -1324,18 +1508,12 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                 </Button>
                                             </div>
                                             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
-                                                <span>{getServiceLabel(activeOrder.service, lang)}</span>
-                                                <span>{getCountryLabel(activeOrder.country, lang)}</span>
+                                                {orderService(activeOrder)}
+                                                <span className="inline-flex items-center gap-2"><RegionFlag country={activeOrder.country} />{getCountryLabel(activeOrder.country, lang)}</span>
                                                 <span className="font-mono">
                                                     {formatOrderPoints(activeOrder)}
                                                 </span>
-                                                {activeOrder.expiresAt && !activeIsFinal ? (
-                                                    <span>
-                                                        {t("smsReceive.expiresAtLabel", {
-                                                            time: formatDateTime(activeOrder.expiresAt),
-                                                        })}
-                                                    </span>
-                                                ) : null}
+                                                <OrderTiming key={activeOrder.id} order={activeOrder} />
                                             </div>
                                         </div>
 
@@ -1417,25 +1595,8 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                         {t("smsReceive.prolong")}
                                                     </Button>
                                                 ) : null}
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    loading={Boolean(actionLoading[`finish:${activeOrder.id}`])}
-                                                    onClick={() => handleFinish(activeOrder.id)}
-                                                >
-                                                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                                                    {t("smsReceive.finish")}
-                                                </Button>
-                                                {activeOrder.provider !== "bee" || !activeOrder.smsCode ? (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        className="text-danger-fg hover:text-danger-fg"
-                                                        onClick={() => setCancelTarget(activeOrder)}
-                                                    >
-                                                        <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                                                        {t("smsReceive.cancel")}
-                                                    </Button>
+                                                {!hasReceivedCode(activeOrder) ? (
+                                                    <CancelOrderButton key={activeOrder.id} order={activeOrder} onCancel={setCancelTarget} />
                                                 ) : null}
                                             </div>
                                         ) : null}
@@ -1603,7 +1764,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                 : t("smsReceive.prolongHint")}
                         </p>
                         {extendModal.loading ? (
-                            <LoadingSpinner text={t("smsReceive.loadingOffers")} />
+                            <LoadingSpinner fullScreen={false} text={t("smsReceive.loadingOffers")} />
                         ) : extendModal.options.length === 0 ? (
                             <div className="rounded-control border border-dashed border-border p-4 text-caption text-ink-muted">
                                 {t("smsReceive.extendEmpty")}
@@ -1651,7 +1812,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 height={480}
             >
                 {otpModal?.loading ? (
-                    <LoadingSpinner text={t("smsReceive.loadingOffers")} />
+                    <LoadingSpinner fullScreen={false} text={t("smsReceive.loadingOffers")} />
                 ) : !otpModal || otpModal.list.length === 0 ? (
                     <div className="rounded-control border border-dashed border-border p-6 text-center text-caption text-ink-muted">
                         {t("smsReceive.otpHistoryEmpty")}
