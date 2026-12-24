@@ -5047,7 +5047,7 @@ export default {
                 "content-automation": "Content and automation",
                 "platform-integration": "Mail and platform integration",
                 "bloghtml-preview": "HTML sandbox preview",
-                "sms": "SMS activation (HeroSMS)"
+                "sms": "SMS activation (HeroSMS / Bee)"
             },
             "source": {
                 "admin": "Service override",

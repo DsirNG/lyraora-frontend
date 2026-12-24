@@ -4947,7 +4947,7 @@ export default {
                 "content-automation": "内容与自动化",
                 "platform-integration": "邮件与平台集成",
                 "bloghtml-preview": "HTML 沙箱预览",
-                "sms": "短信接码（HeroSMS）"
+                "sms": "短信接码（HeroSMS / Bee）"
             },
             "source": {
                 "admin": "管理端专属覆盖",
