@@ -24,10 +24,12 @@ import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import DataTable from "@shared/ui/data-display/DataTable";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
+import Modal from "@shared/ui/overlays/Modal";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { useToast } from "@shared/hooks/useToast";
 import smsService, {
     POPULAR_SMS_COUNTRIES,
+    SMS_PROVIDER_CAPABILITIES,
     POPULAR_SMS_SERVICES,
     formatSmsPoints,
     generateSmsRequestId,
@@ -83,6 +85,26 @@ const formatDateTime = (raw) => {
 
 const getHttpStatus = (error) => Number(error?.response?.status ?? error?.status ?? 0);
 
+const normalizeOrderProvider = (order) => (order?.provider === "bee" ? "bee" : "herosms");
+
+const ProviderBadge = ({ provider, t }) => {
+    const normalized = provider === "bee" ? "bee" : "herosms";
+    return (
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-micro font-medium ${
+                normalized === "bee" ? "bg-warning-soft text-warning-fg" : "bg-info-soft text-info-fg"
+            }`}
+        >
+            {t(`smsReceive.providers.${normalized}`)}
+        </span>
+    );
+};
+
+ProviderBadge.propTypes = {
+    provider: PropTypes.string,
+    t: PropTypes.func.isRequired,
+};
+
 export default function SmsReceivePage({ onOpenRecharge = null }) {
     const { t, i18n } = useTranslation();
     const toast = useToast();
@@ -93,6 +115,11 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     const [pointsBalanceMilli, setPointsBalanceMilli] = useState(null);
     const [serviceDisabled, setServiceDisabled] = useState(false);
     const [tab, setTab] = useState("receive");
+    const [providerTab, setProviderTab] = useState("herosms");
+    const [beeCountries, setBeeCountries] = useState([]);
+    const [providerFilter, setProviderFilter] = useState("all");
+    const [extendModal, setExtendModal] = useState(null);
+    const [otpModal, setOtpModal] = useState(null);
 
     // Offer query controls
     const [countryChoice, setCountryChoice] = useState(String(POPULAR_SMS_COUNTRIES[0].id));
@@ -118,6 +145,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
 
     // Reuse requestId on retry for the same buyKey to prevent duplicate deductions.
     const pendingBuyRequestRef = useRef({ key: "", requestId: "" });
+    const pendingExtendRequestRef = useRef({ key: "", requestId: "" });
 
     const mountedRef = useRef(true);
     const toastRef = useRef(toast);
@@ -135,6 +163,37 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         const rate = Number(config?.pointsPerUsd);
         return Number.isFinite(rate) && rate > 0 ? rate : null;
     }, [config?.pointsPerUsd]);
+
+    const markupPercent = useMemo(() => {
+        const raw = Number(config?.markupPercent ?? 0);
+        return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    }, [config?.markupPercent]);
+
+    const offerPointsPerUsd = useMemo(() => {
+        if (!pointsPerUsd) return null;
+        return pointsPerUsd * (1 + markupPercent / 100);
+    }, [pointsPerUsd, markupPercent]);
+
+    const providerEnabled = useCallback(
+        (id) => {
+            if (Array.isArray(config?.providers) && config.providers.length > 0) {
+                return Boolean(config.providers.find((item) => item?.id === id)?.enabled);
+            }
+            return id === "herosms" ? Boolean(config?.enabled) : false;
+        },
+        [config],
+    );
+
+    const capabilitiesOf = useCallback(
+        (provider) => {
+            const normalized = provider === "bee" ? "bee" : "herosms";
+            const remote = Array.isArray(config?.providers)
+                ? config.providers.find((item) => item?.id === normalized)?.capabilities
+                : null;
+            return { ...SMS_PROVIDER_CAPABILITIES[normalized], ...(remote || {}) };
+        },
+        [config],
+    );
 
     const availablePointsDisplay = useMemo(() => {
         if (pointsBalanceMilli === null || pointsBalanceMilli === undefined) return "-";
@@ -186,7 +245,13 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     }, []);
 
     const fetchOffers = useCallback(
-        async ({ country = effectiveCountry, service = effectiveService, type = verificationType, silent = false } = {}) => {
+        async ({
+            country = effectiveCountry,
+            service = effectiveService,
+            type = verificationType,
+            provider = providerTab,
+            silent = false,
+        } = {}) => {
             if (country === null || !service) {
                 if (!silent) toastRef.current.error(tRef.current("smsReceive.invalidSelection"));
                 return;
@@ -195,9 +260,10 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
             try {
                 const res = await smsService.getOffers(
                     {
-                        verificationType: type,
+                        verificationType: provider === "bee" ? "sms" : type,
                         countries: [country],
                         services: [service],
+                        provider,
                     },
                     { _silent: true },
                 );
@@ -207,10 +273,6 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 setOffersQueried(true);
             } catch (error) {
                 if (isRequestCancelled(error) || !mountedRef.current) return;
-                if (getHttpStatus(error) === 503) {
-                    setServiceDisabled(true);
-                    return;
-                }
                 setOffers([]);
                 setOffersQueried(true);
                 if (!silent) {
@@ -222,11 +284,40 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 if (mountedRef.current) setOffersLoading(false);
             }
         },
-        [effectiveCountry, effectiveService, verificationType],
+        [effectiveCountry, effectiveService, verificationType, providerTab],
     );
 
     const fetchOffersRef = useRef(fetchOffers);
     fetchOffersRef.current = fetchOffers;
+
+    const loadBeeCountries = useCallback(async () => {
+        try {
+            const res = await smsService.getCountries({ provider: "bee" }, { _silent: true });
+            if (!mountedRef.current) return;
+            const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+            setBeeCountries(list.filter((item) => Number.isInteger(Number(item?.id))));
+        } catch {
+            // Fall back to the common country list when catalogue loading fails.
+        }
+    }, []);
+
+    const handleProviderTabChange = (next) => {
+        if (next === providerTab || !providerEnabled(next)) return;
+        setProviderTab(next);
+        pendingBuyRequestRef.current = { key: "", requestId: "" };
+        const nextType = next === "bee" ? "sms" : verificationType;
+        setVerificationType(nextType);
+        setOffers([]);
+        setOffersQueried(false);
+        if (next === "bee") loadBeeCountries();
+        fetchOffersRef.current({
+            country: effectiveCountry,
+            service: effectiveService,
+            type: nextType,
+            provider: next,
+            silent: true,
+        });
+    };
 
     const loadInitial = useCallback(async () => {
         setLoading(true);
@@ -247,11 +338,21 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
             setActivations(items);
             const pending = items.find((item) => !isFinalSmsStatus(item.status));
             if (pending) setActiveOrderId(pending.id);
+            const heroOn = Array.isArray(cfg?.providers)
+                ? Boolean(cfg.providers.find((item) => item?.id === "herosms")?.enabled)
+                : enabled;
+            const beeOn = Array.isArray(cfg?.providers)
+                ? Boolean(cfg.providers.find((item) => item?.id === "bee")?.enabled)
+                : false;
+            const initialProvider = heroOn ? "herosms" : beeOn ? "bee" : "herosms";
+            setProviderTab(initialProvider);
+            if (beeOn) loadBeeCountries();
             if (enabled) {
                 fetchOffersRef.current({
                     country: POPULAR_SMS_COUNTRIES[0].id,
                     service: POPULAR_SMS_SERVICES[0].code,
-                    type: cfg?.verificationTypes?.[0] || "sms",
+                    type: initialProvider === "bee" ? "sms" : cfg?.verificationTypes?.[0] || "sms",
+                    provider: initialProvider,
                     silent: true,
                 });
             }
@@ -267,7 +368,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         } finally {
             if (mountedRef.current) setLoading(false);
         }
-    }, []);
+    }, [loadBeeCountries]);
 
     useEffect(() => {
         loadInitial();
@@ -339,6 +440,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     }, [activeOrder, refreshActivation, serviceDisabled]);
 
     const handleBuy = async (offer) => {
+        const activeProvider = offer?.provider || providerTab;
         const service = offer?.service || effectiveService;
         const country = offer?.country ?? effectiveCountry;
         const maxPrice = Number(offer?.price);
@@ -350,7 +452,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
             toastRef.current.error(tRef.current("smsReceive.missingOfferPrice"));
             return;
         }
-        const key = `${service}:${country}:${verificationType}:${maxPrice}`;
+        const key = `${activeProvider}:${service}:${country}:${verificationType}:${maxPrice}`;
         const requestId =
             pendingBuyRequestRef.current.key === key && pendingBuyRequestRef.current.requestId
                 ? pendingBuyRequestRef.current.requestId
@@ -360,13 +462,14 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         setBuyingKey(key);
         try {
             const payload = {
+                provider: activeProvider,
                 service,
                 country,
                 amount: 1,
-                verificationType,
+                verificationType: activeProvider === "bee" ? "sms" : verificationType,
                 maxPrice,
                 requestId,
-                ...(offer?.operator ? { operator: offer.operator } : {}),
+                ...(activeProvider !== "bee" && offer?.operator ? { operator: offer.operator } : {}),
             };
             const res = await smsService.buyActivation(payload, { _silent: true });
             if (!mountedRef.current) return;
@@ -480,6 +583,107 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         }
     };
 
+    const openExtend = async (order, kind) => {
+        if (!order?.id) return;
+        setExtendModal({ kind, order, options: [], loading: true, submitting: false, selected: null });
+        try {
+            const res =
+                kind === "reactivate"
+                    ? await smsService.getReactivateOptions(order.id, { _silent: true })
+                    : await smsService.getProlongOptions(order.id, { _silent: true });
+            if (!mountedRef.current) return;
+            const raw = Array.isArray(res)
+                ? res
+                : Array.isArray(res?.data)
+                  ? res.data
+                  : Array.isArray(res?.data?.options)
+                    ? res.data.options
+                    : Array.isArray(res?.options)
+                      ? res.options
+                      : [];
+            const options = raw
+                .map((item) => {
+                    const duration =
+                        typeof item?.duration === "number"
+                            ? item.duration
+                            : typeof item?.duration?.value === "number"
+                              ? item.duration.value
+                              : Number(item?.durationHours);
+                    const price = Number(item?.price);
+                    return { duration, price };
+                })
+                .filter(
+                    (item) =>
+                        Number.isInteger(item.duration) &&
+                        item.duration > 0 &&
+                        Number.isFinite(item.price) &&
+                        item.price > 0,
+                );
+            setExtendModal((cur) =>
+                cur && cur.kind === kind && cur.order.id === order.id
+                    ? { ...cur, options, loading: false, selected: options[0]?.duration ?? null }
+                    : cur,
+            );
+        } catch (error) {
+            if (!mountedRef.current) return;
+            setExtendModal(null);
+            toastRef.current.error(
+                error?.response?.data?.message || error?.message || tRef.current("smsReceive.extendLoadFailed"),
+            );
+        }
+    };
+
+    const submitExtend = async () => {
+        if (!extendModal || extendModal.submitting || extendModal.selected === null) return;
+        const { kind, order, selected } = extendModal;
+        const key = `${kind}:${order.id}:${selected}`;
+        const requestId =
+            pendingExtendRequestRef.current.key === key && pendingExtendRequestRef.current.requestId
+                ? pendingExtendRequestRef.current.requestId
+                : generateSmsRequestId();
+        pendingExtendRequestRef.current = { key, requestId };
+        setExtendModal((cur) => (cur ? { ...cur, submitting: true } : cur));
+        try {
+            const fn = kind === "reactivate" ? smsService.reactivateActivation : smsService.prolongActivation;
+            const updated = await fn(order.id, { duration: selected, requestId }, { _silent: true });
+            if (!mountedRef.current) return;
+            if (updated) {
+                upsertActivation(updated);
+                setActiveOrderId(updated.id);
+            }
+            setExtendModal(null);
+            pendingExtendRequestRef.current = { key: "", requestId: "" };
+            toastRef.current.success(
+                t(kind === "reactivate" ? "smsReceive.reactivateSuccess" : "smsReceive.prolongSuccess"),
+            );
+            refreshBalance();
+        } catch (error) {
+            if (!mountedRef.current) return;
+            setExtendModal((cur) => (cur ? { ...cur, submitting: false } : cur));
+            toastRef.current.error(
+                error?.response?.data?.message || error?.message || t("smsReceive.extendFailed"),
+            );
+            refreshBalance();
+        }
+    };
+
+    const openOtps = async (order) => {
+        if (!order?.id) return;
+        setOtpModal({ order, list: [], loading: true });
+        try {
+            const res = await smsService.listOtps(order.id, {}, { _silent: true });
+            if (!mountedRef.current) return;
+            const raw = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+            setOtpModal((cur) => (cur ? { ...cur, list: raw, loading: false } : cur));
+        } catch (error) {
+            if (!mountedRef.current) return;
+            setOtpModal(null);
+            toastRef.current.error(
+                error?.response?.data?.message || error?.message || tRef.current("smsReceive.loadFailed"),
+            );
+        }
+    };
+
     const copyText = useCallback(async (value, successKey) => {
         if (!value) return;
         try {
@@ -499,16 +703,23 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         [pointsPerUsd, t],
     );
 
-    const countryOptions = useMemo(
-        () => [
-            ...POPULAR_SMS_COUNTRIES.map((item) => ({
-                value: String(item.id),
-                label: getCountryLabel(item.id, lang),
-            })),
+    const countryOptions = useMemo(() => {
+        const source =
+            providerTab === "bee" && beeCountries.length > 0
+                ? beeCountries.map((item) => ({
+                      id: Number(item.id),
+                      label: `${lang?.startsWith("en") ? item.nameEn || item.name : item.name} (#${item.id})`,
+                  }))
+                : POPULAR_SMS_COUNTRIES.map((item) => ({
+                      id: item.id,
+                      label: getCountryLabel(item.id, lang),
+                  }));
+        const dedup = new Map(source.map((item) => [String(item.id), item]));
+        return [
+            ...[...dedup.values()].map((item) => ({ value: String(item.id), label: item.label })),
             { value: CUSTOM_OPTION, label: t("smsReceive.customCountryOption") },
-        ],
-        [lang, t],
-    );
+        ];
+    }, [beeCountries, lang, providerTab, t]);
 
     const serviceOptions = useMemo(
         () => [
@@ -522,26 +733,35 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
     );
 
     const verificationTypeOptions = useMemo(() => {
-        const types = config?.verificationTypes?.length ? config.verificationTypes : ["sms", "call", "voice"];
+        const types =
+            providerTab === "bee"
+                ? ["sms"]
+                : config?.verificationTypes?.length
+                  ? config.verificationTypes
+                  : ["sms", "call", "voice"];
         return types.map((type) => ({
             value: type,
             label: t(`smsReceive.verificationTypes.${type}`, { defaultValue: type.toUpperCase() }),
         }));
-    }, [config?.verificationTypes, t]);
+    }, [config?.verificationTypes, providerTab, t]);
 
     const filteredActivations = useMemo(() => {
-        if (statusFilter === "all") return activations;
+        const byProvider = (item) =>
+            providerFilter === "all" || normalizeOrderProvider(item) === providerFilter;
+        if (statusFilter === "all") return activations.filter(byProvider);
         if (statusFilter === "waiting") {
-            return activations.filter((item) => !isFinalSmsStatus(item.status));
+            return activations.filter((item) => byProvider(item) && !isFinalSmsStatus(item.status));
         }
         if (statusFilter === "completed") {
-            return activations.filter((item) => Number(item.status) === 6);
+            return activations.filter((item) => byProvider(item) && Number(item.status) === 6);
         }
         if (statusFilter === "cancelled") {
-            return activations.filter((item) => Number(item.status) === 8 || Number(item.status) === 10);
+            return activations.filter(
+                (item) => byProvider(item) && (Number(item.status) === 8 || Number(item.status) === 10),
+            );
         }
-        return activations;
-    }, [activations, statusFilter]);
+        return activations.filter(byProvider);
+    }, [activations, providerFilter, statusFilter]);
 
     const historyColumns = useMemo(
         () => [
@@ -566,6 +786,12 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                         ) : null}
                     </div>
                 ),
+            },
+            {
+                key: "provider",
+                title: t("smsReceive.columns.provider"),
+                width: 110,
+                render: (row) => <ProviderBadge provider={normalizeOrderProvider(row)} t={t} />,
             },
             {
                 key: "service",
@@ -673,14 +899,16 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                     >
                                         {t("smsReceive.finish")}
                                     </Button>
-                                    <Button
-                                        size="xs"
-                                        variant="ghost"
-                                        className="text-danger-fg hover:text-danger-fg"
-                                        onClick={() => setCancelTarget(row)}
-                                    >
-                                        {t("smsReceive.cancel")}
-                                    </Button>
+                                    {row.provider !== "bee" || !row.smsCode ? (
+                                        <Button
+                                            size="xs"
+                                            variant="ghost"
+                                            className="text-danger-fg hover:text-danger-fg"
+                                            onClick={() => setCancelTarget(row)}
+                                        >
+                                            {t("smsReceive.cancel")}
+                                        </Button>
+                                    ) : null}
                                 </>
                             ) : (
                                 <Button
@@ -799,6 +1027,57 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
 
             {tab === "receive" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+                    <div className="mx-auto mb-4 max-w-6xl">
+                        <div
+                            role="tablist"
+                            aria-label={t("smsReceive.providerTabLabel")}
+                            className="grid grid-cols-2 gap-3"
+                        >
+                            {[
+                                { id: "herosms", name: "HeroSMS", desc: t("smsReceive.providerHeroDesc") },
+                                { id: "bee", name: "Bee-SMS", desc: t("smsReceive.providerBeeDesc") },
+                            ].map((item) => {
+                                const enabled = providerEnabled(item.id);
+                                const active = providerTab === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        disabled={!enabled}
+                                        onClick={() => handleProviderTabChange(item.id)}
+                                        className={`rounded-card border p-3.5 text-left transition-colors sm:p-4 ${
+                                            active
+                                                ? "border-ink bg-surface shadow-subtle"
+                                                : "border-border-subtle bg-surface hover:bg-surface-hover/60"
+                                        } ${!enabled ? "cursor-not-allowed opacity-50" : ""}`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-title text-ink">{item.name}</span>
+                                            <span
+                                                className={`rounded-full px-2 py-0.5 text-micro ${
+                                                    enabled
+                                                        ? "bg-success-soft text-success-fg"
+                                                        : "bg-surface-muted text-ink-muted"
+                                                }`}
+                                            >
+                                                {enabled
+                                                    ? t("smsReceive.providerEnabled")
+                                                    : t("smsReceive.providerDisabled")}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1 text-caption text-ink-muted">{item.desc}</div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {providerTab === "bee" ? (
+                            <div className="mt-2 rounded-control bg-surface-muted px-3 py-2 text-caption text-ink-secondary">
+                                {t("smsReceive.beeNotice")}
+                            </div>
+                        ) : null}
+                    </div>
                     <div className="mx-auto grid max-w-6xl gap-4 sm:gap-5 lg:grid-cols-12">
                         {/* Left: Country / Service selector + Offers */}
                         <div className="space-y-4 lg:col-span-7">
@@ -921,8 +1200,10 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                         {t("smsReceive.offersTitle")}
                                     </div>
                                     <span className="text-micro text-ink-muted">
-                                        {pointsPerUsd
-                                            ? t("smsReceive.pointsRateNotice", { rate: pointsPerUsd })
+                                        {offerPointsPerUsd
+                                            ? t("smsReceive.pointsRateNotice", {
+                                                  rate: formatSmsPoints(Number(offerPointsPerUsd.toFixed(4))),
+                                              })
                                             : t("smsReceive.pointsBillingNotice")}
                                     </span>
                                 </div>
@@ -936,7 +1217,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                         {offers.map((offer, index) => {
                                             const buyKey = `${offer.service}:${offer.country}:${verificationType}:${offer.price}`;
                                             const outOfStock = offer.count !== null && offer.count <= 0;
-                                            const offerPoints = usdToSmsPoints(offer.price, pointsPerUsd);
+                                            const offerPoints = usdToSmsPoints(offer.price, offerPointsPerUsd);
                                             const priceText =
                                                 offerPoints !== null
                                                     ? t("smsReceive.pointsAmount", {
@@ -1006,8 +1287,11 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                         <div className="space-y-4 lg:col-span-5">
                             <div className="rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <div className="text-title text-ink">
+                                    <div className="flex items-center gap-2 text-title text-ink">
                                         {t("smsReceive.activePanelTitle")}
+                                        {activeOrder ? (
+                                            <ProviderBadge provider={normalizeOrderProvider(activeOrder)} t={t} />
+                                        ) : null}
                                     </div>
                                     {activeStatus ? (
                                         <span
@@ -1045,6 +1329,13 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                 <span className="font-mono">
                                                     {formatOrderPoints(activeOrder)}
                                                 </span>
+                                                {activeOrder.expiresAt && !activeIsFinal ? (
+                                                    <span>
+                                                        {t("smsReceive.expiresAtLabel", {
+                                                            time: formatDateTime(activeOrder.expiresAt),
+                                                        })}
+                                                    </span>
+                                                ) : null}
                                             </div>
                                         </div>
 
@@ -1106,15 +1397,26 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                     <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                                                     {t("smsReceive.checkCode")}
                                                 </Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    loading={Boolean(actionLoading[`replace:${activeOrder.id}`])}
-                                                    onClick={() => handleReplace(activeOrder.id)}
-                                                >
-                                                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                                                    {t("smsReceive.replace")}
-                                                </Button>
+                                                {capabilitiesOf(activeOrder.provider).replace ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        loading={Boolean(actionLoading[`replace:${activeOrder.id}`])}
+                                                        onClick={() => handleReplace(activeOrder.id)}
+                                                    >
+                                                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                                                        {t("smsReceive.replace")}
+                                                    </Button>
+                                                ) : null}
+                                                {capabilitiesOf(activeOrder.provider).prolong ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        onClick={() => openExtend(activeOrder, "prolong")}
+                                                    >
+                                                        {t("smsReceive.prolong")}
+                                                    </Button>
+                                                ) : null}
                                                 <Button
                                                     size="sm"
                                                     variant="secondary"
@@ -1124,15 +1426,41 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                     <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                                                     {t("smsReceive.finish")}
                                                 </Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    className="text-danger-fg hover:text-danger-fg"
-                                                    onClick={() => setCancelTarget(activeOrder)}
-                                                >
-                                                    <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                                                    {t("smsReceive.cancel")}
-                                                </Button>
+                                                {activeOrder.provider !== "bee" || !activeOrder.smsCode ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="text-danger-fg hover:text-danger-fg"
+                                                        onClick={() => setCancelTarget(activeOrder)}
+                                                    >
+                                                        <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                                                        {t("smsReceive.cancel")}
+                                                    </Button>
+                                                ) : null}
+                                            </div>
+                                        ) : null}
+                                        {activeIsFinal ? (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {Number(activeOrder.status) === 6 &&
+                                                capabilitiesOf(activeOrder.provider).reactivate ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        onClick={() => openExtend(activeOrder, "reactivate")}
+                                                    >
+                                                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                                                        {t("smsReceive.reactivate")}
+                                                    </Button>
+                                                ) : null}
+                                                {activeOrder.smsCode ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        onClick={() => openOtps(activeOrder)}
+                                                    >
+                                                        {t("smsReceive.otpHistory")}
+                                                    </Button>
+                                                ) : null}
                                             </div>
                                         ) : null}
                                     </div>
@@ -1153,6 +1481,20 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
             ) : (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
                     <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                        <SegmentedTabs
+                            ariaLabel={t("smsReceive.providerFilterLabel")}
+                            layoutId="sms-history-provider-filter"
+                            size="sm"
+                            mode="group"
+                            value={providerFilter}
+                            onChange={setProviderFilter}
+                            items={[
+                                { value: "all", label: t("smsReceive.filterAllProviders") },
+                                { value: "herosms", label: "HeroSMS" },
+                                { value: "bee", label: "Bee-SMS" },
+                            ]}
+                        />
                         <SegmentedTabs
                             ariaLabel={t("smsReceive.statusFilterLabel")}
                             layoutId="sms-history-filter"
@@ -1167,6 +1509,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                 { value: "cancelled", label: t("smsReceive.filterCancelled") },
                             ]}
                         />
+                        </div>
                         <Button
                             size="sm"
                             variant="secondary"
@@ -1219,6 +1562,123 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                 })}
                 confirmText={t("smsReceive.goRecharge")}
             />
+
+            <Modal
+                isOpen={Boolean(extendModal)}
+                onClose={() => !extendModal?.submitting && setExtendModal(null)}
+                title={t(
+                    extendModal?.kind === "reactivate"
+                        ? "smsReceive.reactivateTitle"
+                        : "smsReceive.prolongTitle",
+                )}
+                width="max-w-lg"
+                height={460}
+                footer={
+                    <div className="flex justify-end gap-2">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={Boolean(extendModal?.submitting)}
+                            onClick={() => setExtendModal(null)}
+                        >
+                            {t("common.cancel", { defaultValue: "取消" })}
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ink"
+                            loading={Boolean(extendModal?.submitting)}
+                            disabled={!extendModal || extendModal.selected === null || extendModal.loading}
+                            onClick={submitExtend}
+                        >
+                            {t("smsReceive.extendConfirm")}
+                        </Button>
+                    </div>
+                }
+            >
+                {extendModal ? (
+                    <div className="space-y-3 text-body text-ink">
+                        <p className="text-caption text-ink-muted">
+                            {extendModal.kind === "reactivate"
+                                ? t("smsReceive.reactivateHint")
+                                : t("smsReceive.prolongHint")}
+                        </p>
+                        {extendModal.loading ? (
+                            <LoadingSpinner text={t("smsReceive.loadingOffers")} />
+                        ) : extendModal.options.length === 0 ? (
+                            <div className="rounded-control border border-dashed border-border p-4 text-caption text-ink-muted">
+                                {t("smsReceive.extendEmpty")}
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                {extendModal.options.map((opt) => {
+                                    const pts = usdToSmsPoints(opt.price, offerPointsPerUsd);
+                                    const active = extendModal.selected === opt.duration;
+                                    return (
+                                        <button
+                                            key={opt.duration}
+                                            type="button"
+                                            onClick={() =>
+                                                setExtendModal((cur) => (cur ? { ...cur, selected: opt.duration } : cur))
+                                            }
+                                            className={`flex w-full items-center justify-between rounded-control border px-3 py-2.5 text-left ${
+                                                active
+                                                    ? "border-ink bg-surface"
+                                                    : "border-border-subtle bg-canvas hover:bg-surface-hover"
+                                            }`}
+                                        >
+                                            <span>{t("smsReceive.durationHours", { hours: opt.duration })}</span>
+                                            <span className="font-mono text-caption">
+                                                {pts !== null
+                                                    ? t("smsReceive.pointsAmount", {
+                                                          points: formatSmsPoints(pts),
+                                                      })
+                                                    : `${opt.price} USD`}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                ) : null}
+            </Modal>
+
+            <Modal
+                isOpen={Boolean(otpModal)}
+                onClose={() => setOtpModal(null)}
+                title={t("smsReceive.otpHistoryTitle")}
+                width="max-w-lg"
+                height={480}
+            >
+                {otpModal?.loading ? (
+                    <LoadingSpinner text={t("smsReceive.loadingOffers")} />
+                ) : !otpModal || otpModal.list.length === 0 ? (
+                    <div className="rounded-control border border-dashed border-border p-6 text-center text-caption text-ink-muted">
+                        {t("smsReceive.otpHistoryEmpty")}
+                    </div>
+                ) : (
+                    <div className="space-y-2">
+                        {otpModal.list.map((item, idx) => (
+                            <div
+                                key={item.id || idx}
+                                className="rounded-control border border-border-subtle bg-canvas p-3"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-mono text-body font-medium text-success-fg">
+                                        {item.smsCode || "-"}
+                                    </span>
+                                    <span className="text-micro text-ink-muted">
+                                        {formatDateTime(item.receivedAt)}
+                                    </span>
+                                </div>
+                                {item.smsText ? (
+                                    <div className="mt-1 text-caption text-ink-secondary">{item.smsText}</div>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }

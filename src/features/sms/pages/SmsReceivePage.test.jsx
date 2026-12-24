@@ -253,4 +253,149 @@ describe("SmsReceivePage", () => {
         fireEvent.click(await screen.findByRole("button", { name: "smsReceive.goRecharge" }));
         expect(onOpenRecharge).toHaveBeenCalledTimes(1);
     });
+
+    it("switches to the Bee tab for SMS-only quotes and hides unsupported order actions without losing the active order", async () => {
+        httpGetMock.mockImplementation((url) => {
+            if (url === "/api/sms/config") {
+                return Promise.resolve({
+                    enabled: true,
+                    pointsPerUsd: 70,
+                    markupPercent: 0,
+                    verificationTypes: ["sms", "call", "voice"],
+                    durations: [24],
+                    providers: [
+                        { id: "herosms", enabled: true, verificationTypes: ["sms", "call", "voice"] },
+                        { id: "bee", enabled: true, verificationTypes: ["sms"] },
+                    ],
+                });
+            }
+            if (url === "/api/sms/activations") return Promise.resolve({ data: [] });
+            if (url === "/api/sms/countries") {
+                return Promise.resolve({ data: [{ id: 187, name: "美国", nameEn: "USA" }] });
+            }
+            if (url === "/api/sms/offers") {
+                return Promise.resolve({
+                    data: [{ service: "tg", country: 187, price: 0.2, count: 500 }],
+                });
+            }
+            return Promise.resolve({});
+        });
+
+        httpPostMock.mockImplementation((url, body) => {
+            if (url === "/api/sms/activations" && body.provider === "bee") {
+                return Promise.resolve({
+                    data: [
+                        {
+                            id: "bee_9901",
+                            provider: "bee",
+                            service: "tg",
+                            country: 187,
+                            phone: "15550009901",
+                            price: 0.2,
+                            costMilli: 14000,
+                            status: 4,
+                            smsCode: "",
+                        },
+                    ],
+                });
+            }
+            return Promise.resolve({});
+        });
+
+        render(<SmsReceivePage />);
+
+        // HeroSMS default quote is visible
+        expect(
+            await screen.findByText('smsReceive.pointsAmount:{"points":"14"}'),
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("tab", { name: /Bee-SMS/ }));
+
+        await waitFor(() => {
+            expect(httpGetMock).toHaveBeenCalledWith(
+                "/api/sms/offers",
+                expect.objectContaining({ provider: "bee", verificationType: "sms" }),
+                { _silent: true },
+            );
+        });
+
+        fireEvent.click(screen.getByRole("button", { name: /smsReceive\.getNumber/ }));
+
+        expect(await screen.findByText("15550009901")).toBeInTheDocument();
+        expect(httpPostMock).toHaveBeenCalledWith(
+            "/api/sms/activations",
+            expect.objectContaining({ provider: "bee", verificationType: "sms" }),
+            { _silent: true },
+        );
+        // Bee orders must not show replace/prolong
+        expect(screen.queryByRole("button", { name: "smsReceive.replace" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "smsReceive.prolong" })).toBeNull();
+        expect(screen.getByRole("button", { name: "smsReceive.cancel" })).toBeInTheDocument();
+
+        // Switching back to HeroSMS tab must keep the Bee order visible in the right panel
+        fireEvent.click(screen.getByRole("tab", { name: /HeroSMS/ }));
+        expect(screen.getByText("15550009901")).toBeInTheDocument();
+    });
+
+    it("offers number reuse (reactivate) on completed HeroSMS orders with duration options", async () => {
+        const completed = {
+            id: "h-77",
+            provider: "herosms",
+            service: "tg",
+            country: 187,
+            phone: "18765550077",
+            price: 0.5,
+            costMilli: 35000,
+            status: 6,
+            smsCode: "654321",
+            createdAt: "2026-12-24T09:00:00Z",
+        };
+
+        httpGetMock.mockImplementation((url) => {
+            if (url === "/api/sms/config") {
+                return Promise.resolve({
+                    enabled: true,
+                    pointsPerUsd: 70,
+                    verificationTypes: ["sms"],
+                    durations: [24],
+                });
+            }
+            if (url === "/api/sms/activations") return Promise.resolve({ data: [completed] });
+            if (url === "/api/sms/activations/h-77/reactivate/options") {
+                return Promise.resolve([
+                    { duration: 24, price: 0.3 },
+                    { duration: 72, price: 0.6 },
+                ]);
+            }
+            return Promise.resolve({});
+        });
+
+        httpPostMock.mockImplementation((url, body) => {
+            if (url === "/api/sms/activations/h-77/reactivate") {
+                expect(body.duration).toBe(24);
+                expect(body.requestId).toMatch(/^[A-Za-z0-9_-]{8,96}$/);
+                return Promise.resolve({
+                    ...completed,
+                    status: 4,
+                    smsCode: "",
+                    costMilli: 21000,
+                    durationHours: 24,
+                });
+            }
+            return Promise.resolve({});
+        });
+
+        render(<SmsReceivePage />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "smsReceive.reactivate" }));
+        fireEvent.click(await screen.findByRole("button", { name: "smsReceive.extendConfirm" }));
+
+        await waitFor(() => {
+            expect(httpPostMock).toHaveBeenCalledWith(
+                "/api/sms/activations/h-77/reactivate",
+                expect.objectContaining({ duration: 24 }),
+                { _silent: true },
+            );
+        });
+    });
 });

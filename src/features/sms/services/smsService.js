@@ -204,11 +204,34 @@ export const normalizeOffers = (payload, fallback = {}) => {
     });
 };
 
+export const SMS_PROVIDER_CAPABILITIES = {
+    herosms: {
+        replace: true,
+        prolong: true,
+        reactivate: true,
+        voice: true,
+        multiSms: true,
+        cancelAfterCode: false,
+    },
+    bee: {
+        replace: false,
+        prolong: false,
+        reactivate: false,
+        voice: false,
+        multiSms: false,
+        cancelAfterCode: false,
+    },
+};
+
 export const smsService = {
     getConfig: (config) => http.get("/api/sms/config", {}, config),
 
-    getOffers: ({ verificationType = "sms", services, countries } = {}, config) => {
+    getCountries: ({ provider = "herosms" } = {}, config) =>
+        http.get("/api/sms/countries", { provider }, config),
+
+    getOffers: ({ verificationType = "sms", services, countries, provider } = {}, config) => {
         const params = { verificationType };
+        if (provider) params.provider = provider;
         if (services?.length) params.services = services.join(",");
         if (countries?.length) params.countries = countries.join(",");
         return http.get("/api/sms/offers", params, config);
@@ -233,6 +256,12 @@ export const smsService = {
 
     replaceActivation: (id, config) =>
         http.post(`/api/sms/activations/${encodeURIComponent(id)}/replace`, {}, config),
+
+    getProlongOptions: (id, config) =>
+        http.get(`/api/sms/activations/${encodeURIComponent(id)}/prolong/options`, {}, config),
+
+    getReactivateOptions: (id, config) =>
+        http.get(`/api/sms/activations/${encodeURIComponent(id)}/reactivate/options`, {}, config),
 
     prolongActivation: (id, payload, config) =>
         http.post(`/api/sms/activations/${encodeURIComponent(id)}/prolong`, payload, config),

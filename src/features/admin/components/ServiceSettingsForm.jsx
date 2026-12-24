@@ -14,6 +14,7 @@ import { adminService } from "../services/adminService";
 import { LoadError } from "../components/OperationsUI";
 import DocumentServiceTests from "../components/DocumentServiceTests";
 import CodeSandboxServiceTests from "../components/CodeSandboxServiceTests";
+import SmsProviderTests from "../components/SmsProviderTests";
 
 const ignoreDirty = () => {};
 const storageConnectionKeys = ["STORAGE_SERVICE_URL", "STORAGE_SERVICE_TOKEN"];
@@ -311,6 +312,12 @@ export default function ServiceSettingsForm({
             {owner === "code-sandbox" && (section === "runtime" || section === "all") && (
                 <CodeSandboxServiceTests
                     disabled={dirty || pending || resource.loading}
+                />
+            )}
+            {owner === "sms" && (section === "runtime" || section === "all") && (
+                <SmsProviderTests
+                    disabled={dirty || pending || resource.loading}
+                    fields={data.fields}
                 />
             )}
             {data.fields.length === 0 && (

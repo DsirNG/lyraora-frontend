@@ -32,6 +32,8 @@ export const adminService = {
     testDocumentService: (format, config) => post(`/api/admin/document-service/test-${format}`, {}, { ...config, responseType: "arraybuffer", timeout: 120000, _retry: 0, _silent: true }),
     codeSandboxInfo: (config) => get("/api/admin/code-sandbox/info", undefined, config),
     testCodeSandbox: (config) => post("/api/admin/code-sandbox/test", {}, { ...config, responseType: "arraybuffer", timeout: 90000, _retry: 0, _silent: true }),
+    testSmsProvider: (provider, config) =>
+        post("/api/admin/sms/provider-test", { provider }, { timeout: 30000, _retry: 0, _silent: true, ...config }),
     conversationDiagnostics: ({ id, ...params }, config) =>
         get(`/api/admin/agent-conversations/${encodeURIComponent(id)}`, params, config),
     getServiceSettings: ({ owner, section = "runtime" }, config) =>
