@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+    handleBlogMedia,
     onRequest,
     rewriteBlogHtml,
     rewriteBrand,
@@ -138,6 +139,127 @@ test("renames stored author in blog API JSON, keeps content", async () => {
         assert.equal(data.author, "Lyraora");
         assert.equal(data.title, "DinQorAI 使用心得");
         assert.equal(data.content, "正文提到 DinQorAI 不改");
+    } finally {
+        restore();
+    }
+});
+
+test("rewrites gateway media URLs in blog API JSON to same-origin", async () => {
+    const payload = JSON.stringify({
+        data: {
+            author: "DinQorAI",
+            coverImage:
+                "https://api.xiaodongding.dpdns.org/api/public/blog/media/1/2026/12/cover.jpg",
+            content:
+                "![图](http://api.xiaodongding.dpdns.org/api/public/blog/media/1/2026/12/body.png) " +
+                "外链 https://api.xiaodongding.dpdns.org/other 保持不变",
+        },
+    });
+    const restore = mockUpstream(
+        async () =>
+            new Response(payload, {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+            }),
+    );
+    try {
+        const res = await onRequest({
+            request: new Request(
+                "https://www.lyraora.com/blog/api/blog/posts",
+            ),
+            env: {},
+        });
+        const data = (await res.json()).data;
+        assert.equal(data.author, "Lyraora");
+        assert.equal(data.coverImage, "/blog/media/1/2026/12/cover.jpg");
+        assert.match(data.content, /!\[图\]\(\/blog\/media\/1\/2026\/12\/body\.png\)/);
+        assert.match(
+            data.content,
+            /https:\/\/api\.xiaodongding\.dpdns\.org\/other/,
+        );
+    } finally {
+        restore();
+    }
+});
+
+test("proxies /blog/media with long public cache, hiding signed URL", async () => {
+    const restore = mockUpstream(async (targetUrl, init) => {
+        assert.equal(
+            targetUrl,
+            "https://api.xiaodongding.dpdns.org/api/public/blog/media/1/2026/12/cover.jpg",
+        );
+        assert.equal(init.redirect, "follow");
+        return new Response("jpeg-bytes", {
+            status: 200,
+            headers: {
+                "Content-Type": "image/jpeg",
+                "Content-Length": "10",
+                "Cache-Control": "private, max-age=600",
+            },
+        });
+    });
+    try {
+        const res = await onRequest({
+            request: new Request(
+                "https://www.lyraora.com/blog/media/1/2026/12/cover.jpg",
+            ),
+            env: {},
+        });
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get("content-type"), "image/jpeg");
+        assert.equal(
+            res.headers.get("cache-control"),
+            "public, max-age=2592000, immutable",
+        );
+        assert.equal(await res.text(), "jpeg-bytes");
+    } finally {
+        restore();
+    }
+});
+
+test("passes through media upstream failure uncached", async () => {
+    const restore = mockUpstream(
+        async () =>
+            new Response("not found", {
+                status: 404,
+                headers: { "Content-Type": "text/plain" },
+            }),
+    );
+    try {
+        const res = await onRequest({
+            request: new Request(
+                "https://www.lyraora.com/blog/media/1/missing.jpg",
+            ),
+            env: {},
+        });
+        assert.equal(res.status, 404);
+        assert.equal(res.headers.get("cache-control"), "no-store");
+    } finally {
+        restore();
+    }
+});
+
+test("rejects illegal media paths without calling upstream", async () => {
+    let called = false;
+    const restore = mockUpstream(async () => {
+        called = true;
+        return new Response("x", { status: 200 });
+    });
+    try {
+        // Direct calls: URL parsing would normalize dot segments away
+        // before onRequest ever sees them.
+        for (const path of [
+            "/blog/media/../secret",
+            "/blog/media/%2e%2e/secret",
+            "/blog/media//double.jpg",
+            "/blog/media/",
+            "/blog/media/has space.jpg",
+        ]) {
+            const res = await handleBlogMedia(path);
+            assert.equal(res.status, 400, path);
+            assert.equal(res.headers.get("cache-control"), "no-store");
+        }
+        assert.equal(called, false);
     } finally {
         restore();
     }
