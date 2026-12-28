@@ -9,6 +9,13 @@
  * The standalone project owns the blog UI, assets and API proxy.
  * Article content comes from the API as JSON and is left untouched;
  * only stored author fields that still say DinQorAI are renamed.
+ *
+ * Blog images: the API returns absolute gateway URLs that 302 to a
+ * signed host with `Cache-Control: private`, so every cover costs two
+ * uncacheable hops. JSON responses get those URLs rewritten to the
+ * same-origin `/blog/media/<path>`, and this function proxies that
+ * route, following the redirect server-side and returning the image
+ * with a long public cache lifetime for the ESA edge cache.
  */
 
 const DEFAULT_BLOG_ORIGIN = "https://lyraora-blog.pages.dev";
@@ -65,6 +72,86 @@ export function rewriteBlogHtml(html, pathname) {
     return result;
 }
 
+const MEDIA_UPSTREAM_PREFIX =
+    "https://api.xiaodongding.dpdns.org/api/public/blog/media/";
+const MEDIA_LOCAL_PREFIX = "/blog/media/";
+
+/**
+ * Rewrite absolute gateway media URLs in blog API JSON to the
+ * same-origin `/blog/media/<path>` route served below. Covers both
+ * cover fields and markdown image URLs inside article content.
+ * Only this exact prefix is touched; other links stay as they are.
+ */
+export function rewriteMediaUrls(text) {
+    return text
+        .replaceAll(MEDIA_UPSTREAM_PREFIX, MEDIA_LOCAL_PREFIX)
+        .replaceAll(
+            "http://api.xiaodongding.dpdns.org/api/public/blog/media/",
+            MEDIA_LOCAL_PREFIX,
+        );
+}
+
+const MEDIA_PATH_PATTERN = /^[A-Za-z0-9/._-]+$/;
+
+/**
+ * Proxy `GET /blog/media/<path>` to the gateway media endpoint,
+ * following its redirect to the signed image host server-side so the
+ * signed URL never reaches the browser. Successful images are
+ * immutable per path, so they get a 30-day public cache lifetime;
+ * failures pass through uncached.
+ */
+export async function handleBlogMedia(pathname) {
+    const mediaPath = pathname.slice(MEDIA_LOCAL_PREFIX.length);
+    if (
+        !mediaPath ||
+        !MEDIA_PATH_PATTERN.test(mediaPath) ||
+        mediaPath.includes("..") ||
+        mediaPath.startsWith("/") ||
+        mediaPath.includes("//")
+    ) {
+        return new Response("Bad Request", {
+            status: 400,
+            headers: { "Cache-Control": "no-store" },
+        });
+    }
+
+    let upstream;
+    try {
+        upstream = await fetch(`${MEDIA_UPSTREAM_PREFIX}${mediaPath}`, {
+            redirect: "follow",
+        });
+    } catch {
+        return new Response("Bad Gateway", {
+            status: 502,
+            headers: { "Cache-Control": "no-store" },
+        });
+    }
+
+    if (!upstream.ok) {
+        return new Response(upstream.body, {
+            status: upstream.status,
+            statusText: upstream.statusText,
+            headers: {
+                "Content-Type":
+                    upstream.headers.get("content-type") || "text/plain",
+                "Cache-Control": "no-store",
+            },
+        });
+    }
+
+    const headers = new Headers({
+        "Content-Type":
+            upstream.headers.get("content-type") ||
+            "application/octet-stream",
+        "Cache-Control": "public, max-age=2592000, immutable",
+    });
+    const contentLength = upstream.headers.get("content-length");
+    if (contentLength) {
+        headers.set("Content-Length", contentLength);
+    }
+    return new Response(upstream.body, { status: 200, headers });
+}
+
 const AUTHOR_FIELDS = new Set(["author", "authorName", "nickname"]);
 
 /**
@@ -96,6 +183,13 @@ export async function onRequest(context) {
     const localAsset = LOCAL_BRAND_ASSETS.get(url.pathname);
     if (localAsset && env.ASSETS) {
         return env.ASSETS.fetch(new URL(localAsset, url.origin));
+    }
+
+    if (
+        request.method === "GET" &&
+        url.pathname.startsWith(MEDIA_LOCAL_PREFIX)
+    ) {
+        return handleBlogMedia(url.pathname);
     }
 
     const blogOrigin = (env.BLOG_ORIGIN || DEFAULT_BLOG_ORIGIN).replace(
@@ -157,11 +251,11 @@ export async function onRequest(context) {
     let rewritten;
     if (isBlogApiJson) {
         try {
-            rewritten = JSON.stringify(
-                rewriteAuthorFields(JSON.parse(text)),
+            rewritten = rewriteMediaUrls(
+                JSON.stringify(rewriteAuthorFields(JSON.parse(text))),
             );
         } catch {
-            rewritten = text;
+            rewritten = rewriteMediaUrls(text);
         }
     } else if (contentType.includes("text/html")) {
         rewritten = rewriteBlogHtml(text, url.pathname);
