@@ -209,7 +209,7 @@ const AgentImagesPage = () => {
                                 key={item.id}
                                 type="button"
                                 onClick={() => setPreviewImage(item)}
-                                className="group relative aspect-square w-full overflow-hidden rounded-card border border-border bg-surface-elevated text-left shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong focus-visible:outline-none"
+                                className="group relative aspect-square w-full overflow-hidden rounded-card border border-border bg-surface-elevated text-left shadow-subtle transition-colors duration-150 hover:border-border-strong focus-visible:outline-none"
                             >
                                 <img
                                     src={item.url}

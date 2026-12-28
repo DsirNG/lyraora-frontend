@@ -36,3 +36,6 @@ export const prefetchAgentImagesPage = () => import("./pages/AgentImagesPage").c
 export const HotTopicsPage = lazy(() => import("./pages/HotTopicsPage"));
 /** 让侧边栏在悬停时预热爆款选题页的代码块。 */
 export const prefetchHotTopicsPage = () => import("./pages/HotTopicsPage").catch(() => {});
+export const PptCasesPage = lazy(() => import("./pages/PptCasesPage"));
+/** 让侧边栏在悬停时预热 PPT 案例页的代码块。 */
+export const prefetchPptCasesPage = () => import("./pages/PptCasesPage").catch(() => {});

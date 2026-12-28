@@ -7,6 +7,7 @@ import ProviderPresetPicker from "./ProviderPresetPicker";
 import ModelProbeButton from "./ModelProbeButton";
 import Drawer from "@shared/ui/overlays/Drawer";
 import FormField from "@shared/ui/forms/FormField";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
@@ -327,21 +328,19 @@ const ProviderFormModal = ({
                             label={t("admin.providers.balanceProvider")}
                             htmlFor="admin-provider-balance-provider"
                         >
-                            <select
+                            <CustomSelect
                                 id="admin-provider-balance-provider"
+                                portal
                                 value={balanceProvider}
-                                onChange={(e) => {
-                                    setBalanceProvider(e.target.value);
+                                onChange={(val) => {
+                                    setBalanceProvider(val);
                                     setBalanceResult(null);
                                 }}
-                                className={formInputCls}
-                            >
-                                {BALANCE_PROVIDER_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                        {t(opt.labelKey)}
-                                    </option>
-                                ))}
-                            </select>
+                                options={BALANCE_PROVIDER_OPTIONS.map((opt) => ({
+                                    value: opt.value,
+                                    label: t(opt.labelKey),
+                                }))}
+                            />
                         </FormField>
 
                         {balanceProvider === "NEW_API" && (

@@ -9,6 +9,8 @@ import {
     Crown,
     Monitor,
     Moon,
+    PanelLeft,
+    PanelTop,
     Plug,
     Receipt,
     Share2,
@@ -153,6 +155,67 @@ const ThemePreview = ({ mode }) => {
     );
 };
 
+const LayoutPreview = ({ mode, resolvedTheme }) => {
+    const isDark = resolvedTheme === "dark";
+    const surface = isDark ? "bg-[#0a0a0a]" : "bg-[#fafafa]";
+    const chrome = isDark ? "bg-[#161616]" : "bg-white";
+    const border = isDark ? "border-white/[0.08]" : "border-black/[0.07]";
+    const pill = isDark ? "bg-[#ededed]" : "bg-[#171717]";
+    const muted = isDark ? "bg-white/15" : "bg-black/15";
+    const faint = isDark ? "bg-white/8" : "bg-black/[0.06]";
+
+    if (mode === "sidebar") {
+        return (
+            <div
+                aria-hidden="true"
+                className={`flex h-20 w-full overflow-hidden rounded-xl border ${border} ${surface}`}
+            >
+                <div
+                    className={`flex h-full w-[30%] shrink-0 flex-col justify-between border-r p-2 ${chrome} ${border}`}
+                >
+                    <div className="space-y-1.5">
+                        <span className={`block h-1.5 w-7 rounded-full ${pill}`} />
+                        <span className={`block h-1.5 w-full rounded-md ${muted}`} />
+                        <span className={`block h-1 w-4/5 rounded-full ${faint}`} />
+                        <span className={`block h-1 w-3/5 rounded-full ${faint}`} />
+                    </div>
+                    <div className="flex items-center gap-1">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${pill}`} />
+                        <span className={`h-1 w-6 rounded-full ${muted}`} />
+                    </div>
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-2.5">
+                    <div className="space-y-1">
+                        <span className={`block h-1.5 w-10 rounded-full ${pill}`} />
+                        <span className={`block h-1 w-16 rounded-full ${muted}`} />
+                    </div>
+                    <div
+                        className={`flex h-3.5 w-full items-center justify-between rounded-full border px-1.5 ${chrome} ${border}`}
+                    >
+                        <span className={`h-1 w-8 rounded-full ${muted}`} />
+                        <span className={`h-2 w-2 rounded-full ${pill}`} />
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div
+            aria-hidden="true"
+            className={`h-20 w-full overflow-hidden rounded-xl border ${border}`}
+        >
+            <SpatialCanvasPreview
+                surface={surface}
+                island={chrome}
+                pill={pill}
+                text={muted}
+                border={border}
+            />
+        </div>
+    );
+};
+
 const ACCENT_PRESETS = [
     { id: "mono", lightSwatch: "#171717", darkSwatch: "#ededed" },
     { id: "blue", lightSwatch: "#2563eb", darkSwatch: "#60a5fa" },
@@ -178,6 +241,8 @@ const ProfileModal = ({
     onThemeModeChange,
     accentColor = "mono",
     onAccentColorChange,
+    navLayout = "top",
+    onNavLayoutChange,
 }) => {
     const { t } = useTranslation();
     const { userInfo } = useAuthSession();
@@ -185,7 +250,6 @@ const ProfileModal = ({
     const skipMotion =
         Boolean(reduceMotion) || import.meta.env.MODE === "test";
     const [activeTab, setActiveTab] = useState("account");
-    const [hoveredTab, setHoveredTab] = useState(null);
     const [direction, setDirection] = useState(0);
     const [points, setPoints] = useState(null);
     const tabRefs = useRef(new Map());
@@ -197,7 +261,6 @@ const ProfileModal = ({
             activeEl.scrollIntoView({
                 behavior: skipMotion ? "auto" : "smooth",
                 block: "nearest",
-                inline: "center",
             });
         }
     }, [activeTab, open, skipMotion]);
@@ -313,7 +376,7 @@ const ProfileModal = ({
                                     onClick={(event) =>
                                         onThemeModeChange?.(id, event)
                                     }
-                                    className={`group relative flex flex-col gap-3 rounded-card border p-3 text-left transition-all duration-150 active:scale-[0.985] ${
+                                    className={`group relative flex flex-col gap-3 rounded-card border p-3 text-left transition-colors duration-150 ${
                                         selected
                                             ? "border-brand bg-brand-soft/60 text-ink shadow-subtle"
                                             : "border-border-subtle bg-surface/50 text-ink-secondary hover:border-border-strong hover:bg-surface-hover hover:text-ink"
@@ -378,7 +441,7 @@ const ProfileModal = ({
                                                     event,
                                                 )
                                             }
-                                            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-caption font-medium transition-all duration-150 active:scale-[0.97] ${
+                                            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-caption font-medium transition-colors duration-150 ${
                                                 selected
                                                     ? "border-brand bg-brand-soft text-ink shadow-subtle"
                                                     : "border-border-subtle bg-surface/60 text-ink-secondary hover:border-border-strong hover:bg-surface-hover hover:text-ink"
@@ -415,6 +478,72 @@ const ProfileModal = ({
                         </div>
                     ) : null}
 
+                    {onNavLayoutChange ? (
+                        <div className="space-y-3 border-t border-border-subtle pt-5">
+                            <div>
+                                <div className="text-body font-semibold text-ink">
+                                    {t("profile.appearance.layoutTitle")}
+                                </div>
+                                <div className="mt-1 text-caption leading-5 text-ink-muted">
+                                    {t("profile.appearance.layoutDescription")}
+                                </div>
+                            </div>
+                            <div
+                                role="group"
+                                aria-label={t("profile.appearance.layoutTitle")}
+                                className="grid gap-3.5 sm:grid-cols-2"
+                            >
+                                {[
+                                    { id: "top", icon: PanelTop },
+                                    { id: "sidebar", icon: PanelLeft },
+                                ].map(({ id, icon: Icon }) => {
+                                    const selected = navLayout === id;
+                                    return (
+                                        <button
+                                            key={id}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => onNavLayoutChange(id)}
+                                            className={`group relative flex flex-col gap-3 rounded-card border p-3 text-left transition-colors duration-150 ${
+                                                selected
+                                                    ? "border-brand bg-brand-soft/60 text-ink shadow-subtle"
+                                                    : "border-border-subtle bg-surface/50 text-ink-secondary hover:border-border-strong hover:bg-surface-hover hover:text-ink"
+                                            }`}
+                                        >
+                                            <LayoutPreview
+                                                mode={id}
+                                                resolvedTheme={resolvedTheme}
+                                            />
+                                            <div className="flex items-center justify-between gap-2 px-0.5">
+                                                <span className="flex items-center gap-1.5 text-caption font-semibold">
+                                                    <Icon
+                                                        className={`h-3.5 w-3.5 ${
+                                                            selected
+                                                                ? "text-brand"
+                                                                : "text-ink-muted"
+                                                        }`}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {t(
+                                                        `profile.appearance.layouts.${id}`,
+                                                    )}
+                                                </span>
+                                                {selected ? (
+                                                    <span className="grid h-4 w-4 place-items-center rounded-full bg-brand text-brand-contrast">
+                                                        <Check
+                                                            className="h-2.5 w-2.5"
+                                                            aria-hidden="true"
+                                                        />
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : null}
+
                     <div className="rounded-xl border border-border-subtle bg-surface/50 px-4 py-3 text-caption leading-5 text-ink-muted">
                         {themeMode === "system"
                             ? t("profile.appearance.systemStatus", {
@@ -439,7 +568,7 @@ const ProfileModal = ({
             width="max-w-4xl"
             height={680}
             bodyScrollable={false}
-            className="bg-canvas/95 backdrop-blur-2xl"
+            className="bg-canvas"
         >
             <div className="flex h-full min-h-0 flex-col">
                 {/* Spatial Identity Masthead + Quick Theme Switcher */}
@@ -486,7 +615,7 @@ const ProfileModal = ({
                                 <button
                                     type="button"
                                     onClick={() => selectTab("subscription")}
-                                    className="hidden h-8 items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 text-micro transition-all hover:border-border-strong hover:bg-surface-elevated active:scale-[0.97] sm:inline-flex"
+                                    className="hidden h-8 items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 text-micro transition-colors hover:border-border-strong hover:bg-surface-elevated sm:inline-flex"
                                     title={t("webAccount.subscription")}
                                 >
                                     <span className="text-ink-muted">
@@ -527,58 +656,20 @@ const ProfileModal = ({
                                                 onClick={(event) =>
                                                     onThemeModeChange(id, event)
                                                 }
-                                                className={`relative grid h-7 w-7 place-items-center rounded-full transition-transform duration-150 active:scale-90 ${
+                                                className={`relative grid h-7 w-7 place-items-center rounded-full transition-colors duration-150 ${
                                                     active
-                                                        ? "text-ink"
+                                                        ? "bg-surface-elevated text-ink shadow-subtle ring-1 ring-border-subtle"
                                                         : "text-ink-muted hover:text-ink"
                                                 }`}
                                             >
-                                                {active ? (
-                                                    <motion.span
-                                                        layoutId="profile-theme-switcher-pill"
-                                                        aria-hidden="true"
-                                                        transition={
-                                                            skipMotion
-                                                                ? { duration: 0 }
-                                                                : DOCK_SPRING
-                                                        }
-                                                        className="pointer-events-none absolute inset-0 rounded-full bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
-                                                    />
-                                                ) : null}
-                                                <motion.span
+                                                <Icon
+                                                    className={`h-3.5 w-3.5 transition-colors duration-150 ${
+                                                        active
+                                                            ? "text-brand"
+                                                            : ""
+                                                    }`}
                                                     aria-hidden="true"
-                                                    animate={
-                                                        skipMotion
-                                                            ? undefined
-                                                            : active
-                                                              ? {
-                                                                    scale: 1,
-                                                                    rotate:
-                                                                        id ===
-                                                                        "light"
-                                                                            ? 18
-                                                                            : id ===
-                                                                                "dark"
-                                                                              ? -12
-                                                                              : 0,
-                                                                }
-                                                              : {
-                                                                    scale: 0.92,
-                                                                    rotate: 0,
-                                                                }
-                                                    }
-                                                    transition={DOCK_SPRING}
-                                                    className="relative z-10 grid place-items-center"
-                                                >
-                                                    <Icon
-                                                        className={`h-3.5 w-3.5 transition-colors duration-150 ${
-                                                            active
-                                                                ? "text-brand"
-                                                                : ""
-                                                        }`}
-                                                        aria-hidden="true"
-                                                    />
-                                                </motion.span>
+                                                />
                                             </button>
                                         );
                                     })}
@@ -589,7 +680,7 @@ const ProfileModal = ({
                                 type="button"
                                 onClick={onClose}
                                 aria-label={t("common.aria.close", "Close")}
-                                className="grid h-8 w-8 place-items-center rounded-full border border-transparent text-ink-muted transition-all duration-150 hover:border-border-subtle hover:bg-surface-hover hover:text-ink active:scale-[0.94]"
+                                className="grid h-8 w-8 place-items-center rounded-full border border-transparent text-ink-muted transition-colors duration-150 hover:border-border-subtle hover:bg-surface-hover hover:text-ink"
                             >
                                 <X className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -597,23 +688,22 @@ const ProfileModal = ({
                     </div>
                 </div>
 
-                {/* Left-Right Studio Body: Vertical Navigation Rail + Content Stage */}
-                <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+                {/* Left-Right Studio Body: Always Vertical Left Navigation Rail + Content Stage */}
+                <div className="flex min-h-0 flex-1 flex-row">
                     <nav
                         aria-label={t("workspace.settings")}
-                        className="shrink-0 border-b border-border-subtle bg-surface/25 p-2.5 md:w-52 md:border-b-0 md:border-r md:p-3"
+                        className="relative w-14 shrink-0 border-r border-border-subtle bg-surface/40 p-2 min-[480px]:w-44 min-[480px]:p-3 md:w-52"
                     >
                         <div
                             role="tablist"
                             aria-orientation="vertical"
                             aria-label={t("workspace.settings")}
-                            onMouseLeave={() => setHoveredTab(null)}
-                            className="no-scrollbar flex flex-row gap-1 overflow-x-auto scroll-smooth md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden custom-scrollbar"
+                            className="flex h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
                         >
                             {TABS.map((tab, index) => {
                                 const Icon = tab.icon;
                                 const active = activeTab === tab.id;
-                                const hovered = hoveredTab === tab.id;
+                                const label = t(`profile.nav.${tab.id}`);
                                 return (
                                     <button
                                         key={tab.id}
@@ -628,56 +718,29 @@ const ProfileModal = ({
                                         type="button"
                                         role="tab"
                                         aria-selected={active}
+                                        aria-label={label}
+                                        title={label}
                                         tabIndex={active ? 0 : -1}
-                                        onMouseEnter={() =>
-                                            setHoveredTab(tab.id)
-                                        }
                                         onKeyDown={(event) =>
                                             handleDockKeyDown(event, index)
                                         }
                                         onClick={() => selectTab(tab.id)}
-                                        className={`relative flex min-h-[40px] h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 md:h-9 md:min-h-0 md:w-full ${
+                                        className={`relative flex h-9 w-full shrink-0 items-center justify-center rounded-xl px-2 text-left text-caption font-medium transition-colors duration-150 min-[480px]:justify-start min-[480px]:gap-2.5 min-[480px]:px-3 ${
                                             active
-                                                ? "font-semibold text-brand-fg"
-                                                : "font-medium text-ink-secondary hover:text-ink"
+                                                ? "bg-brand-soft text-brand-fg"
+                                                : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
                                         }`}
                                     >
-                                        {hovered && !active ? (
-                                            <motion.span
-                                                layoutId="profile-studio-dock-hover"
-                                                aria-hidden="true"
-                                                transition={
-                                                    skipMotion
-                                                        ? { duration: 0 }
-                                                        : DOCK_SPRING
-                                                }
-                                                className="theme-pill-hover pointer-events-none absolute inset-0 rounded-xl"
-                                            />
-                                        ) : null}
-
-                                        {active ? (
-                                            <motion.span
-                                                layoutId="profile-studio-dock-active"
-                                                aria-hidden="true"
-                                                transition={
-                                                    skipMotion
-                                                        ? { duration: 0 }
-                                                        : DOCK_SPRING
-                                                }
-                                                className="pointer-events-none absolute inset-0 rounded-xl bg-brand-soft"
-                                            />
-                                        ) : null}
-
                                         <Icon
-                                            className={`relative z-10 h-4 w-4 shrink-0 ${
+                                            className={`h-4 w-4 shrink-0 ${
                                                 active
                                                     ? "text-brand"
                                                     : "text-ink-muted"
                                             }`}
                                             aria-hidden="true"
                                         />
-                                        <span className="relative z-10 whitespace-nowrap">
-                                            {t(`profile.nav.${tab.id}`)}
+                                        <span className="hidden truncate min-[480px]:inline">
+                                            {label}
                                         </span>
                                     </button>
                                 );
@@ -686,7 +749,7 @@ const ProfileModal = ({
                     </nav>
 
                     {/* Directional Spatial Stage */}
-                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain custom-scrollbar px-5 py-6 sm:px-8">
+                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain custom-scrollbar px-4 py-5 sm:px-6 lg:px-8">
                         <div className="mx-auto w-full max-w-2xl">
                             {skipMotion ? (
                                 renderActivePanel()

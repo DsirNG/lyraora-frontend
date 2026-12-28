@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import PropTypes from "prop-types";
-import { twMerge } from "tailwind-merge";
+import { twMerge } from "@shared/ui/utils/cn";
 import styles from "../pages/LoginPage.module.css";
 
 const CELL_COUNT = 6;

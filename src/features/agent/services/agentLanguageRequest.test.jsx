@@ -32,6 +32,7 @@ it("captures language preferences for a new request without rewriting its conten
         content,
         attachments: [],
         deepThinking: false,
+        reasoningEffort: "medium",
         locale: "en",
         replyLanguage: "auto",
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

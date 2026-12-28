@@ -27,6 +27,7 @@ const CreatableMultiSelect = ({
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const inputRef = useRef(null);
     const containerRef = useRef(null);
+    const listboxRef = useRef(null);
 
     // Compute filtered options for keyboard navigation
     const filteredOptions = options.filter(
@@ -50,6 +51,17 @@ const CreatableMultiSelect = ({
         return () =>
             document.removeEventListener("mousedown", handleClickOutside);
     }, []);
+
+    useEffect(() => {
+        if (!isDropdownOpen) return undefined;
+        const handleScroll = (event) => {
+            if (listboxRef.current?.contains(event.target)) return;
+            setIsDropdownOpen(false);
+            setHighlightedIndex(-1);
+        };
+        window.addEventListener("scroll", handleScroll, true);
+        return () => window.removeEventListener("scroll", handleScroll, true);
+    }, [isDropdownOpen]);
 
     const handleKeyDown = (e) => {
         if (e.key === "Enter") {
@@ -150,26 +162,30 @@ const CreatableMultiSelect = ({
                 {/* 自定义下拉选择器 */}
                 {isDropdownOpen && (inputValue || options.length > 0) && (
                     <div
+                        ref={listboxRef}
                         role="listbox"
-                        className="absolute top-full left-0 mt-2 w-[240px] max-w-[calc(100vw-1rem)] max-h-48 overflow-y-auto custom-scrollbar bg-canvas border border-border rounded-menu shadow-float z-50 p-1"
+                        className="absolute top-full left-0 mt-1.5 w-[240px] max-w-[calc(100vw-1rem)] max-h-48 overflow-y-auto bg-surface-elevated border border-border rounded-menu shadow-float z-50 p-1"
                     >
                         {filteredOptions.map((item, index) => (
-                            <Button
+                            <button
+                                type="button"
                                 role="option"
                                 key={item}
                                 aria-selected={value.includes(item)}
-                                variant="ghost"
-                                size="sm"
-                                icon={Hash}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     addItem(item);
                                 }}
                                 onMouseEnter={() => setHighlightedIndex(index)}
-                                className={`h-auto w-full justify-start rounded-menu-item px-3 py-2 text-left font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink ${index === highlightedIndex ? "bg-surface-muted text-ink" : ""}`}
+                                className={`flex h-8 w-full items-center gap-2 rounded-menu-item px-2.5 text-left text-caption font-normal transition-colors ${
+                                    index === highlightedIndex
+                                        ? "bg-surface-hover text-ink"
+                                        : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
+                                }`}
                             >
-                                {item}
-                            </Button>
+                                <Hash className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                                <span className="truncate">{item}</span>
+                            </button>
                         ))}
                         {/* 如果用户输入了一个不存在的新选项，给个提示 */}
                         {inputValue.trim() &&

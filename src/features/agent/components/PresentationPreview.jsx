@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-function Preview({ src, alt, className, compact }) {
+function Preview({ src, alt, className, compact, fallback }) {
     const { t } = useTranslation();
     const [state, setState] = useState("loading");
     const mounted = useRef(true);
@@ -13,6 +13,7 @@ function Preview({ src, alt, className, compact }) {
             if (mounted.current) setState("ready");
         } catch { if (mounted.current) setState("failed"); }
     };
+    if (fallback && (!src || state === "failed")) return fallback;
     return <div className={`relative ${className}`} aria-busy={state === "loading"}>
         {src ? <img src={src} alt={alt} onLoad={loaded} onError={() => setState("failed")} className={`absolute inset-0 h-full w-full object-contain ${state === "ready" ? "visible" : "invisible"}`} /> : null}
         {state !== "ready" ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface-muted p-2 text-center text-caption text-ink-muted" role={state === "failed" ? "alert" : undefined}>

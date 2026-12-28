@@ -96,8 +96,8 @@ const LocalTrackPlatformCard = ({
         : null;
 
     return (
-        <div className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
-            <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
+            <div className="flex min-w-0 items-start gap-3">
                 <span
                     className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-canvas"
                     aria-hidden="true"
@@ -113,16 +113,65 @@ const LocalTrackPlatformCard = ({
                 </span>
 
                 <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
                         <div
                             className="truncate text-body font-semibold text-ink"
                             title={displayName}
                         >
                             {displayName}
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
-                            <Laptop className="h-3 w-3" aria-hidden="true" />
-                            {t("profile.platformConnections.tracks.localBadge")}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                            {connectorReady ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onProbe?.(true)}
+                                    disabled={probing || opening}
+                                    title={t("profile.platformConnections.localCard.recheck")}
+                                    aria-label={`${t("profile.platformConnections.localCard.recheck")} ${displayName}`}
+                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
+                                >
+                                    {probing ? (
+                                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                        <RefreshCw className="h-3.5 w-3.5" />
+                                    )}
+                                </button>
+                            ) : null}
+
+                            <button
+                                type="button"
+                                onClick={handleOpenPlatform}
+                                disabled={opening}
+                                title={
+                                    authenticated
+                                        ? t("profile.platformConnections.localCard.openCreator")
+                                        : t("profile.platformConnections.localCard.goLogin")
+                                }
+                                aria-label={`${
+                                    authenticated
+                                        ? t("profile.platformConnections.localCard.openCreator")
+                                        : t("profile.platformConnections.localCard.goLogin")
+                                } ${displayName}`}
+                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-50 ${
+                                    authenticated
+                                        ? "border border-border-subtle text-ink-secondary hover:border-border-strong hover:text-ink"
+                                        : "bg-brand text-brand-contrast hover:opacity-90"
+                                }`}
+                            >
+                                {opening ? (
+                                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                                ) : authenticated ? (
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                ) : (
+                                    <LogIn className="h-3.5 w-3.5" />
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="inline-flex max-w-full shrink-0 items-center gap-1 truncate rounded-full border border-border-subtle bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
+                            <Laptop className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t("profile.platformConnections.tracks.localBadge")}</span>
                         </span>
                         {formats.map((fmt) => (
                             <span
@@ -134,7 +183,7 @@ const LocalTrackPlatformCard = ({
                         ))}
                     </div>
                     <div
-                        className={`mt-0.5 flex min-w-0 items-center gap-1 truncate text-caption ${statusColor}`}
+                        className={`mt-1 flex min-w-0 items-center gap-1 text-caption ${statusColor}`}
                         title={statusLabel}
                     >
                         <span className="truncate">{statusLabel}</span>
@@ -146,52 +195,6 @@ const LocalTrackPlatformCard = ({
                         ) : null}
                     </div>
                 </div>
-
-                {connectorReady ? (
-                    <button
-                        type="button"
-                        onClick={() => onProbe?.(true)}
-                        disabled={probing || opening}
-                        title={t("profile.platformConnections.localCard.recheck")}
-                        aria-label={`${t("profile.platformConnections.localCard.recheck")} ${displayName}`}
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
-                    >
-                        {probing ? (
-                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                            <RefreshCw className="h-3.5 w-3.5" />
-                        )}
-                    </button>
-                ) : null}
-
-                <button
-                    type="button"
-                    onClick={handleOpenPlatform}
-                    disabled={opening}
-                    title={
-                        authenticated
-                            ? t("profile.platformConnections.localCard.openCreator")
-                            : t("profile.platformConnections.localCard.goLogin")
-                    }
-                    aria-label={`${
-                        authenticated
-                            ? t("profile.platformConnections.localCard.openCreator")
-                            : t("profile.platformConnections.localCard.goLogin")
-                    } ${displayName}`}
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-all active:scale-[0.95] disabled:opacity-50 ${
-                        authenticated
-                            ? "border border-border-subtle text-ink-secondary hover:border-border-strong hover:text-ink"
-                            : "bg-brand text-brand-contrast hover:opacity-90"
-                    }`}
-                >
-                    {opening ? (
-                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                    ) : authenticated ? (
-                        <ExternalLink className="h-3.5 w-3.5" />
-                    ) : (
-                        <LogIn className="h-3.5 w-3.5" />
-                    )}
-                </button>
             </div>
 
             <div className="mt-3 flex min-h-0 flex-1 items-center justify-between gap-3 border-t border-border-subtle pt-2.5">

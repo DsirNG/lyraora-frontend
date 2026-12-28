@@ -546,7 +546,7 @@ const WorkspaceAuthenticatorPage = ({ embedded = false }) => {
                                                     name: primaryTitle,
                                                 },
                                             )}
-                                            className="group/code inline-flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 -ml-2 text-left transition-colors hover:bg-surface-hover active:scale-[0.99]"
+                                            className="group/code inline-flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 -ml-2 text-left transition-colors hover:bg-surface-hover"
                                         >
                                             <span
                                                 className={`font-mono text-display font-bold tracking-wider tabular-nums transition-colors ${

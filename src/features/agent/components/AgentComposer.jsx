@@ -1,3 +1,4 @@
+import DictationButton from "./DictationButton";
 import { agentPluginService } from "../services/agentPluginService";
 import FileArtifactIcon from "./FileArtifactIcon";
 import ApprovalModeMenu from "./ApprovalModeMenu";
@@ -189,6 +190,8 @@ const AgentComposer = ({
     uploadingAttachments,
     canSend,
     isActive,
+    canSteer = false,
+    isSending = false,
     isCancelling = false,
     fileInputRef,
     textareaRef,
@@ -238,9 +241,24 @@ const AgentComposer = ({
                 setMentionDismissed(true);
             }
         };
+        const handleScroll = (event) => {
+            if (
+                addList.current?.contains(event.target) ||
+                mentionList.current?.contains(event.target) ||
+                event.target === textareaRef.current
+            ) {
+                return;
+            }
+            setAddMenuOpen(false);
+            setMentionDismissed(true);
+        };
         document.addEventListener("mousedown", handleOutside);
-        return () => document.removeEventListener("mousedown", handleOutside);
-    }, []);
+        window.addEventListener("scroll", handleScroll, true);
+        return () => {
+            document.removeEventListener("mousedown", handleOutside);
+            window.removeEventListener("scroll", handleScroll, true);
+        };
+    }, [textareaRef]);
 
     useLayoutEffect(() => {
         const textarea = textareaRef.current;
@@ -435,7 +453,7 @@ const AgentComposer = ({
         <>
             <div
                 data-multiline="true"
-                className="agent-composer relative rounded-3xl border border-border-subtle bg-canvas p-3"
+                className="agent-composer relative rounded-3xl bg-canvas p-3"
             >
                 {visibleAttachments.length > 0 ? (
                     <div className="flex flex-wrap gap-2 px-2 pb-2">
@@ -532,7 +550,9 @@ const AgentComposer = ({
                             }
                             aria-label={t("workspace.agent.inputPlaceholder")}
                             placeholder={
-                                isActive
+                                canSteer
+                                    ? t("blog.agentChat.steerPlaceholder")
+                                    : isActive
                                     ? t(
                                           "blog.agentChat.inputLockedPlaceholder",
                                           "执行中，请稍候",
@@ -602,7 +622,7 @@ const AgentComposer = ({
                                 }
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
-                                    if (!locked && canSend) submitDraft();
+                                    if ((canSteer || !locked) && !isSending && canSend) submitDraft();
                                 }
                             }}
                             className={`agent-composer-textarea relative z-[1] block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body outline-none placeholder:text-ink-faint disabled:opacity-60 ${
@@ -614,7 +634,7 @@ const AgentComposer = ({
                     </div>
 
                     <div
-                        className="agent-composer-toolbar flex min-h-10 w-full items-center gap-1"
+                        className="agent-composer-toolbar flex min-h-9 w-full items-center gap-1"
                     >
                         <button
                             type="button"
@@ -622,14 +642,14 @@ const AgentComposer = ({
                                 setAddMenuOpen((open) => !open);
                                 setMentionDismissed(true);
                             }}
-                            className="agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+                            className="agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 md:h-8 md:w-8"
                             title={t("blog.agentChat.addAttachment", "添加")}
                         >
-                            <Plus className="h-5 w-5" />
+                            <Plus className="h-4 w-4" />
                         </button>
 
                         {addMenuOpen ? (
-                            <div ref={addList} className="absolute bottom-12 left-0 z-30 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
+                            <div ref={addList} className="absolute bottom-12 left-0 z-30 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-menu bg-surface-elevated p-1.5 text-left shadow-float">
                                 <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                     {t("workspace.agent.addSection", "添加")}
                                 </div>
@@ -663,7 +683,7 @@ const AgentComposer = ({
                                         {t("workspace.agent.context.title")}
                                     </button>
                                 ) : null}
-                                <div className="mt-1.5 border-t border-border-subtle pt-1.5">
+                                <div className="mt-1.5 pt-1">
                                     <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                         {t("agentRuntime.menu")}
                                     </div>
@@ -718,7 +738,7 @@ const AgentComposer = ({
                             <div
                                 ref={mentionList}
                                 role="listbox"
-                                className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
+                                className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-96 overflow-y-auto overscroll-contain rounded-2xl bg-surface-elevated p-1.5 text-left shadow-float"
                             >
                                 {mentionCandidates.length ? (
                                     mentionCandidates.map((plugin, index) => {
@@ -812,12 +832,13 @@ const AgentComposer = ({
                                     models={availableModels}
                                     value={selectedModel}
                                     onChange={onChangeModel}
-                                    disabled={isActive}
                                     t={t}
                                 />
                             ) : null}
 
-                            {isActive ? (
+                            <DictationButton textareaRef={textareaRef} onInputChange={onInputChange}
+                                t={t} />
+                            {isActive && (
                                 <button
                                     type="button"
                                     onClick={onCancel}
@@ -832,34 +853,52 @@ const AgentComposer = ({
                                             ? t("blog.agentChat.stopping")
                                             : t("blog.agentChat.stop")
                                     }
-                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80"
+                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80 md:h-8 md:w-8"
                                 >
                                     {isCancelling ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                     ) : (
-                                        <Square className="h-3.5 w-3.5 fill-current" />
+                                        <Square className="h-3 w-3 fill-current" />
                                     )}
                                 </button>
-                            ) : (
+                            )}
+                            {(!isActive || canSteer) && (
                                 <button
                                     type="button"
                                     onClick={submitDraft}
-                                    disabled={locked || !canSend}
+                                    disabled={(!canSteer && locked) || isSending || !canSend}
+                                    aria-busy={isSending || undefined}
                                     aria-label={
-                                        isActive
-                                            ? t("common.cancel")
-                                            : t("blog.agentChat.send")
+                                        isSending
+                                            ? t("blog.agentChat.sending")
+                                            : canSteer ? t("blog.agentChat.steer") : t("blog.agentChat.send")
                                     }
                                     title={
-                                        uploadingAttachments
-                                            ? t(
-                                                  "blog.agentChat.attachmentUploadingWait",
-                                              )
-                                            : undefined
+                                        isSending
+                                            ? t("blog.agentChat.sending")
+                                            : uploadingAttachments
+                                              ? t(
+                                                    "blog.agentChat.attachmentUploadingWait",
+                                                )
+                                              : undefined
                                     }
-                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:opacity-35"
+                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 md:h-8 md:w-8 ${
+                                        isSending
+                                            ? "disabled:cursor-wait disabled:opacity-85"
+                                            : "disabled:opacity-35"
+                                    }`}
                                 >
-                                    <ArrowUp className="h-5 w-5" />
+                                    {isSending ? (
+                                        <Loader2
+                                            className="h-4 w-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <ArrowUp
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                        />
+                                    )}
                                 </button>
                             )}
                         </div>
@@ -879,7 +918,7 @@ const AgentComposer = ({
                                     t(`workspace.agent.actions.${key}`),
                                 )
                             }
-                            className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-elevated px-3.5 py-2 text-caption font-medium text-ink-secondary shadow-subtle transition-all duration-150 hover:border-border-strong hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+                            className="flex cursor-pointer items-center gap-2 rounded-full bg-surface-elevated px-3.5 py-2 text-caption font-medium text-ink-secondary shadow-subtle transition-all duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                         >
                             <span
                                 className={`grid h-4 w-4 place-items-center ${iconClassName}`}

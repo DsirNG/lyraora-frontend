@@ -99,3 +99,35 @@ it("never presents an unconfirmed receipt as a successful tool completion", () =
     expect(result.current.steps.at(-1)).toMatchObject({ phase: "error", invocationId: "pub",
         result: { postId: 8, ok: false, outcomeUnknown: true } });
 });
+
+it("discards buffered and persisted old answer chunks on a steering checkpoint", async () => {
+    const { result } = renderHook(useHarness);
+    const emit = (id, event, data) => act(() =>
+        result.current.applyEvent("7", 0, { id, event, data }));
+    emit(1, "answer_delta", "old");
+    act(() => result.current.pushStep({ type: "user", content: "update", steeringId: 9 }));
+    emit(2, "steering_applied", { messageId: 9 });
+    emit(3, "answer_delta", "new");
+    emit(2, "steering_applied", { messageId: 9 });
+    await waitFor(() => expect(result.current.steps.find(s => s.type === "answer_delta")?.content).toBe("new"));
+    expect(result.current.steps.find(s => s.type === "user")?.applied).toBe(true);
+});
+
+it("keeps corrections in commit order and ignores a late checkpoint from a different run", async () => {
+    const { result } = renderHook(useHarness);
+    const emit = (id, event, data) => act(() =>
+        result.current.applyEvent("7", 0, { id, event, data }));
+    emit(1, "started", { runVersion: 3 });
+    act(() => result.current.pushStep({ type: "user", content: "local", steeringKey: "draft" }));
+    emit(2, "steering_applied", { runVersion: 3, messageId: 7, updates: [
+        { id: 5, invocationId: "steer:remote", content: "remote" },
+        { id: 7, invocationId: "steer:draft", content: "local" },
+    ] });
+    expect(result.current.steps.map(step => step.content)).toEqual(["remote", "local"]);
+    emit(3, "answer", "correct");
+    emit(50, "steering_applied", { runVersion: 2, messageId: 10 });
+    expect(result.current.cursorRef.current).toBe(3);
+    expect(result.current.steps.at(-1)?.content).toBe("correct");
+    emit(4, "steering_applied", { runVersion: 3, messageId: 11 });
+    expect(result.current.steps.map(step => step.content)).toEqual(["remote", "local"]);
+});

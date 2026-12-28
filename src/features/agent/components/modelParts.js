@@ -40,36 +40,87 @@ export function bindParts({model, scale, renderer, camera, controls, draw, reset
     const parts = collectParts(model, labels);
     if (!parts.length) return () => {};
     const bar = document.createElement("div");
-    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;font:13px system-ui";
+    bar.style.cssText = "position:relative;display:inline-flex;align-items:center;font-size:12px";
+    const popover = document.createElement("div");
+    popover.hidden = true;
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", labels.parts);
+    popover.style.cssText = "position:fixed;z-index:var(--z-popover,1100);display:none;flex-wrap:wrap;gap:6px;align-items:center;max-width:min(360px,calc(100vw - 16px));padding:10px;border:1px solid var(--color-border, #e5e5e5);border-radius:12px;background:var(--color-surface-elevated, #fff);box-shadow:var(--shadow-float, 0 12px 32px -8px rgb(0 0 0 / .12));color:var(--color-ink, #171717);font-size:12px";
     host.append(bar);
-    const add = (tag, title, fn) => {
+    document.body.append(popover);
+    const addTo = (container, tag, title, fn) => {
         const el = document.createElement(tag);
         el.setAttribute("aria-label", title);
         el.title = title;
-        el.style.cssText = "border:1px solid #8886;border-radius:9px;padding:6px 9px;color:inherit;background:transparent;cursor:pointer;max-width:100%";
+        el.style.cssText = "border:1px solid var(--color-border, #8886);border-radius:8px;padding:0 10px;height:32px;display:inline-flex;align-items:center;font-size:12px;font-weight:500;color:var(--color-ink, inherit);background:var(--color-canvas, transparent);cursor:pointer;max-width:100%";
         if (tag === "button") {
             el.type = "button";
             el.textContent = title;
             el.onclick = fn;
         }
-        el.style.opacity="1";
-        bar.append(el);
+        el.style.opacity = "1";
+        container.append(el);
         return el;
     };
+    const add = (tag, title, fn) => addTo(popover, tag, title, fn);
     let amount=0, selected, solo=false, frame=0, pointer, active=false;
     const hidden = new Set();
     const visible = new Map(parts.map(p=>[p,p.mesh.visible]));
     const canvas = renderer.domElement;
     const style=document.createElement("style");
     bar.className="lyraform-parts";
-    style.textContent=".lyraform-parts button:disabled{opacity:.45!important;cursor:default!important}.lyraform-parts button:hover:not(:disabled),.lyraform-parts [aria-expanded=true]{background:#8883!important}.lyraform-parts option,.lyraform-parts optgroup{background:Canvas;color:CanvasText}";
+    popover.className="lyraform-parts";
+    style.textContent=".lyraform-parts button:disabled{opacity:.45!important;cursor:default!important}.lyraform-parts button:hover:not(:disabled),.lyraform-parts [aria-expanded=true]{background:var(--color-surface-hover,#8883)!important}.lyraform-parts option,.lyraform-parts optgroup{background:var(--color-surface-elevated,Canvas);color:var(--color-ink,CanvasText)}";
     host.append(style);
-    const toggle = add("button", labels.parts+" · "+parts.length, () => {
+    const placePopover = () => {
+        if (!active) return;
+        const rect = toggle.getBoundingClientRect();
+        const width = popover.offsetWidth || 320;
+        const height = popover.offsetHeight || 120;
+        const gap = 8;
+        const left = Math.min(Math.max(rect.left, gap), window.innerWidth - width - gap);
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const top = height > spaceBelow && rect.top > spaceBelow
+            ? Math.max(rect.top - height - 6, gap)
+            : Math.min(rect.bottom + 6, window.innerHeight - height - gap);
+        popover.style.left = left + "px";
+        popover.style.top = top + "px";
+    };
+    const closePopover = (restoreScene = false) => {
+        active = false;
+        toggle.setAttribute("aria-expanded", "false");
+        popover.hidden = true;
+        popover.style.display = "none";
+        if (restoreScene) restore();
+    };
+    const toggle = addTo(bar, "button", labels.parts+" · "+parts.length, () => {
         active = !active;
-        toggle.setAttribute("aria-expanded",String(active));
-        for (const child of [...bar.children].slice(1)) child.hidden = !active;
-        if (!active) restore();
+        toggle.setAttribute("aria-expanded", String(active));
+        popover.hidden = !active;
+        popover.style.display = active ? "flex" : "none";
+        if (active) placePopover();
+        else restore();
     });
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-haspopup", "dialog");
+    const onOutsidePointer = (e) => {
+        if (!active) return;
+        if (bar.contains(e.target) || popover.contains(e.target) || canvas.contains(e.target)) return;
+        closePopover(false);
+    };
+    const onEscape = (e) => {
+        if (!active || e.key !== "Escape") return;
+        closePopover(false);
+        toggle.focus({ preventScroll: true });
+    };
+    const onExternalScroll = (e) => {
+        if (!active || popover.contains(e.target)) return;
+        closePopover(false);
+    };
+    window.addEventListener("resize", placePopover);
+    window.addEventListener("scroll", onExternalScroll, true);
+    document.addEventListener("pointerdown", onOutsidePointer);
+    document.addEventListener("keydown", onEscape);
     const explode = add("button", labels.explode, () => animate(1));
     const assemble = add("button", labels.assemble, () => { clearSelection(); animate(0); });
     const range = add("input",labels.distance);
@@ -225,6 +276,5 @@ export function bindParts({model, scale, renderer, camera, controls, draw, reset
     canvas.addEventListener("pointerdown",down);
     canvas.addEventListener("pointerup",up);
     choose(null);
-    for(const child of [...bar.children].slice(1)) child.hidden=true;
-    return ()=>{if(active) restore();stop();unmark();canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointerup",up);bar.remove();style.remove();};
+    return ()=>{if(active) restore();stop();unmark();window.removeEventListener("resize",placePopover);window.removeEventListener("scroll",onExternalScroll,true);document.removeEventListener("pointerdown",onOutsidePointer);document.removeEventListener("keydown",onEscape);canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointerup",up);popover.remove();bar.remove();style.remove();};
 }

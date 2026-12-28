@@ -72,7 +72,7 @@ const HomeCreatorBento = () => {
     const renderPlatformTile = (platform) => (
         <div
             key={platform.id}
-            className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-3 transition-transform duration-200 hover:-translate-y-0.5"
+            className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-3"
         >
             <img
                 src={platform.logo}

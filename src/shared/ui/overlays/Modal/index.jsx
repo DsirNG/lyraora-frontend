@@ -203,7 +203,7 @@ const Modal = ({
                         <div
                             aria-hidden="true"
                             data-modal-backdrop
-                            className="absolute inset-0 bg-scrim backdrop-blur-[4px]"
+                            className="absolute inset-0 bg-scrim"
                         />
                     ) : null}
                     <div
@@ -241,7 +241,7 @@ const Modal = ({
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0, transition: MODAL_EXIT }}
                             transition={{ duration: 0.2, ease: "easeOut" }}
-                            className="absolute inset-0 bg-scrim backdrop-blur-[4px]"
+                            className="absolute inset-0 bg-scrim"
                         />
                     ) : null}
 
@@ -252,12 +252,10 @@ const Modal = ({
                         aria-labelledby={titleId}
                         aria-label={!titleId ? ariaLabel : undefined}
                         tabIndex={-1}
-                        initial={{ opacity: 0, scale: 0.94, y: 14 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
                         exit={{
                             opacity: 0,
-                            scale: 0.965,
-                            y: 8,
                             transition: MODAL_EXIT,
                         }}
                         transition={MODAL_SPRING}

@@ -17,6 +17,7 @@
 - `AudioToolResultCard`（`src/features/agent/components/AudioToolResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `read_audio` / `transcribe_music`；紧凑展示音频文件名、调式、BPM 拍速、拍号、音域、小节与音符数、可展开的小节和弦走向或语音转写/听感分析摘录，隐藏内部模型提示词。实时结果与历史恢复共用此组件。
 - `HotTopicsCard`（`src/features/agent/components/HotTopicsCard.jsx`）：接收 `result`、`onPrompt(text): Promise<boolean>`、`disabled`，由 `AgentResultCard` 分派 `query_hot_topics`（`resultCardModel` 映射为 `hotTopics`）；展示今日爆款选题的平台/排名/热度、判定章（推荐发/借格式/慎蹭）、生命周期与排名变化、发法、评分与六项分解条、置信度及抓取时间，评分注明仅为排序参考。存选题走 `POST /api/hot-topics/saved`（http.js 封装 + 全局 toast，按钮级 loading，已保存禁用）；指定生成复用 `onPrompt` 把契约提示词送入对话；原帖为外链。空态与失败态均有兜底文案，实时结果与历史恢复共用此组件。卡片底部「查看全部榜单」以 react-router Link 跳 `/workspace/hot-topics`。
 - `HotTopicsPage`（`src/features/agent/pages/HotTopicsPage.jsx`，经 `@features/agent` 懒加载导出）：爆款查看页，入口 `/workspace/hot-topics`（重定向到 `/app?view=hot-topics`，与 plans/publish 同模式），侧边栏岛屿导航「爆款选题」。五平台完整榜单（`GET /api/hot-topics/boards`，平台/判定筛选）与我的选题（`GET/DELETE /api/hot-topics/saved`，删除走 ConfirmModal）；存选题、评分拆解、判定章与卡片一致；指定生成复用 `?q=` 机制跳 `/workspace/agent` 自动发起对话。功能未启用（503）显示友好提示，初始加载用共享 `LoadingSpinner`。
+- `PptCasesPage`（`src/features/agent/pages/PptCasesPage.jsx`，经 `@features/agent` 懒加载导出）：PPT 案例与提示词页，入口 `/workspace/ppt-cases`（重定向到 `/app?view=ppt-cases`），侧边栏「PPT 案例」。纯静态：案例清单在 `pptCasesData.js`，标题/风格/提示词在 i18n `agent.pptCases.items.<id>.*`（中英同步），封面在 `public/ppt-cases/<id>.webp`；按类型筛选，复制提示词，或「用它生成」跳 `/app?draft=` 预填输入框（不自动发送）。新增案例需同时补封面、清单与中英文文案。
 - 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、Modal、ConfirmModal、FormField、PasswordInput、CustomSelect 和 PageSkeleton；维护 Tavily 多密钥池（只写 API Key、优先级排序、逐条连通性测试、已用/剩余积分可视化）及全局开关与使用率百分比自动切换阈值。
 
 - `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
@@ -106,7 +107,9 @@
 | `LoadingSpinner`       | `@shared/ui/feedback/LoadingSpinner`         | 页面或局部加载态                                               | `fullScreen`、`text`、`size: sm/md/lg`。旧路径仅作兼容出口。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `ErrorBoundary`        | `@app/errors/ErrorBoundary`                  | 路由或高风险子树兜底                                           | 使用在页面/模块边界，不替代请求错误处理。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `NotFoundPage`         | `@app/errors/NotFoundPage`                   | `/404` 显式入口及全站未匹配路由兜底                            | 展示 404 状态、未匹配路径及返回工作台（`/app`）/ 返回上页操作；路由表已挂载 `/404`、`/admin/*` 及全局 `*`。                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `RowActionsMenu`       | `@shared/ui/overlays/RowActionsMenu`         | 列表行操作按钮组收敛为图标+浮框菜单                            | `actions: { key, label, icon, onClick, disabled, danger, loading }[]`，`size: sm/md/lg`、`align: left/right`；点击图标展开浮框菜单，点击外部 / Esc 关闭，点击菜单项后自动收起并执行操作。菜单经 Portal 挂载到 body 并做视口边界检查：下方空间不足自动向上展开、左右自动收拢进视口、滚动/缩放时重新定位，避免被列表滚动容器裁剪。旧路径仅作兼容出口。                                                                                                                                                                                                           |
+| `RowActionsMenu`       | `@shared/ui/overlays/RowActionsMenu`         | 列表行操作按钮组收敛为图标+浮框菜单                            | `actions: { key, label, icon, onClick, disabled, danger, loading }[]`，`size: sm/md/lg`、`align: left/right`；纯净扁平 Web 菜单（原生 `<button>` `h-8 text-caption font-normal`，零缩放/位移动画），Portal 挂载到 body 并做视口边界检查，点击外部 / Esc（恢复焦点）/ 外部滚动自动关闭，支持上下键与 Home/End 导航。旧路径仅作兼容出口。 |
+| `Tooltip`              | `@shared/ui/overlays/Tooltip`                | 收起侧栏图标等轻量悬浮 UI 标签                                 | `content`、`shortcut`、`placement: 'right' \| 'top' \| 'bottom'`（默认 `'right'`）、`disabled`、`offset`（默认 `8`）、`className`；Portal 挂载至 body 脱离 `overflow-hidden` 裁剪，侧栏内自动对齐 `[data-sidebar-rail]` 外侧边缘，无边框轻量悬浮样式。 |
+| `cn` / `twMerge`       | `@shared/ui/utils/cn`                        | 共享 Tailwind 类名合并工具                                      | 基于 `extendTailwindMerge`，显式注册自定义字号（`text-display/heading/title/body/caption/micro`）与圆角（`rounded-control/card/panel/dialog/menu/menu-item`），防止与颜色类冲突被误删。 |
 
 ## 内容与展示
 
@@ -119,9 +122,9 @@
 
 | 组件                  | 路径                                              | 适用场景                       | 关键 API / 说明                                                                                                                                                                            |
 | --------------------- | ------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 与移动端工作台的整页骨架    | `sidebar` 传入顶部/侧栏导航，`mobileBottomNav` 可选传入 `< lg` 底部安全区 TabBar，`children` 作为中间 `flex-1 min-h-0` 主内容区插槽；保持 `h-dvh` 全屏高度与内容内部滚动。 |
+| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 与移动端工作台的整页骨架    | `sidebar` 传入顶部/侧栏导航，`layout: 'top' \| 'sidebar'`（默认 `'sidebar'`，桌面端左右布局；`'top'` 为顶部导航），`mobileBottomNav` 可选传入 `< lg` 底部安全区 TabBar，`children` 作为中间 `flex-1 min-h-0` 主内容区插槽；保持 `h-dvh` 全屏高度与内容内部滚动。 |
 | `WorkspaceMobileTabBar` | `@features/workspace/components/WorkspaceMobileTabBar` | 移动端工作台底部主导航（`< lg`） | `activeView`、`chatEnabled`、`hasRunningSession`、`onSelectView`；提供对话/图片/插件/文章/计划 5 个 52px 高热区标签与安全区 `pb-safe`。 |
-| `WorkspaceSidebar`    | `@features/workspace/components/WorkspaceSidebar` | PC 工作台左侧导航与对话列表    | `userInfo`、`sessions`、`activeConversationId`、`onNewConversation`、`onSelectConversation`、`onTogglePin`、`onOpenSettings`；包含新建对话、图片、插件、2FA 验证器、可折叠历史（置顶和最近对话），以及底部账户入口。 |
+| `WorkspaceSidebar`    | `@features/workspace/components/WorkspaceSidebar` | PC 工作台顶部/左侧导航与对话列表 | `layout: 'top' \| 'sidebar'`（默认 `'top'`；`'sidebar'` 时桌面端渲染可拖拽调宽的左侧栏并设最小/最大宽度与拖过下限自动收起，收起态呈等距正圆图标并通过 `Tooltip` 展示右侧悬浮标签，底部 `WorkspaceAccountMenu` 展开态与侧栏同宽、收起态向右贴边对齐）、`userInfo`、`sessions`、`activeConversationId`、`onNewConversation`、`onSelectConversation`、`onTogglePin`、`onOpenSettings`。 |
 | `AdminLayout`         | `@features/admin/layout/AdminLayout`              | 管理后台应用 Shell             | 左侧分组导航（桌面固定 + 移动端 `Drawer` 抽屉）与右侧圆角主内容区。                                                                                                                        |
 
 ## 业务能力（优先复用现有页面片段）
@@ -158,7 +161,7 @@
 3. 只有现有组件无法满足且无法合理扩展时，才新增组件；新增后更新本目录。
 4. 样式一律使用上文 Design Tokens；评审时拒绝新增随意色值与任意字号。
 
-AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
+AgentComposer 的 `canSteer` 在运行时允许通过 Enter 或发送键提交文字补充，保留独立停止按钮。`isSending` 防止重复提交。AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
 
 工作区上下文：文章根据实际 `blog_generate` 工具结果展开；AgentArtifactPanel 的 `onEditingChange` 防止生成新文章时覆盖尚在编辑的内容，编辑支持摘要、分类、标签。发布面板仅支持当前 Workers 的 CSDN/掘金，以已保存的 `postId` 发起会话审批。记忆入口仅展示真实 `recall_memory` 返回的内容，文件入口复用附件上传服务。
 
@@ -171,7 +174,7 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 
 答题卡 `QuizCardStack` 支持 `submission`（原始 `submit_quiz` 结构），历史恢复时展示已提交答案与真实完成数量；`answered` 控制提交锁定。业务卡片字段统一通过 `cardFieldValue(field, t)` 本地化掌握度与布尔值，空字段不展示。
 
-- `PresentationCanvas` / `PresentationCanvasEditor`（agent 内部）：按页面元素直接显示文字、形状、SVG 与图片。支持选择、拖动、缩放、文字/字体/颜色编辑、图层、上传替换、撤销重做；只有保存才调用原版本修订接口。字体和图片加载完成后显示画布；历史非 canvas 页面继续兼容原预览。
+- `PresentationCanvas` / `PresentationCanvasEditor`（agent 内部）：作为 `canvas` 幻灯片（含新版内置骨架编译页）的浏览主画布、紧凑缩略图与编辑器，直接从 JSON 元素渲染文字、形状（含渐变与投影）、SVG 与图片。支持选择、拖动、缩放、文字/字体/颜色编辑、图层、上传替换、撤销重做；只有保存才调用原版本修订接口。历史非 canvas 页面继续兼容 PNG 预览。
 - PPT 聊天交付由 `presentationTimeline` 按轮次归并：制作期间保留自然进度与活动状态，最终回复后显示唯一交付卡，重连结果按任务去重。
 
 ## Admin operational pages

@@ -24,7 +24,8 @@ it("loads a GLB, downloads STL, and saves a new project document",async()=>{
         render(<ModelPreview code={code}/>);
         await screen.findByText(/80 × 60 × 6/);
         expect(api.exportModel).toHaveBeenCalledWith(JSON.parse(code),"glb",expect.anything());
-        fireEvent.click(screen.getByText("STL"));
+        fireEvent.click(screen.getByRole("button",{name:"blog.agentChat.artifactDownload"}));
+        fireEvent.click(screen.getByRole("menuitem",{name:"STL"}));
         await waitFor(()=>expect(click).toHaveBeenCalledOnce());
         expect(api.exportModel).toHaveBeenCalledWith(JSON.parse(code),"stl");
         fireEvent.click(screen.getByText("blog.agentChat.model3d.project"));

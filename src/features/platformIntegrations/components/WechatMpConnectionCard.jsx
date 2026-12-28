@@ -140,8 +140,8 @@ const WechatMpConnectionCard = ({
 
     return (
         <>
-            <div className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
-                <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
+                <div className="flex min-w-0 items-start gap-3">
                     <span
                         className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-canvas"
                         aria-hidden="true"
@@ -158,101 +158,104 @@ const WechatMpConnectionCard = ({
                         ) : null}
                     </span>
                     <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
                             <div
                                 className="truncate text-body font-semibold text-ink"
                                 title={displayName}
                             >
                                 {displayName}
                             </div>
-                            <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                {authorized || expired ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setModalOpen(true)}
+                                            disabled={busy}
+                                            title={t("profile.wechatMp.configure")}
+                                            aria-label={`${t("profile.wechatMp.configure")} ${displayName}`}
+                                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+                                        >
+                                            <Settings2 className="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleVerify}
+                                            disabled={busy}
+                                            title={t(
+                                                "profile.platformConnections.card.verifyStatus",
+                                            )}
+                                            aria-label={`${t("profile.platformConnections.card.verifyStatus")} ${displayName}`}
+                                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-success transition-colors hover:bg-success-soft disabled:opacity-50"
+                                        >
+                                            {verifying ? (
+                                                <LoaderCircle className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <RefreshCw className="h-3.5 w-3.5" />
+                                            )}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleDisconnect}
+                                            disabled={busy}
+                                            title={t(
+                                                "profile.platformConnections.card.disconnect",
+                                            )}
+                                            aria-label={`${t("profile.platformConnections.card.disconnect")} ${displayName}`}
+                                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50"
+                                        >
+                                            {disconnecting ? (
+                                                <LoaderCircle className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <Unplug className="h-3.5 w-3.5" />
+                                            )}
+                                        </button>
+                                    </>
+                                ) : status !== "UNAVAILABLE" ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setModalOpen(true)}
+                                        disabled={busy}
+                                        title={t(
+                                            "profile.platformConnections.card.connect",
+                                        )}
+                                        aria-label={`${t("profile.platformConnections.card.connect")} ${displayName}`}
+                                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-brand-contrast transition-opacity hover:opacity-90 disabled:opacity-50"
+                                    >
+                                        <Link2 className="h-3.5 w-3.5" />
+                                    </button>
+                                ) : null}
+                            </div>
+                        </div>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="max-w-full shrink-0 truncate rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
                                 {t("profile.wechatMp.draftSyncBadge")}
                             </span>
-                        </div>
-                        <div
-                            className={`mt-0.5 flex min-w-0 items-center gap-1 truncate text-caption ${statusColor}`}
-                            title={statusText}
-                        >
-                            <span className="truncate">{statusText}</span>
-                            {authorized ? (
-                                <ShieldCheck
-                                    className="h-3.5 w-3.5 shrink-0"
-                                    aria-label={statusText}
-                                />
-                            ) : null}
-                            {expired ? (
-                                <ShieldAlert
-                                    className="h-3.5 w-3.5 shrink-0"
-                                    aria-label={statusText}
-                                />
-                            ) : null}
+                            <div
+                                className={`flex min-w-0 items-center gap-1 text-caption ${statusColor}`}
+                                title={statusText}
+                            >
+                                <span className="truncate">{statusText}</span>
+                                {authorized ? (
+                                    <ShieldCheck
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        aria-label={statusText}
+                                    />
+                                ) : null}
+                                {expired ? (
+                                    <ShieldAlert
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        aria-label={statusText}
+                                    />
+                                ) : null}
+                            </div>
                         </div>
                     </div>
-
-                    {authorized || expired ? (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setModalOpen(true)}
-                                disabled={busy}
-                                title={t("profile.wechatMp.configure")}
-                                aria-label={`${t("profile.wechatMp.configure")} ${displayName}`}
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
-                            >
-                                <Settings2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleVerify}
-                                disabled={busy}
-                                title={t(
-                                    "profile.platformConnections.card.verifyStatus",
-                                )}
-                                aria-label={`${t("profile.platformConnections.card.verifyStatus")} ${displayName}`}
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-success transition-colors hover:bg-success-soft disabled:opacity-50"
-                            >
-                                {verifying ? (
-                                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                )}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleDisconnect}
-                                disabled={busy}
-                                title={t(
-                                    "profile.platformConnections.card.disconnect",
-                                )}
-                                aria-label={`${t("profile.platformConnections.card.disconnect")} ${displayName}`}
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50"
-                            >
-                                {disconnecting ? (
-                                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <Unplug className="h-3.5 w-3.5" />
-                                )}
-                            </button>
-                        </>
-                    ) : status !== "UNAVAILABLE" ? (
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(true)}
-                            disabled={busy}
-                            title={t(
-                                "profile.platformConnections.card.connect",
-                            )}
-                            aria-label={`${t("profile.platformConnections.card.connect")} ${displayName}`}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-brand-contrast transition-all hover:opacity-90 active:scale-[0.95] disabled:opacity-50"
-                        >
-                            <Link2 className="h-3.5 w-3.5" />
-                        </button>
-                    ) : null}
                 </div>
 
                 <div className="mt-3 flex min-h-0 flex-1 items-center border-t border-border-subtle pt-2.5">
                     {authorized ? (
-                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-center gap-3">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                             <div className="flex min-w-0 items-center gap-2">
                                 {profile?.avatarUrl ? (
                                     <img

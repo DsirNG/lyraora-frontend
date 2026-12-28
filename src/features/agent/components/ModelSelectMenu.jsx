@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Sparkles } from "lucide-react";
+import "./ModelSelectMenu.css";
+import { defaultEffort, effortLevels, readEffort, saveEffort, subscribeEffort } from "../utils/reasoningEffort";
+import { useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, ChevronLeft, ChevronRight, RotateCcw, Sparkles } from "lucide-react";
 
 function detectModelBrand(modelId = "") {
     const m = String(modelId).trim().toLowerCase();
@@ -73,123 +75,252 @@ export default function ModelSelectMenu({
     disabled = false,
     t,
 }) {
-    const [open, setOpen] = useState(false);
+    const active = models.find(item => item.model === value) ||
+        models.find(item => item.isDefault) || models[0];
+    const levels = effortLevels(active);
+    const adjustable = levels.length > 1;
+    const effort = useSyncExternalStore(subscribeEffort, () => readEffort(active?.model, active),
+        () => defaultEffort(levels));
+    const [view, setView] = useState(null);
+    const [draftEffort, setDraftEffort] = useState(null);
+    const draggingRef = useRef(false);
+    const draftRef = useRef(null);
     const rootRef = useRef(null);
+    const trigger = useRef(null);
+    const panel = useRef(null);
+    const open = !disabled && view !== null;
+    const picking = !adjustable || view === "models";
+    const activeEffort = open ? (draftEffort ?? effort) : effort;
+    const effortLabel = effort ? t("blog.agentChat.effort." + effort) : "";
+    const activeEffortLabel = activeEffort ? t("blog.agentChat.effort." + activeEffort) : "";
+    const index = levels.indexOf(activeEffort);
+
+    function chooseEffort(next) {
+        draftRef.current = null;
+        setDraftEffort(null);
+        saveEffort(active, next);
+    }
+
+    function commitDraft() {
+        const pending = draftRef.current;
+        draggingRef.current = false;
+        draftRef.current = null;
+        setDraftEffort(null);
+        if (pending && levels.includes(pending)) {
+            saveEffort(active, pending);
+        }
+    }
+
+    function close() {
+        draggingRef.current = false;
+        draftRef.current = null;
+        setDraftEffort(null);
+        setView(null);
+        trigger.current?.focus({ preventScroll: true });
+    }
+
+    useLayoutEffect(() => {
+        const popover = panel.current;
+        const anchor = rootRef.current;
+        if (!open || !popover || !anchor) return;
+
+        function fit() {
+            const { top, right, bottom } = anchor.getBoundingClientRect();
+            const below = window.innerHeight - bottom;
+            const down = top < popover.scrollHeight + 20 && below > top;
+            popover.style.bottom = down ? "auto" : "calc(100% + 6px)";
+            popover.style.top = down ? "calc(100% + 6px)" : "auto";
+            popover.style.maxHeight = Math.max(0, (down ? below : top) - 16) + "px";
+            popover.style.right = Math.min(0, right - popover.offsetWidth - 12) + "px";
+        }
+        fit();
+        const target = popover.querySelector(picking ? '[aria-selected="true"]' : 'input');
+        target?.focus({ preventScroll: true });
+        if (picking) target?.scrollIntoView?.({ block: "nearest" });
+        window.addEventListener("resize", fit);
+        return () => window.removeEventListener("resize", fit);
+    }, [open, picking, models.length]);
 
     useEffect(() => {
-        if (!open) return undefined;
-        const onPointerDown = (event) => {
-            if (!rootRef.current?.contains(event.target)) setOpen(false);
-        };
-        const onKeyDown = (event) => {
-            if (event.key === "Escape") setOpen(false);
-        };
-        document.addEventListener("mousedown", onPointerDown);
-        document.addEventListener("keydown", onKeyDown);
+        if (!open) return;
+        function dismiss(event) {
+            if (!rootRef.current?.contains(event.target)) {
+                draggingRef.current = false;
+                draftRef.current = null;
+                setDraftEffort(null);
+                setView(null);
+            }
+        }
+        function dismissOnScroll(event) {
+            if (panel.current?.contains(event.target)) return;
+            draggingRef.current = false;
+            draftRef.current = null;
+            setDraftEffort(null);
+            setView(null);
+        }
+        document.addEventListener("pointerdown", dismiss);
+        document.addEventListener("focusin", dismiss);
+        window.addEventListener("scroll", dismissOnScroll, true);
         return () => {
-            document.removeEventListener("mousedown", onPointerDown);
-            document.removeEventListener("keydown", onKeyDown);
+            document.removeEventListener("pointerdown", dismiss);
+            document.removeEventListener("focusin", dismiss);
+            window.removeEventListener("scroll", dismissOnScroll, true);
         };
     }, [open]);
 
-    if (!Array.isArray(models) || models.length === 0) return null;
-
-    const active =
-        models.find((item) => item.model === value) ||
-        models.find((item) => item.isDefault) ||
-        models[0];
+    if (!active) return null;
     const activeLabel = modelLabel(active);
 
     return (
-        <div
-            ref={rootRef}
-            className="relative min-w-0"
-        >
+        <div ref={rootRef} className="agent-effort relative min-w-0" data-effort={activeEffort || "none"}
+            onKeyDown={event => {
+                if (!open || event.key !== "Escape") return;
+                event.stopPropagation();
+                if (picking && adjustable) setView("effort");
+                else close();
+            }}>
             <button
+                ref={trigger}
                 type="button"
                 disabled={disabled}
-                aria-haspopup="menu"
+                aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={t("blog.agentChat.selectModel")}
-                title={activeLabel}
-                onClick={() => setOpen((current) => !current)}
-                className="flex h-9 w-full max-w-48 cursor-pointer items-center gap-1.5 rounded-full px-2 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                title={effortLabel ? activeLabel + " · " + effortLabel : activeLabel}
+                onClick={() => setView(open ? null : "effort")}
+                className="flex h-9 w-full max-w-60 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink aria-expanded:bg-surface-hover aria-expanded:text-ink disabled:cursor-not-allowed disabled:opacity-50 md:h-8"
             >
-                <ModelBrandIcon model={active?.model} className="h-4 w-4 shrink-0" />
+                <ModelBrandIcon model={active.model} />
                 <span className="truncate">{activeLabel}</span>
-                <ChevronDown
-                    className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-150 ${
-                        open ? "rotate-180" : ""
-                    }`}
-                    aria-hidden="true"
-                />
+                {effortLabel && <span className="hidden shrink-0 text-ink-secondary sm:inline">{effortLabel}</span>}
             </button>
 
-            {open ? (
-                <div
-                    role="menu"
-                    aria-label={t("blog.agentChat.selectModelTitle")}
-                    className="absolute bottom-full -right-10 z-40 mb-2 w-64 max-w-[calc(100vw-4rem)] overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:right-0"
-                >
-                    <div className="px-2.5 pb-2 pt-1 text-micro font-medium text-ink-muted">
-                        {t("blog.agentChat.selectModelTitle")}
-                    </div>
-                    <div className="max-h-64 space-y-1 overflow-y-auto">
-                        {models.map((item) => {
-                            const selected = item.model === active?.model;
-                            return (
-                                <button
-                                    key={item.model}
-                                    type="button"
-                                    role="menuitemradio"
-                                    aria-checked={selected}
-                                    onClick={() => {
-                                        setOpen(false);
-                                        if (item.model !== active?.model) {
-                                            onChange?.(item.model);
-                                        }
-                                    }}
-                                    className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                                        selected
-                                            ? "bg-surface-muted"
-                                            : "hover:bg-surface-hover"
-                                    }`}
-                                >
-                                    <div className="flex min-w-0 items-center gap-2">
-                                        <ModelBrandIcon
-                                            model={item.model}
-                                            className="h-4 w-4 shrink-0 text-ink-secondary"
-                                        />
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="truncate text-caption font-semibold text-ink">
-                                                    {modelLabel(item)}
-                                                </span>
-                                                {item.isDefault ? (
-                                                    <span className="shrink-0 rounded-full bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-border-subtle">
-                                                        {t("blog.agentChat.defaultModel")}
-                                                    </span>
-                                                ) : null}
-                                            </div>
-                                            {item.label && item.label !== item.model ? (
-                                                <div className="truncate font-mono text-micro text-ink-faint">
-                                                    {item.model}
-                                                </div>
-                                            ) : null}
+            {open && (
+                <div ref={panel} role="dialog" aria-label={picking ? t("blog.agentChat.selectModelTitle") : t("blog.agentChat.effort.title")}
+                    className="absolute right-0 z-40 w-64 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-[17px] bg-surface-elevated shadow-float">
+                    {!picking ? (
+                        <div className="px-3 pt-2.5 pb-2">
+                            <div className="relative flex flex-col items-center px-5">
+                                <span className="text-sm leading-5 font-medium text-[var(--effort-label)]">{activeEffortLabel}</span>
+                                <button type="button" aria-label={t("blog.agentChat.selectModelTitle")}
+                                    onClick={() => setView("models")}
+                                    className="flex max-w-full cursor-pointer items-center rounded-md text-caption leading-4 text-ink-secondary hover:text-ink">
+                                    <span className="truncate">{activeLabel}</span>
+                                    <ChevronRight aria-hidden="true" className="size-3 shrink-0" />
+                                </button>
+                                <button type="button" onClick={() => chooseEffort(defaultEffort(levels))}
+                                    aria-label={t("blog.agentChat.effort.reset")} title={t("blog.agentChat.effort.reset")}
+                                    className="absolute -top-1.5 -right-2 grid size-7 cursor-pointer place-items-center rounded-full text-ink-secondary hover:bg-surface-hover hover:text-ink">
+                                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                                </button>
+                            </div>
+                            <div className="agent-effort-slider" style={{ "--progress": (100 * index / (levels.length - 1)) + "%" }}>
+                                <div className="agent-effort-track" aria-hidden="true">
+                                    <div className="agent-effort-rail">
+                                        <div className="agent-effort-fill">
+                                            <span className="agent-effort-particles" />
+                                            <span className="agent-effort-particles agent-effort-particles-fast" />
                                         </div>
                                     </div>
-                                    {selected ? (
-                                        <Check
-                                            className="h-4 w-4 shrink-0 text-ink"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
-                                </button>
-                            );
-                        })}
-                    </div>
+                                    {levels.map((level, i) => <i key={level} className={i < index ? "passed" : ""} />)}
+                                    <span className="agent-effort-knob" />
+                                </div>
+                                <input type="range" min="0" max={levels.length - 1} step="1"
+                                    aria-label={t("blog.agentChat.effort.title")} aria-valuetext={activeEffortLabel}
+                                    value={index}
+                                    onPointerDown={() => {
+                                        draggingRef.current = true;
+                                        window.addEventListener("pointerup", commitDraft, { once: true });
+                                        window.addEventListener("pointercancel", commitDraft, { once: true });
+                                    }}
+                                    onPointerUp={commitDraft}
+                                    onPointerCancel={commitDraft}
+                                    onChange={event => {
+                                        const next = levels[event.target.valueAsNumber];
+                                        if (draggingRef.current) {
+                                            draftRef.current = next;
+                                            setDraftEffort(next);
+                                            return;
+                                        }
+                                        chooseEffort(next);
+                                    }} />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="p-1.5">
+                            {adjustable && <button type="button" aria-label={t("blog.agentChat.effort.back")}
+                                className="flex w-full cursor-pointer items-center gap-1 rounded-xl p-2 text-caption text-ink-muted hover:bg-surface-hover"
+                                onClick={() => setView("effort")}>
+                                <ChevronLeft className="size-4" aria-hidden="true" />{activeEffortLabel}
+                            </button>}
+                            <div role="listbox" aria-label={t("blog.agentChat.selectModelTitle")}
+                                className="max-h-[min(16rem,42dvh)] overflow-y-auto"
+                                onKeyDown={event => {
+                                    const options = Array.from(event.currentTarget.children);
+                                    const current = options.indexOf(event.target);
+                                    const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: options.length - 1 }[event.key];
+                                    if (typeof next !== "number") return;
+                                    event.preventDefault();
+                                    options.at(next % options.length)?.focus();
+                                }}>
+                                {models.map((item) => {
+                                    const selected = item.model === active?.model;
+                                    return (
+                                        <button
+                                            key={item.model}
+                                            type="button"
+                                            role="option"
+                                            tabIndex={selected ? 0 : -1}
+                                            aria-selected={selected}
+                                            onClick={() => {
+                                                close();
+                                                if (item.model !== active?.model) {
+                                                    onChange?.(item.model);
+                                                }
+                                            }}
+                                            className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                                                selected
+                                                    ? "bg-surface-muted"
+                                                    : "hover:bg-surface-hover"
+                                            }`}
+                                        >
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <ModelBrandIcon
+                                                    model={item.model}
+                                                    className="h-4 w-4 shrink-0 text-ink-secondary"
+                                                />
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="truncate text-caption font-semibold text-ink">
+                                                            {modelLabel(item)}
+                                                        </span>
+                                                        {item.isDefault ? (
+                                                            <span className="shrink-0 rounded-full bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-border-subtle">
+                                                                {t("blog.agentChat.defaultModel")}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    {item.label && item.label !== item.model ? (
+                                                        <div className="truncate font-mono text-micro text-ink-faint">
+                                                            {item.model}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                            </div>
+                                            {selected ? (
+                                                <Check
+                                                    className="h-4 w-4 shrink-0 text-ink"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
                 </div>
-            ) : null}
+            )}
         </div>
     );
 }

@@ -1,16 +1,8 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import styles from "./index.module.css";
 
 const EMPTY_OPTIONS = [];
-
-const SELECT_SPRING = {
-    type: "spring",
-    stiffness: 520,
-    damping: 36,
-    mass: 0.68,
-};
 
 const DownIcon = () => (
     <svg width="1rem" height="1rem" viewBox="0 0 16 16" fill="none">
@@ -49,9 +41,6 @@ const CustomSelect = ({
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const selectRef = useRef(null);
     const dropdownRef = useRef(null);
-    const reduceMotion = useReducedMotion();
-    const skipMotion =
-        Boolean(reduceMotion) || import.meta.env.MODE === "test";
 
     const finalTextAlign = textAlign || align;
     const finalDropdownAlign = dropdownAlign || align;
@@ -171,17 +160,13 @@ const CustomSelect = ({
         };
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (isOpen) {
-            requestAnimationFrame(() => {
-                checkBoundary();
-                requestAnimationFrame(() => {
-                    checkBoundary();
-                });
-            });
+            checkBoundary();
         } else {
             setIsUpward(false);
             setDropdownMaxHeight(240);
+            setPortalStyle(null);
             setHighlightedIndex(-1);
         }
     }, [isOpen, checkBoundary]);
@@ -189,16 +174,21 @@ const CustomSelect = ({
     useEffect(() => {
         if (!isOpen) return undefined;
 
-        const handleScroll = () => {
+        const handleScroll = (event) => {
+            if (dropdownRef.current?.contains(event.target)) return;
+            setIsOpen(false);
+            setHighlightedIndex(-1);
+        };
+        const handleResize = () => {
             checkBoundary();
         };
 
         window.addEventListener("scroll", handleScroll, true);
-        window.addEventListener("resize", handleScroll);
+        window.addEventListener("resize", handleResize);
 
         return () => {
             window.removeEventListener("scroll", handleScroll, true);
-            window.removeEventListener("resize", handleScroll);
+            window.removeEventListener("resize", handleResize);
         };
     }, [isOpen, checkBoundary]);
 
@@ -288,7 +278,6 @@ const CustomSelect = ({
     const dropdownCls = `${styles.selectDropdown} ${portal ? styles.portal : ""} ${isUpward ? styles.upward : ""} ${finalDropdownAlign === "right" ? styles.alignRight : ""} ${dropdownClassName}`;
     const dropdownStyle = {
         maxHeight: dropdownMaxHeight,
-        transformOrigin: isUpward ? "bottom center" : "top center",
         ...(portal ? portalStyle || { visibility: "hidden" } : null),
     };
 
@@ -315,38 +304,11 @@ const CustomSelect = ({
         </div>
     );
 
-    const dropdownNode = skipMotion ? (
-        isOpen ? (
-            <div ref={dropdownRef} className={dropdownCls} style={dropdownStyle}>
-                {renderOptions()}
-            </div>
-        ) : null
-    ) : (
-        <AnimatePresence>
-            {isOpen ? (
-                <motion.div
-                    key="custom-select-dropdown"
-                    ref={dropdownRef}
-                    className={dropdownCls}
-                    style={dropdownStyle}
-                    initial={{
-                        opacity: 0,
-                        scale: 0.96,
-                        y: isUpward ? 4 : -4,
-                    }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{
-                        opacity: 0,
-                        scale: 0.97,
-                        transition: { duration: 0.11 },
-                    }}
-                    transition={SELECT_SPRING}
-                >
-                    {renderOptions()}
-                </motion.div>
-            ) : null}
-        </AnimatePresence>
-    );
+    const dropdownNode = isOpen ? (
+        <div ref={dropdownRef} className={dropdownCls} style={dropdownStyle}>
+            {renderOptions()}
+        </div>
+    ) : null;
 
     return (
         <div

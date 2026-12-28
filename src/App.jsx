@@ -14,7 +14,6 @@ import { ToastContainer } from "@shared/ui/feedback/Toast";
 import { useToast } from "@shared/hooks/useToast";
 import ErrorBoundary from "@app/errors/ErrorBoundary";
 import { AuthSessionProvider } from "@features/auth";
-import { prefetchAgentConfig } from "@features/agent";
 import { AppUpdateModal, useAppUpdate } from "@app/update";
 import DomainRedirectModal from "@app/bootstrap/DomainRedirectModal";
 
@@ -50,12 +49,28 @@ function App() {
     const updateRequired = useAppUpdate();
 
     useEffect(() => {
+        if (!updateRequired) return undefined;
+        const initialUrl = `${router.state.location.pathname}${router.state.location.search}`;
+        let navigating = false;
+        return router.subscribe((state) => {
+            if (navigating) return;
+            const nextUrl = `${state.location.pathname}${state.location.search}`;
+            if (nextUrl !== initialUrl) {
+                navigating = true;
+                window.location.assign(`${nextUrl}${state.location.hash || ""}`);
+            }
+        });
+    }, [updateRequired]);
+
+    useEffect(() => {
         // /api/agent/config is only needed by the workspace; the landing, login and legal pages never read it.
         if (
             !import.meta.env.ADMIN_BUILD &&
             /^\/app(\/|$)/.test(window.location.pathname)
         ) {
-            prefetchAgentConfig();
+            import("@features/agent")
+                .then(({ prefetchAgentConfig }) => prefetchAgentConfig())
+                .catch(() => {});
         }
         const idle = window.requestIdleCallback || (cb => setTimeout(cb, 1500));
         idle(prefetchCoreRoutes);

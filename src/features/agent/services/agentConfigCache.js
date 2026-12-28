@@ -1,3 +1,4 @@
+import { setEffortCatalog } from "../utils/reasoningEffort";
 import { agentConversationService } from "./agentConversationService";
 
 let cachedConfig = null;
@@ -17,6 +18,7 @@ export const prefetchAgentConfig = () => {
         .getConfig()
         .then((config) => {
             cachedConfig = config || {};
+            setEffortCatalog(cachedConfig.availableModels);
             return cachedConfig;
         })
         .catch(() => {

@@ -111,6 +111,7 @@ const FeatureConfigModal = ({
                             _key: `m-${idx}-${item.model || idx}`,
                             model: item.model || "",
                             label: item.label || "",
+                            reasoningEfforts: item.reasoningEfforts,
                             isDefault: Boolean(item.isDefault),
                             primaryProviderId: item.primaryProviderId || null,
                             primaryApiStyle: item.primaryApiStyle || API_STYLE_RESPONSES,
@@ -235,6 +236,7 @@ const FeatureConfigModal = ({
                 normalized.push({
                     model: modelName,
                     label: item.label.trim() || modelName,
+                    reasoningEfforts: item.reasoningEfforts,
                     isDefault: Boolean(item.isDefault),
                     primaryProviderId: item.primaryProviderId,
                     primaryApiStyle: item.primaryApiStyle,
@@ -500,7 +502,7 @@ const FeatureConfigModal = ({
                                                     onChange={(val) =>
                                                         updateSelectableItem(
                                                             index,
-                                                            { model: val },
+                                                            { model: val, reasoningEfforts: undefined },
                                                         )
                                                     }
                                                     placeholder={t(
@@ -531,6 +533,27 @@ const FeatureConfigModal = ({
                                                 />
                                             </FormField>
                                         </div>
+                                        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-caption" disabled={saving}>
+                                            <legend className="mb-1 text-ink-secondary">{t("admin.configs.effortLevels")}</legend>
+                                            <label className="flex items-center gap-1">
+                                                <input type="checkbox" checked={!Array.isArray(item.reasoningEfforts)}
+                                                    onChange={event => updateSelectableItem(index, {
+                                                        reasoningEfforts: event.target.checked ? undefined : [],
+                                                    })} />
+                                                {t("admin.configs.effortAuto")}
+                                            </label>
+                                            {Array.isArray(item.reasoningEfforts) && ["none", "minimal", "low", "medium", "high", "xhigh", "max"].map(level => (
+                                                <label key={level} className="flex items-center gap-1">
+                                                    <input type="checkbox" checked={item.reasoningEfforts.includes(level)}
+                                                        onChange={event => updateSelectableItem(index, {
+                                                            reasoningEfforts: event.target.checked ? [...item.reasoningEfforts, level]
+                                                                : item.reasoningEfforts.filter(value => value !== level),
+                                                        })} />
+                                                    {level}
+                                                </label>
+                                            ))}
+                                            <p className="w-full text-ink-muted">{t("admin.configs.effortHint")}</p>
+                                        </fieldset>
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <FormField
                                                 label={t("admin.configs.firstProvider")}

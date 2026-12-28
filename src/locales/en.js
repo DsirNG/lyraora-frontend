@@ -574,6 +574,126 @@ export default {
         }
     },
     agent: {
+        pptCases: {
+            "title": "PPT examples & prompts",
+            "subtitle": "Pick a style you like, copy the prompt or send it to chat, then swap in your own topic.",
+            "all": "All",
+            "copy": "Copy prompt",
+            "copied": "Prompt copied",
+            "copyFailed": "Copy failed. Please select the text and copy it manually.",
+            "use": "Use in chat",
+            "view": "View prompt",
+            "promptLabel": "Prompt",
+            "tip": "Replace the topic, page count and data with your own; the style description can stay as is.",
+            "credit": "Cover previews come from open-source templates (MIT / Apache-2.0); copyright belongs to the original authors. Prompts describe style only and contain no template text.",
+            "empty": "No examples in this category yet",
+            "preview": "Cover preview of {{title}}",
+            "categories": {
+                "report": "Reports",
+                "product": "Product & tech",
+                "finance": "Finance & research",
+                "brand": "Brand & creative",
+                "culture": "Culture & education"
+            },
+            "items": {
+                "report-annual": {
+                    "title": "Annual team review",
+                    "style": "Mustard & black · bold sans",
+                    "desc": "Mustard background with heavy black rules and oversized headings, ideal for year-end reviews.",
+                    "prompt": "Create a 12-slide \"2026 Customer Success Annual Review\" deck. Style: mustard #F6D55C background, pure black text and thick rules, bold sans-serif titles above 60px, body 24px; the cover has only the title, one heavy black line and the team name. Inner slides: goal completion (big number), quarterly bar chart, three key project retrospectives, issues and fixes, next-year plan. One conclusion per slide, and titles state that conclusion."
+                },
+                "report-kpi": {
+                    "title": "Quarterly KPI brief",
+                    "style": "Paper white · big numbers",
+                    "desc": "Three headline numbers per slide, a single accent colour marks deviations.",
+                    "prompt": "Make a 5-slide \"Quarterly Business Brief\". Style: paper white #FAFAF7, ink-coloured text, orange-red #E4572E used only for key deviations. Every slide opens with a one-sentence conclusion as the title, then three 60px+ big numbers (with units and YoY), plus a small table for causes and actions. Use only the numbers I provide and mark missing data as \"TBD\"."
+                },
+                "report-strategy": {
+                    "title": "Strategy planning deck",
+                    "style": "Deep teal · minimal hierarchy",
+                    "desc": "Deep teal with hairlines and short phrases for strategy and roadmap reviews.",
+                    "prompt": "Build a 10-slide \"2027 Strategic Plan\" deck. Style: deep teal #0F2A2E background, cream text, mint #7FD6C2 as the only accent; 54px sans-serif short-phrase titles with small side notes. Structure: situation, three strategic themes, three-phase roadmap, resources and milestones, risks and mitigations, decision request. Keep at least 30% whitespace per slide and avoid long paragraphs."
+                },
+                "product-agent": {
+                    "title": "AI product architecture",
+                    "style": "Dark tech · wireframe modules",
+                    "desc": "Near-black blue with cyan wireframe modules that explain how the system works.",
+                    "prompt": "Create an 8-slide product intro for an \"AI Agent Platform\". Style: near-black blue #0B1220 background, cyan #3DD6D0 wireframes and arrows, white text; monospace for small labels, sans-serif for titles. Include one slide with a wireframe system architecture (user intent → control plane → execution plane), one capability comparison, and one real case study. Draw diagrams with editable shapes instead of a single flat image."
+                },
+                "product-launch": {
+                    "title": "Launch & trend outlook",
+                    "style": "Midnight indigo · bold titles",
+                    "desc": "Dark gradient with translucent cards and a giant year numeral for launches and trend reports.",
+                    "prompt": "Create a 10-slide \"2026 AI Application Trends\" launch deck. Style: deep indigo #12122B gradient background, a giant translucent \"2026\" behind the cover, 66px bold titles, translucent outlined rounded cards, electric violet #8B7CFF accent. Each inner slide carries one judgement with one key number or a simple diagram, and a dark section-divider slide appears every third slide."
+                },
+                "product-engineering": {
+                    "title": "Engineering talk",
+                    "style": "Dark serif · quote-driven",
+                    "desc": "Near-black with large serif titles, driven by one idea per slide for tech talks.",
+                    "prompt": "Make a 12-slide tech talk called \"Compound Engineering\". Style: near-black #151412 background, ivory #F2EDE3 text, large 72px serif titles with sans-serif subtitles and body. Rhythm: quote cover, problem, three principles (one slide each: big statement plus one line of explanation), case study, comparison, action checklist. Avoid bullet lists and keep each slide under 40 words."
+                },
+                "finance-ic": {
+                    "title": "Investment committee review",
+                    "style": "Warm paper · terracotta slash",
+                    "desc": "Angled colour blocks and a restrained palette keep dense information readable.",
+                    "prompt": "Create a 12-slide \"Asset Acquisition IC Final Review\" deck. Style: warm paper #F3EDE4 background, deep navy #14283C text, terracotta #D9663F for angled colour blocks and key numbers; sans-serif text with monospaced figures. Structure: deal overview (valuation and recommendation), thesis, financial forecast table, risk matrix, diligence conclusions, terms and next steps. Titles are conclusion sentences and every table or figure cites its source and basis."
+                },
+                "finance-research": {
+                    "title": "Research report, evidence first",
+                    "style": "Paper white · hairlines & data",
+                    "desc": "Hairline rules, serif titles and large figures for a credible research tone.",
+                    "prompt": "Create a 10-slide research briefing on \"Evidence for long-term returns\". Style: paper-white background, blue-grey text #1D2B3A, 44px serif titles, a hairline rule above each section, key figures at 60px in blue #2F5D9B. Each slide has conclusion, evidence and limitation layers; charts label values and units directly; no decorative imagery. The last slide lists methodology and data sources."
+                },
+                "brand-fashion": {
+                    "title": "Brand lookbook",
+                    "style": "Black & neon · magazine type",
+                    "desc": "Pure black with oversized neon-pink type for fashion and trend brand proposals.",
+                    "prompt": "Create a 10-slide brand proposal for the \"After Hours\" fall/winter collection. Style: pure black background, oversized neon pink #FF4FA3 headlines (120px+, allowed to bleed off the edge), small white English labels, like a fashion magazine cover. Use full-bleed model shots and detail close-ups, with text in negative space. Structure: cover, concept, three collections, materials and craft, retail and merchandising, launch cadence."
+                },
+                "brand-magazine": {
+                    "title": "Dining & lifestyle magazine",
+                    "style": "Cream paper · oxide-red serif",
+                    "desc": "Cream paper with oxide-red serif and an issue number, like an indie magazine.",
+                    "prompt": "Create an 8-slide brand deck for the restaurant \"Long Table No.05\". Style: cream paper #F6EBD9 background, oxide-red #A8352A serif titles, dark brown #3B2A20 body, an italic issue number at top right, typography built from hairlines and small labels. Content: chef's philosophy, four signature dishes (one big photo plus two lines each), the space, reservation info. Use naturally side-lit food photography."
+                },
+                "brand-minimal": {
+                    "title": "Minimal brand introduction",
+                    "style": "Mist white · single line motif",
+                    "desc": "Generous whitespace with a hairline circle motif and tiny labels, restrained and premium.",
+                    "prompt": "Create an 8-slide minimal brand introduction for \"Cartesian\". Style: mist white #ECE8E1 background, charcoal text, one thin-line geometric motif (circle or grid) as the only graphic, 44px light sans-serif titles, at least 50% whitespace per page. Each slide has one sentence and one tiny label; no icons, shadows or gradients."
+                },
+                "brand-programme": {
+                    "title": "Event & programme booklet",
+                    "style": "Lemon blocks · editorial layout",
+                    "desc": "A big lemon colour block with serif titles for events, exhibitions and project plans.",
+                    "prompt": "Create a 9-slide \"Aurora Annual Programme\" deck. Style: a lemon #F0EA5A colour block takes one third of each slide, the rest is off-white #FBFAF2; 64px serif titles, large numerals for dates, three-column small text for details. Content: overview, schedule, guests, venue, budget, promotion timeline."
+                },
+                "culture-architecture": {
+                    "title": "Architecture dossier",
+                    "style": "Greyscale · hairline index",
+                    "desc": "Warm grey with hairlines and numbering, a catalogue layout for spatial design proposals.",
+                    "prompt": "Create a 12-slide \"Antique-Style Library Design Proposal\". Style: warm grey #E9E6DF background, charcoal #2B2B2B text, cinnabar #B5472F only for index numbers, serif titles with small body text and hairline indexes, like an architecture catalogue. Every slide is either a full-bleed photo with annotations or a plan/section drawing with notes; never just boxes and text. Include: concept, site plan, circulation, lighting, materials, zoning sections."
+                },
+                "culture-museum": {
+                    "title": "Cultural venue introduction",
+                    "style": "Full-bleed night photo · serif titles",
+                    "desc": "A full-bleed architectural photo cover with titles pushed to the edges.",
+                    "prompt": "Create a 10-slide introduction to \"Louvre Abu Dhabi\". Style: a full-bleed dusk architectural photo for the cover with a 54px serif title in the left negative space; other slides use deep navy #0E1C2F with gold #C8A862 hairlines. Content: overview, architectural concept, collection highlights, visitor route, education programmes, opening information. One large image per slide, under 60 words of text."
+                },
+                "culture-craft": {
+                    "title": "Workshop & education",
+                    "style": "Cream base · terracotta shapes",
+                    "desc": "Cream with terracotta circles for a warm handmade feel in workshops and courses.",
+                    "prompt": "Create an 8-slide intro for the community pottery workshop \"A Season of Making\". Style: cream #F4E9DA background, terracotta #C86B3C circles and blocks, dark brown #3A2A22 text, 48px serif titles, big bold numerals, work photos on the right. Content: course philosophy, four-session schedule, participation and outcome figures, mentors, how to register."
+                },
+                "culture-public": {
+                    "title": "Public & community projects",
+                    "style": "Full orange · heavy black type",
+                    "desc": "Saturated orange with heavy black type, direct and punchy for nonprofit and community work.",
+                    "prompt": "Create a 10-slide community project proposal \"Public Ideas Made Real\". Style: saturated orange #E8591E background, 80px heavy black titles, small white explanatory text, large numbering 01 02 03, black-and-white documentary photos. Content: problem, solution, three pilots, resident participation, budget, impact metrics."
+                }
+            }
+        },
         hotTopics: {
             "boardPrompt": "@今日爆款选题 Suggest one topic for today using this snapshot and other sources. Focus:",
             "boardInvalid": "Invalid or expired chart snapshot. Preview it again.",
@@ -1557,12 +1677,12 @@ export default {
             sharedView: "Shared conversation",
         },
         agentChat: {
-            title: "Dindor Agent",
+            title: "Lyraora Agent",
             back: "Back to workspace",
-            headline: "Hi, I am your Dindor agent. What would you like to do?",
+            headline: "Hi, I am your Lyraora agent. What would you like to do?",
             description:
                 'I can write blogs, research topics, or handle other tasks. Try: "write a blog about X".',
-            inputPlaceholder: "Tell Dindor what to do…",
+            inputPlaceholder: "Tell Lyraora what to do…",
             addAttachment: "Add attachment",
             uploadImagesFiles: "Add images and files",
             uploadFromDevice: "Upload from device",
@@ -1579,11 +1699,22 @@ export default {
             cancelAttachmentUpload: "Cancel upload",
             retryAttachmentUpload: "Retry upload",
             analyzeAttachments: "Please analyze the attachments I uploaded.",
-            inputLockedPlaceholder: "Dindor is working…",
+            steerPlaceholder: "Add instructions or adjust this task…",
+            steer: "Send instructions",
+            steerReceived: "Received, waiting to adjust",
+            steerApplied: "Added to current task",
+            steerTextOnly: "Only text is supported during a task. Remove attachments first.",
+            steerTooLong: "Instructions cannot exceed 2,000 characters.",
+            steerUnavailable: "This turn has ended, entered approval, or reached 12 updates. Your draft is still here.",
+            steerFailed: "Could not confirm receipt. Check the current task before retrying.",
+            inputLockedPlaceholder: "Lyraora is working…",
             send: "Send",
+            sending: "Sending…",
             stop: "Stop",
             stopping: "Stopping, please wait…",
             selectModel: "Select model",
+            effort: {"none":"Off","minimal":"Minimal","max":"Max","reset":"Reset thinking effort","back":"Back to thinking effort","title":"Thinking effort","low":"Light","medium":"Standard","high":"Deep","xhigh":"Extra deep"},
+            voice: {"start":"Voice input","stop":"Finish & transcribe","cancel":"Cancel recording","transcribing":"Transcribing…","denied":"Allow microphone access in your browser","empty":"No speech detected. Try again.","failed":"Speech recognition is unavailable. Check your connection or model settings.","unsupported":"Voice input is unavailable in this browser"},
             selectModelTitle: "AI chat model",
             defaultModel: "Default",
             stopFailed: "Could not stop the task. Please try again.",
@@ -2229,7 +2360,7 @@ export default {
         appUpdate: {
             title: "System updated",
             description:
-                "This version is no longer available. Refresh the page to continue.",
+                "A new version is ready. It updates automatically when you switch pages, or refresh now.",
             refresh: "Refresh now",
         },
         domainRedirect: {
@@ -2457,7 +2588,9 @@ export default {
             plans: "Plans",
             images: "Images",
             hotTopics: "Trending",
+            pptCases: "PPT examples",
             smsReceive: "SMS Receive",
+            quickLinks: "Quick Links",
             plugins: "Plugins",
             chat: "Chat",
             currentChat: "Current chat",
@@ -2655,6 +2788,7 @@ export default {
             workspaceNav: "WORKSPACE",
             collapseSidebar: "Collapse sidebar",
             expandSidebar: "Expand sidebar",
+            resizeSidebar: "Resize sidebar",
             nav: {
                 chat: "Conversation",
                 writing: "Create",
@@ -2921,7 +3055,7 @@ export default {
     profile: {
         taskEmail: {
             title: "Task email notifications",
-            hint: "Authorized MCP clients call the notification tool when a task ends. Standard instant email point charges apply per task email.",
+            hint: "Authorized MCP clients call the notification tool when a task ends. Task notification emails are free and do not deduct points.",
             completed: "Notify me when a task completes",
             failed: "Notify me when a task fails",
             recipient: "Recipient",
@@ -3242,6 +3376,12 @@ export default {
                 amber: "Amber",
                 rose: "Rose",
             },
+            layoutTitle: "Navigation layout",
+            layoutDescription: "Choose the desktop workspace layout. Switch between the top navigation bar and left sidebar anytime.",
+            layouts: {
+                top: "Top navigation",
+                sidebar: "Left sidebar",
+            },
         },
         blogManage: {
             updatedAt: "Updated at",
@@ -3442,7 +3582,7 @@ export default {
                     },
                     mail_notify: {
                         title: "Email task notifications",
-                        description: "Allow the agent to send completion or failure summaries to your verified email according to your settings. Standard instant email point charges apply.",
+                        description: "Allow the agent to send completion or failure summaries to your verified email according to your settings. Task notification emails are free.",
                     },
                     blog_read: {
                         title: "Read blog posts and drafts",
@@ -6202,6 +6342,9 @@ export default {
                 "Chat API /chat/completions (prompt params, gateway like okinto)",
             apiStyleResponses: "Responses API /responses",
             apiStyleDashscopeAsr: "DashScope recorded-audio transcription API",
+            effortLevels: "Reasoning effort",
+            effortAuto: "Match model and API automatically",
+            effortHint: "Unknown models omit effort by default. For manual settings, select levels supported by both providers or leave all unchecked to omit effort.",
             selectableModelsTitle: "Selectable AI chat models",
             selectableModelsHint: "Configure which models users can choose in AI chat, with a primary and optional secondary fallback provider per model.",
             addSelectableModel: "Add model",
@@ -6666,7 +6809,7 @@ export default {
             beeCancel: "Orders can be cancelled 30 seconds after acquiring a number.",
             beeOneShot: "Economy Channel delivers one verification code per order and does not support replacement, resend, or extension.",
             heroWindow: "Standard orders last 20 minutes (multi-day durations available on select routes). After receiving the first code, click Receive Another SMS for free within the active window.",
-            heroReplaceCancel: "Number replacement is available 2 minutes after purchase. Cancel anytime before receiving a code for an automatic points refund.",
+            heroReplaceCancel: "Number replacement or cancellation (before receiving a code) is available 2 minutes after purchase; cancelled or expired orders without a code are refunded automatically.",
             heroExtend: "After expiry, use Reuse Number or Extend to continue using the same phone number at live rates.",
             networkTip: "If SMS does not arrive, try switching your network to match the phone number's country.",
             refundTip: "If an order times out or is cancelled without receiving a code, points are refunded automatically.",
@@ -6725,5 +6868,64 @@ export default {
         failed: "Connection failed: {{message}}",
         heroNote: "Supports number change, voice, number reuse, and hourly extension.",
         beeNote: "One code per order; no number change, resend, or hourly extension.",
+    },
+    quickLinks: {
+        title: "Quick Links",
+        description: "Shared websites curated by admins. Click any entry to open it in a new tab.",
+        refresh: "Refresh",
+        retry: "Retry",
+        searchPlaceholder: "Search name, URL, or category",
+        categoryFilter: "Filter by category",
+        allCategories: "All",
+        uncategorized: "Other",
+        empty: "No quick links yet",
+        noMatch: "No matching websites",
+        loadFailed: "Failed to load quick links. Please try again.",
+        admin: {
+            title: "Quick Links",
+            description: "Manage public website shortcuts shown to all workspace users.",
+            add: "Add site",
+            edit: "Edit site",
+            delete: "Delete site",
+            deleteConfirm: "Delete \"{{title}}\"? It will be removed from the public directory.",
+            open: "Open site",
+            hide: "Hide",
+            show: "Enable",
+            empty: "No quick links yet. Click Add site to create one.",
+            created: "Site added",
+            updated: "Site updated",
+            deleted: "Site deleted",
+            hiddenSuccess: "Site hidden",
+            shownSuccess: "Site enabled",
+            saveFailed: "Failed to save. Check your input and try again.",
+            deleteFailed: "Failed to delete. Please try again.",
+            invalidOrder: "Sort order must be an integer between -99999 and 99999",
+            statusEnabled: "Enabled",
+            statusHidden: "Hidden",
+            columns: {
+                site: "Site",
+                category: "Category",
+                description: "Description",
+                sortOrder: "Order",
+                status: "Status",
+                actions: "Actions",
+            },
+            fields: {
+                title: "Site name",
+                url: "Website URL",
+                category: "Category",
+                description: "Description",
+                iconUrl: "Custom icon URL",
+                iconHint: "Optional HTTPS URL; leave blank to use site favicon",
+                sortOrder: "Sort order",
+                sortHint: "Lower numbers appear first",
+                enabled: "Enable and show publicly",
+            },
+            placeholders: {
+                title: "e.g., Keenable",
+                category: "e.g., AI Tools / Cloud",
+                description: "Optional brief summary of the website",
+            },
+        },
     },
 };

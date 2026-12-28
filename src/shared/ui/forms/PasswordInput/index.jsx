@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff } from "lucide-react";
-import { twMerge } from "tailwind-merge";
+import { twMerge } from "@shared/ui/utils/cn";
 import { formInputCls, formInputSmCls } from "../formStyles";
 
 const nativeRevealHideCls =

@@ -1,0 +1,73 @@
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import ModelSelectMenu from "./ModelSelectMenu";
+
+describe("ModelSelectMenu reasoning effort indicator", () => {
+    const astra = {
+        model: "gpt-6.3-astra",
+        label: "GPT-6.3 Astra",
+        reasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+    };
+
+    it("updates data-effort and renders dual animated particle streams as slider tier changes", () => {
+        const { container } = render(
+            <ModelSelectMenu
+                models={[astra]}
+                value={astra.model}
+                t={(key) => key}
+            />,
+        );
+
+        const root = container.querySelector(".agent-effort");
+        expect(root).toHaveAttribute("data-effort", "medium");
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "blog.agentChat.selectModel" }),
+        );
+        expect(container.querySelectorAll(".agent-effort-particles")).toHaveLength(2);
+
+        const slider = screen.getByRole("slider");
+        fireEvent.change(slider, { target: { value: "0" } });
+        expect(root).toHaveAttribute("data-effort", "low");
+
+        fireEvent.change(slider, { target: { value: "2" } });
+        expect(root).toHaveAttribute("data-effort", "high");
+
+        fireEvent.change(slider, { target: { value: "3" } });
+        expect(root).toHaveAttribute("data-effort", "xhigh");
+
+        fireEvent.change(slider, { target: { value: "4" } });
+        expect(root).toHaveAttribute("data-effort", "max");
+
+        localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+    });
+
+    it("previews effort changes in the upper slider while dragging and updates the lower trigger button only after pointer release", () => {
+        render(
+            <ModelSelectMenu
+                models={[astra]}
+                value={astra.model}
+                t={(key) => key}
+            />,
+        );
+
+        const trigger = screen.getByRole("button", {
+            name: "blog.agentChat.selectModel",
+        });
+        expect(trigger).toHaveTextContent("blog.agentChat.effort.medium");
+
+        fireEvent.click(trigger);
+        const slider = screen.getByRole("slider");
+        fireEvent.pointerDown(slider);
+        fireEvent.change(slider, { target: { value: "2" } });
+
+        expect(slider).toHaveAttribute("aria-valuetext", "blog.agentChat.effort.high");
+        expect(trigger).toHaveTextContent("blog.agentChat.effort.medium");
+
+        fireEvent.pointerUp(slider);
+        expect(trigger).toHaveTextContent("blog.agentChat.effort.high");
+
+        localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+    });
+});

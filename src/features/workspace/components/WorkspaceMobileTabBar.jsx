@@ -74,7 +74,7 @@ const WorkspaceMobileTabBar = ({
     return (
         <nav
             aria-label={t("workspace.agent.workspaceNav")}
-            className="relative z-[var(--z-header,40)] flex shrink-0 items-stretch border-t border-border-subtle bg-canvas/95 px-1.5 pt-1 pb-safe backdrop-blur-md lg:hidden"
+            className="relative z-[var(--z-header,40)] flex shrink-0 items-stretch border-t border-border-subtle bg-canvas px-1.5 pt-1 pb-safe lg:hidden"
         >
             {items.map(({ view, icon: Icon, label, active, runningDot }) => (
                 <button
@@ -83,7 +83,7 @@ const WorkspaceMobileTabBar = ({
                     onClick={() => onSelectView(view)}
                     onTouchStart={() => prefetchMobileTab(view)}
                     aria-current={active ? "page" : undefined}
-                    className={`relative flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 transition-transform duration-150 active:scale-95 ${
+                    className={`relative flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 transition-colors duration-150 ${
                         active
                             ? "text-brand-fg"
                             : "text-ink-muted hover:text-ink"
@@ -108,11 +108,7 @@ const WorkspaceMobileTabBar = ({
                             />
                         ) : null}
                     </span>
-                    <span
-                        className={`max-w-full truncate text-micro leading-tight ${
-                            active ? "font-semibold" : "font-medium"
-                        }`}
-                    >
+                    <span className="max-w-full truncate text-micro font-medium leading-tight">
                         {label}
                     </span>
                 </button>

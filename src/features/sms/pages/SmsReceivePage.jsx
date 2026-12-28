@@ -264,10 +264,11 @@ function OrderTiming({ order }) {
 function CancelOrderButton({ order, onCancel, compact = false }) {
     const { t } = useTranslation();
     const created = Date.parse(order.createdAt);
-    const deadline = order.provider === "bee" && Number.isFinite(created) ? created + 30000 : 0;
+    const cooldownSeconds = order.provider === "bee" ? 30 : 120;
+    const deadline = Number.isFinite(created) ? created + cooldownSeconds * 1000 : 0;
     const [now, setNow] = useState(Date.now);
     const seconds = Math.ceil((deadline - now) / 1000);
-    const waiting = seconds > 0 && seconds <= 30;
+    const waiting = seconds > 0 && seconds <= cooldownSeconds;
 
     useEffect(() => {
         if (!waiting) return;
@@ -391,10 +392,10 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
         return Number.isFinite(raw) && raw >= 0 ? raw : 0;
     }, [config?.markupPercent]);
 
-    const offerPointsPerUsd = useMemo(() => {
-        if (!pointsPerUsd) return null;
-        return pointsPerUsd * (1 + markupPercent / 100);
-    }, [pointsPerUsd, markupPercent]);
+    const toOfferPoints = useCallback(
+        (usdPrice) => (pointsPerUsd ? usdToSmsPoints(usdPrice, pointsPerUsd, markupPercent) : null),
+        [pointsPerUsd, markupPercent],
+    );
 
     const providerEnabled = useCallback(
         (id) => {
@@ -780,9 +781,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                     minPriceFloorsRef.current.set(floorKey, minUsd);
                     const minPoints = Number.isFinite(Number(errData.minPricePoints))
                         ? Number(errData.minPricePoints)
-                        : offerPointsPerUsd
-                          ? usdToSmsPoints(minUsd, offerPointsPerUsd)
-                          : null;
+                        : toOfferPoints(minUsd);
                     toastRef.current.error(
                         minPoints !== null
                             ? tRef.current("smsReceive.priceIncreasedWithMin", { points: formatSmsPoints(minPoints) })
@@ -790,6 +789,29 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                     );
                 } else {
                     toastRef.current.error(tRef.current("smsReceive.priceIncreasedRefreshed"));
+                }
+                setRefreshIndex((index) => index + 1);
+                refreshBalance();
+                return;
+            }
+            if (status === 404) {
+                const effectiveType = activeProvider === "bee" ? "sms" : verificationType;
+                const nextTier = !activeDuration && Array.isArray(offer?.priceTiers)
+                    ? offer.priceTiers.find((tier) => tier > maxPrice)
+                    : null;
+                if (Number.isFinite(nextTier) && nextTier > maxPrice) {
+                    const floorKey = `${activeProvider}:${service}:${country}:${effectiveType}`;
+                    minPriceFloorsRef.current.set(floorKey, nextTier);
+                    const nextPoints = toOfferPoints(nextTier);
+                    toastRef.current.error(
+                        nextPoints !== null
+                            ? tRef.current("smsReceive.priceIncreasedWithMin", { points: formatSmsPoints(nextPoints) })
+                            : error?.response?.data?.message || tRef.current("smsReceive.priceIncreasedRefreshed"),
+                    );
+                } else {
+                    toastRef.current.error(
+                        error?.response?.data?.message || error?.message || tRef.current("smsReceive.buyFailed"),
+                    );
                 }
                 setRefreshIndex((index) => index + 1);
                 refreshBalance();
@@ -1578,7 +1600,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                             <div className="mb-2 text-caption text-ink-muted">{t("smsReceive.durationLabel")}</div>
                                                             <div className="flex flex-wrap gap-2">
                                                                 {durationChoices.map((choice) => {
-                                                                    const pts = usdToSmsPoints(choice.price, offerPointsPerUsd);
+                                                                    const pts = toOfferPoints(choice.price);
                                                                     const active = selectedDuration === choice.value;
                                                                     return (
                                                                         <button
@@ -1629,7 +1651,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                                                 const effectivePrice = resolveOfferDurationPrice(offer, activeDuration);
                                                 const buyKey = `${providerTab}:${offer.service}:${offer.country}:${verificationType}:${activeDuration || 0}:${effectivePrice}`;
                                                 const outOfStock = offer.count !== null && offer.count <= 0;
-                                                const offerPoints = usdToSmsPoints(effectivePrice, offerPointsPerUsd);
+                                                const offerPoints = toOfferPoints(effectivePrice);
                                                 const priceText =
                                                     offerPoints !== null
                                                         ? t("smsReceive.pointsAmount", {
@@ -2069,7 +2091,7 @@ export default function SmsReceivePage({ onOpenRecharge = null }) {
                         ) : (
                             <div className="space-y-2">
                                 {extendModal.options.map((opt) => {
-                                    const pts = usdToSmsPoints(opt.price, offerPointsPerUsd);
+                                    const pts = toOfferPoints(opt.price);
                                     const active = extendModal.selected === opt.duration;
                                     return (
                                         <button

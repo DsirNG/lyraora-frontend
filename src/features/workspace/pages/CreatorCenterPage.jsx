@@ -177,31 +177,13 @@ const CreatorCenterInner = () => {
                     type="button"
                     onClick={() => navigate("/app")}
                     onMouseEnter={() => setHoveredTab("__back__")}
-                    className="group/back relative flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3 text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
+                    className="group/back relative flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3 text-caption font-medium text-ink-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
                 >
-                    {hoveredTab === "__back__" ? (
-                        <motion.span
-                            layoutId="creator-island-hover-pill"
-                            aria-hidden="true"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={
-                                reduceMotion
-                                    ? { duration: 0 }
-                                    : {
-                                          layout: FLUID_SPRING,
-                                          opacity: { duration: 0.14 },
-                                      }
-                            }
-                            style={{ borderRadius: 9999 }}
-                            className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
-                        />
-                    ) : null}
                     <ArrowLeft
-                        className="relative z-10 h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150 group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
+                        className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/back:text-ink"
                         aria-hidden="true"
                     />
-                    <span className="relative z-10 whitespace-nowrap">
+                    <span className="whitespace-nowrap">
                         {t("workspace.backToChat")}
                     </span>
                 </button>
@@ -218,7 +200,6 @@ const CreatorCenterInner = () => {
                 >
                     {CREATOR_TABS.map(({ id, icon: Icon, labelKey, preload }) => {
                         const active = activeTab === id;
-                        const hovered = hoveredTab === id;
                         return (
                             <button
                                 key={id}
@@ -230,71 +211,23 @@ const CreatorCenterInner = () => {
                                     preload?.();
                                 }}
                                 onClick={() => handleSelectTab(id)}
-                                className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors duration-150 ${
+                                className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-medium transition-colors duration-150 ${
                                     active
-                                        ? "font-semibold text-brand-fg"
-                                        : "font-medium text-ink-secondary hover:text-ink"
+                                        ? "bg-brand-soft text-brand-fg"
+                                        : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
                                 }`}
                             >
-                                {hovered ? (
-                                    <motion.span
-                                        layoutId="creator-island-hover-pill"
-                                        aria-hidden="true"
-                                        initial={{ opacity: 0 }}
-                                        animate={{ opacity: active ? 0 : 1 }}
-                                        transition={
-                                            reduceMotion
-                                                ? { duration: 0 }
-                                                : {
-                                                      layout: FLUID_SPRING,
-                                                      opacity: {
-                                                          duration: 0.14,
-                                                      },
-                                                  }
-                                        }
-                                        style={{ borderRadius: 9999 }}
-                                        className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
-                                    />
-                                ) : null}
-
-                                {active ? (
-                                    <motion.span
-                                        layoutId="creator-island-active-pill"
-                                        aria-hidden="true"
-                                        transition={
-                                            reduceMotion
-                                                ? { duration: 0 }
-                                                : FLUID_SPRING
-                                        }
-                                        style={{ borderRadius: 9999 }}
-                                        className="spatial-island-active-pill pointer-events-none absolute inset-0 z-[1] rounded-full"
-                                    />
-                                ) : null}
-
                                 <Icon
-                                    className={`relative z-10 h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                                    className={`h-3.5 w-3.5 shrink-0 transition-colors duration-150 ${
                                         active
                                             ? "text-brand"
-                                            : "text-ink-muted group-hover/nav:scale-110 group-hover/nav:text-ink"
+                                            : "text-ink-muted group-hover/nav:text-ink"
                                     }`}
                                     aria-hidden="true"
                                 />
-                                <span className="relative z-10 whitespace-nowrap">
+                                <span className="whitespace-nowrap">
                                     {t(labelKey)}
                                 </span>
-
-                                {active ? (
-                                    <motion.span
-                                        layoutId="creator-island-active-dot"
-                                        aria-hidden="true"
-                                        transition={
-                                            reduceMotion
-                                                ? { duration: 0 }
-                                                : FLUID_SPRING
-                                        }
-                                        className="pointer-events-none absolute bottom-[1px] left-1/2 z-[2] h-[2px] w-4 -translate-x-1/2 rounded-full bg-brand"
-                                    />
-                                ) : null}
                             </button>
                         );
                     })}

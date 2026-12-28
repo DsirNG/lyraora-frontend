@@ -27,6 +27,9 @@ export function useAgentConversationLive({
     updateRunning,
 }) {
     const cursorRef = useRef(0);
+    const appliedSteeringRef = useRef(0);
+    const [appliedSteeringId, setAppliedSteeringId] = useState(0);
+    const receivedSteeringKeysRef = useRef(new Set());
     const runVersionRef = useRef(null);
     const streamEpochRef = useRef(0);
     const answerDeltaRef = useRef("");
@@ -176,6 +179,8 @@ export function useAgentConversationLive({
             if (
                 !isCurrent(sourceId) ||
                 streamEpochRef.current !== sourceEpoch ||
+                (event === "steering_applied" && data?.runVersion != null &&
+                    runVersionRef.current != null && Number(data.runVersion) !== Number(runVersionRef.current)) ||
                 !rememberEvent(id)
             )
                 return;
@@ -196,6 +201,46 @@ export function useAgentConversationLive({
                 thinkingStartedAtRef.current = receivedAt;
             }
 
+            if (event === "steering_applied") {
+                const messageId = Number(data?.messageId);
+                if (!Number.isSafeInteger(messageId) || messageId <= 0 ||
+                    messageId < appliedSteeringRef.current) return;
+                clearBufferedDeltas();
+                appliedSteeringRef.current = messageId;
+                setAppliedSteeringId(messageId);
+                const updates = [];
+                for (const row of Array.isArray(data?.updates) ? data.updates : []) {
+                    const id = Number(row?.id);
+                    if (!Number.isSafeInteger(id) || id <= 0 || id > messageId ||
+                        typeof row.content !== "string" || typeof row.invocationId !== "string" ||
+                        !row.invocationId.startsWith("steer:")) continue;
+                    const steeringKey = row.invocationId.slice(6);
+                    if (!steeringKey) continue;
+                    receivedSteeringKeysRef.current.add(steeringKey);
+                    updates.push({ type: "user", content: row.content, steeringId: id, steeringKey, applied: true });
+                }
+                setLiveSteps((current) => {
+                    const next = current
+                        .filter((step) => !["answer", "answer_delta", "tool_delta"].includes(step.type))
+                        .map((step) => step.steeringId && step.steeringId <= messageId
+                            ? { ...step, applied: true } : step);
+                    // Other tabs do not have a local echo. An event may arrive before
+                    // the POST completes or replay all updates through this checkpoint.
+                    for (const step of updates) {
+                        const index = next.findIndex((entry) => entry.steeringKey === step.steeringKey ||
+                            entry.steeringId === step.steeringId);
+                        if (index < 0) next.push(step);
+                        else next[index] = step;
+                    }
+                    // Two tabs can send in opposite order to the server's commit order.
+                    // Reorder only corrections, retaining the position of every tool step.
+                    const ordered = next.filter((step) => step.steeringId)
+                        .sort((a, b) => a.steeringId - b.steeringId);
+                    let position = 0;
+                    return next.map((step) => step.steeringId ? ordered[position++] : step);
+                });
+                return;
+            }
             if (event === "thought") {
                 const startedAt =
                     thinkingStartedAtRef.current ?? runStartedAtRef.current;
@@ -590,6 +635,9 @@ export function useAgentConversationLive({
             streamEpochRef.current += 1;
             cursorRef.current = 0;
             runVersionRef.current = runVersion;
+            appliedSteeringRef.current = 0;
+            setAppliedSteeringId(0);
+            receivedSteeringKeysRef.current.clear();
             if (clearLive) clearLiveState();
             firstAnswerFrameRef.current = false;
             runStartedAtRef.current = Date.now();
@@ -610,6 +658,9 @@ export function useAgentConversationLive({
     );
 
     return {
+        appliedSteeringId,
+        appliedSteeringRef,
+        receivedSteeringKeysRef,
         applyEvent,
         beginRunGeneration,
         clearBufferedDeltas,

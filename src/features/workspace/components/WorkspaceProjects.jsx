@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Modal from "@shared/ui/overlays/Modal";
+import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import Button from "@shared/ui/primitives/Button";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
@@ -73,32 +75,33 @@ function ProjectDialog({ projects, moving, onClose, onSaved }) {
                         <p className="truncate text-caption font-semibold text-ink">
                             {moving.title}
                         </p>
-                        <select
-                            aria-label={t("workspace.projects.target")}
+                        <CustomSelect
+                            portal
                             value={target}
-                            onChange={(e) => setTarget(e.target.value)}
+                            onChange={setTarget}
                             disabled={saving}
-                            className={`${formInputCls} rounded-xl`}
-                        >
-                            <option value="" disabled>
-                                {t("workspace.projects.target")}
-                            </option>
-                            {moving.projectId ? (
-                                <option value="outside">
-                                    {t("workspace.projects.remove")}
-                                </option>
-                            ) : null}
-                            {projects.items
-                                .filter((p) => p.id !== moving.projectId)
-                                .map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.name}
-                                    </option>
-                                ))}
-                            <option value="create">
-                                {t("workspace.projects.create")}
-                            </option>
-                        </select>
+                            placeholder={t("workspace.projects.target")}
+                            options={[
+                                ...(moving.projectId
+                                    ? [
+                                          {
+                                              value: "outside",
+                                              label: t("workspace.projects.remove"),
+                                          },
+                                      ]
+                                    : []),
+                                ...projects.items
+                                    .filter((p) => p.id !== moving.projectId)
+                                    .map((p) => ({
+                                        value: String(p.id),
+                                        label: p.name,
+                                    })),
+                                {
+                                    value: "create",
+                                    label: t("workspace.projects.create"),
+                                },
+                            ]}
+                        />
                     </>
                 ) : null}
                 {create ? (
@@ -150,6 +153,7 @@ function ProjectDialog({ projects, moving, onClose, onSaved }) {
 export default function WorkspaceProjects({
     projects,
     sessions,
+    highlightActiveProject = true,
     moving,
     onClose,
     onNew,
@@ -202,52 +206,59 @@ export default function WorkspaceProjects({
             {projects.items.map((p) => {
                 const open = expanded === p.id;
                 const Icon = open ? ChevronDown : ChevronRight;
+                const isSelected =
+                    highlightActiveProject && projects.activeId === p.id;
+                const projectActions = [
+                    {
+                        key: "new-chat",
+                        label: t("workspace.projects.newChat"),
+                        icon: SquarePen,
+                        onClick: () => onNew(p.id),
+                    },
+                    ...(onOpenKnowledge
+                        ? [
+                              {
+                                  key: "knowledge",
+                                  label: t("workspace.projects.kb.open"),
+                                  icon: BookOpen,
+                                  onClick: () =>
+                                      onOpenKnowledge({
+                                          projectId: p.id,
+                                          projectName: p.name,
+                                      }),
+                              },
+                          ]
+                        : []),
+                ];
                 return (
                     <div key={p.id}>
                         <div
-                            className={`flex items-center rounded-xl hover:bg-surface-hover ${projects.activeId === p.id ? "bg-brand-soft text-brand-fg" : "text-ink"}`}
+                            className={`group/project relative flex items-center rounded-xl transition-colors duration-150 ${
+                                isSelected
+                                    ? "bg-brand-soft text-brand-fg"
+                                    : "text-ink hover:bg-surface-hover"
+                            }`}
                         >
                             <button
                                 type="button"
-                                className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2 text-caption"
+                                className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-2 text-caption"
                                 aria-expanded={open}
                                 onClick={() => setExpanded(open ? null : p.id)}
                             >
-                                <Icon size={13} className="shrink-0" />
-                                <Folder size={15} className="shrink-0" />
+                                <Icon size={13} className="shrink-0 text-ink-muted" />
+                                <Folder size={15} className="shrink-0 text-ink-muted" />
                                 <span className="truncate">{p.name}</span>
                             </button>
-                            {onOpenKnowledge ? (
-                                <button
-                                    type="button"
-                                    className={iconButton}
-                                    title={t("workspace.projects.kb.openIn", {
+                            <div className="flex shrink-0 items-center pr-1 lg:opacity-0 lg:transition-opacity lg:duration-150 lg:group-hover/project:opacity-100 lg:group-focus-within/project:opacity-100 lg:has-[[aria-expanded='true']]:opacity-100">
+                                <RowActionsMenu
+                                    actions={projectActions}
+                                    size="sm"
+                                    align="right"
+                                    ariaLabel={t("workspace.projects.newIn", {
                                         name: p.name,
                                     })}
-                                    aria-label={t("workspace.projects.kb.openIn", {
-                                        name: p.name,
-                                    })}
-                                    onClick={() =>
-                                        onOpenKnowledge({
-                                            projectId: p.id,
-                                            projectName: p.name,
-                                        })
-                                    }
-                                >
-                                    <BookOpen size={14} />
-                                </button>
-                            ) : null}
-                            <button
-                                type="button"
-                                className={iconButton}
-                                title={t("workspace.projects.newChat")}
-                                aria-label={t("workspace.projects.newIn", {
-                                    name: p.name,
-                                })}
-                                onClick={() => onNew(p.id)}
-                            >
-                                <SquarePen size={14} />
-                            </button>
+                                />
+                            </div>
                         </div>
                         {open ? (
                             <div className="ml-3 border-l border-border-subtle pl-1">

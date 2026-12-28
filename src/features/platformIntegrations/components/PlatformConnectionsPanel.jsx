@@ -1,7 +1,8 @@
 import Button from "@shared/ui/primitives/Button";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
+import Modal from "@shared/ui/overlays/Modal";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Cloud, Download, Laptop, RefreshCw } from "lucide-react";
+import { Cloud, Download, Info, Laptop, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -76,6 +77,7 @@ const PlatformConnectionsPanel = () => {
     });
     const [localAuthMap, setLocalAuthMap] = useState({});
     const [probingLocal, setProbingLocal] = useState(false);
+    const [securityModalOpen, setSecurityModalOpen] = useState(false);
     const probingRef = useRef(false);
 
     const probeLocalExtension = useCallback(async (forceRefresh = false) => {
@@ -174,9 +176,9 @@ const PlatformConnectionsPanel = () => {
     const showLocal = trackFilter === "all" || trackFilter === "local";
 
     return (
-        <section className="space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
+        <section className="@container space-y-5">
+            <div className="flex flex-col gap-3">
+                <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <div className="text-title font-semibold tracking-tight text-ink">
                             {t("profile.platformConnections.title")}
@@ -222,12 +224,12 @@ const PlatformConnectionsPanel = () => {
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={() => probeLocalExtension(true)}
                         disabled={probingLocal}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface/60 px-3 py-1 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
                     >
                         <RefreshCw
                             className={`h-3.5 w-3.5 shrink-0 ${
@@ -240,27 +242,19 @@ const PlatformConnectionsPanel = () => {
                         href={EXTENSION_DOWNLOAD_URL}
                         download={EXTENSION_FILENAME}
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-caption font-medium text-brand-contrast transition-opacity hover:opacity-90"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3 text-caption font-medium text-brand-contrast transition-opacity hover:opacity-90"
                     >
                         <Download className="h-3.5 w-3.5 shrink-0" />
                         {t("profile.platformConnections.downloadExtension")}
                     </a>
-                    <details className="group">
-                        <summary className="cursor-pointer list-none rounded-full border border-border-subtle bg-surface/60 px-3 py-1 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink">
-                            {t("profile.platformConnections.securityDetails")}
-                        </summary>
-                        <div className="mt-2.5 max-w-md space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 text-left text-caption leading-5 text-ink-muted shadow-subtle">
-                            <div>
-                                {t("profile.platformConnections.extensionHint")}
-                            </div>
-                            <div>
-                                {t("profile.platformConnections.installGuide")}
-                            </div>
-                            <div>
-                                {t("profile.platformConnections.securityNote")}
-                            </div>
-                        </div>
-                    </details>
+                    <button
+                        type="button"
+                        onClick={() => setSecurityModalOpen(true)}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                    >
+                        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {t("profile.platformConnections.securityDetails")}
+                    </button>
                 </div>
             </div>
 
@@ -303,7 +297,7 @@ const PlatformConnectionsPanel = () => {
                                 </div>
                             </div>
 
-                            <div className="grid gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3.5 @[560px]:grid-cols-2">
                                 {CLOUD_PUBLISHING_PLATFORMS.map((platform) =>
                                     platform.id === "wechat_mp" ? (
                                         <WechatMpConnectionCard
@@ -387,7 +381,7 @@ const PlatformConnectionsPanel = () => {
                                 ) : null}
                             </div>
 
-                            <div className="grid gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3.5 @[560px]:grid-cols-2">
                                 {LOCAL_PUBLISHING_PLATFORMS.map((platform) => (
                                     <LocalTrackPlatformCard
                                         key={platform.id}
@@ -406,6 +400,31 @@ const PlatformConnectionsPanel = () => {
                     ) : null}
                 </div>
             )}
+
+            <Modal
+                isOpen={securityModalOpen}
+                onClose={() => setSecurityModalOpen(false)}
+                title={t("profile.platformConnections.securityDetails")}
+                width="max-w-lg"
+                height={340}
+                footer={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSecurityModalOpen(false)}
+                    >
+                        {t("common.aria.close")}
+                    </Button>
+                }
+            >
+                <div className="space-y-3 text-body leading-6 text-ink-secondary">
+                    <p>{t("profile.platformConnections.extensionHint")}</p>
+                    <p>{t("profile.platformConnections.installGuide")}</p>
+                    <p className="rounded-xl border border-border-subtle bg-surface p-3 text-caption leading-5 text-ink-muted">
+                        {t("profile.platformConnections.securityNote")}
+                    </p>
+                </div>
+            </Modal>
         </section>
     );
 };

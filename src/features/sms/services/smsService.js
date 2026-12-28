@@ -116,12 +116,24 @@ export const formatSmsPoints = (points) => {
     return num.toFixed(3).replace(/\.?0+$/, "");
 };
 
-/** Converts raw USD offer price to points (rounded up to nearest milli-point, matching backend pre-auth). */
-export const usdToSmsPoints = (usdPrice, pointsPerUsd) => {
+/** Converts raw USD offer price to points (rounded up to nearest milli-point, matching backend BigInt arithmetic). */
+export const usdToSmsPoints = (usdPrice, pointsPerUsd, markupPercent = 0) => {
     const usd = Number(usdPrice);
     const rate = Number(pointsPerUsd);
-    if (!Number.isFinite(usd) || !Number.isFinite(rate) || rate <= 0) return null;
-    return Math.ceil(usd * rate * 1000) / 1000;
+    const markup = Number(markupPercent);
+    if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(rate) || rate <= 0) return null;
+    const rawStr = String(usd);
+    if (!rawStr.includes("e") && Number.isInteger(rate) && Number.isInteger(markup) && markup >= 0) {
+        const parts = rawStr.split(".");
+        const decimals = parts[1]?.length ?? 0;
+        if (decimals <= 9) {
+            const scale = 10n ** BigInt(decimals);
+            const baseMilli = Number((BigInt(parts.join("")) * BigInt(rate * 1000) + scale - 1n) / scale);
+            return Math.ceil((baseMilli * (100 + markup)) / 100) / 1000;
+        }
+    }
+    const factor = Number.isFinite(markup) && markup > 0 ? 1 + markup / 100 : 1;
+    return Math.ceil(Number((usd * rate * factor * 1000).toPrecision(12))) / 1000;
 };
 
 /** Computes order points cost: prefers server-settled costMilli / 1000, falls back to legacy price * rate. */
@@ -169,31 +181,70 @@ const extractDurationPrices = (value) => {
     return map;
 };
 
-const extractLowestMapPrice = (priceMap) => {
-    if (!priceMap || typeof priceMap !== "object" || Array.isArray(priceMap)) return null;
-    let lowest = null;
+const positivePrice = (raw) => {
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+const analyzePriceMap = (priceMap) => {
+    if (!priceMap || typeof priceMap !== "object" || Array.isArray(priceMap)) {
+        return { stablePrice: null, maxPrice: null, priceTiers: [] };
+    }
+    const entries = [];
     for (const [priceKey, countRaw] of Object.entries(priceMap)) {
         const price = Number(priceKey);
         const count = Number(countRaw);
         if (!Number.isFinite(price) || price <= 0) continue;
         if (Number.isFinite(count) && count <= 0) continue;
-        if (lowest === null || price < lowest) lowest = price;
+        entries.push({ price, count: Number.isFinite(count) ? count : 1 });
     }
-    return lowest;
+    if (!entries.length) {
+        return { stablePrice: null, maxPrice: null, priceTiers: [] };
+    }
+    entries.sort((a, b) => a.price - b.price);
+    const total = entries.reduce((sum, item) => sum + item.count, 0);
+    // Avoid picking a depleted/scarce lowest tier (e.g. 1-9 numbers) when bulk stock sits in higher tiers.
+    let stablePrice = entries[0].price;
+    if (entries.length > 1 && entries[0].count < 10 && total >= 10) {
+        let cumulative = 0;
+        for (const item of entries) {
+            cumulative += item.count;
+            if (cumulative >= 10) {
+                stablePrice = item.price;
+                break;
+            }
+        }
+    }
+    return {
+        stablePrice,
+        maxPrice: entries[entries.length - 1].price,
+        priceTiers: entries.map((item) => item.price),
+    };
 };
 
 const extractPriceAndCount = (value) => {
     if (!value || typeof value !== "object") return null;
-    const rawPrice =
-        extractLowestMapPrice(value.map) ??
-        value.prices?.min ??
-        value.prices?.retail ??
-        value.prices?.default ??
-        value.price ??
-        value.cost ??
-        value.minPrice ??
-        value.retailPrice ??
-        value.amount;
+    const { stablePrice, maxPrice: maxMapPrice, priceTiers } = analyzePriceMap(value.map);
+    const retailPrice = positivePrice(value.prices?.retail);
+    const defaultPrice = positivePrice(value.prices?.default);
+    const minPrice = positivePrice(value.prices?.min);
+    let rawPrice = null;
+    if (stablePrice !== null) {
+        rawPrice =
+            retailPrice !== null && maxMapPrice !== null && retailPrice <= maxMapPrice
+                ? Math.max(stablePrice, retailPrice)
+                : stablePrice;
+    } else {
+        rawPrice =
+            retailPrice ??
+            defaultPrice ??
+            minPrice ??
+            positivePrice(value.price) ??
+            positivePrice(value.cost) ??
+            positivePrice(value.retailPrice) ??
+            positivePrice(value.minPrice) ??
+            positivePrice(value.amount);
+    }
     const rawCount =
         value.counts?.total ??
         value.count ??
@@ -201,14 +252,18 @@ const extractPriceAndCount = (value) => {
         value.available ??
         value.phones ??
         value.total;
-    const price = Number(rawPrice);
+    const price = rawPrice === null ? NaN : Number(rawPrice);
     const count = rawCount === undefined || rawCount === null ? null : Number(rawCount);
     if (!Number.isFinite(price) && !Number.isFinite(count)) return null;
     const durationPrices = extractDurationPrices(value);
+    const mergedTiers = [...new Set([...priceTiers, ...(retailPrice ? [retailPrice] : []), ...(defaultPrice ? [defaultPrice] : [])])]
+        .filter((p) => Number.isFinite(p) && p > 0)
+        .sort((a, b) => a - b);
     return {
         price: Number.isFinite(price) ? price : null,
         count: Number.isFinite(count) ? count : null,
         operator: typeof value.operator === "string" ? value.operator : "",
+        ...(mergedTiers.length > 1 ? { priceTiers: mergedTiers } : {}),
         ...(Object.keys(durationPrices).length ? { durationPrices } : {}),
     };
 };

@@ -19,6 +19,8 @@ import {
 } from "../components/resultCardModel";
 
 const MAX_RECONNECT_DELAY_MS = 5000;
+const steeringRow = (row) =>
+    row.role === "user" && row.invocationId?.startsWith("steer:");
 
 // SSE may replay a whole run after a reload, or only its suffix after a reconnect.
 // Match durable reasoning rows one occurrence at a time, never across turns.
@@ -34,6 +36,10 @@ function projectReplay(rows, steps, durations) {
     let thought = 0;
     const visibleDurations = [];
     const visible = steps.filter((step) => {
+        if (step.steeringKey) {
+            return !rows.some((row) => row.invocationId === `steer:${step.steeringKey}` ||
+                (step.steeringId && Number(row.id) === step.steeringId));
+        }
         if (step.type === "compaction") {
             if (
                 step.status === "done" &&
@@ -166,7 +172,12 @@ export const useAgentConversation = ({
         setCancelling(value);
     }, []);
 
+    const steeringRef = useRef(null);
+    const [steering, setSteering] = useState(false);
     const {
+        appliedSteeringId,
+        appliedSteeringRef,
+        receivedSteeringKeysRef,
         applyEvent,
         beginRunGeneration,
         clearBufferedDeltas,
@@ -209,6 +220,8 @@ export const useAgentConversation = ({
                 runVersionRef.current === null || runChanged;
             if (runChanged) {
                 cancelRequestRef.current += 1;
+                steeringRef.current = null;
+                setSteering(false);
                 beginRunGeneration(nextRunVersion);
             }
             if (nextRunVersion !== null) runVersionRef.current = nextRunVersion;
@@ -235,6 +248,10 @@ export const useAgentConversation = ({
             setReplayVersion(
                 Number(nextRunVersion) > 0 ? nextRunVersion : null,
             );
+            for (const row of detail.messages ?? []) {
+                if (steeringRow(row) && String(row.runVersion) === nextRunVersion)
+                    receivedSteeringKeysRef.current.add(row.invocationId.slice(6));
+            }
             // Only retire the local echo when this exact turn has a durable user row.
             if (
                 snapshot?.status === "running" &&
@@ -242,11 +259,14 @@ export const useAgentConversation = ({
                 detail.messages?.some(
                     (row) =>
                         row.role === "user" &&
+                        !steeringRow(row) &&
                         String(row.runVersion) === nextRunVersion,
                 )
             ) {
                 setLiveSteps((current) =>
-                    current.filter((step) => step.type !== "user"),
+                    // Keep corrections until the run settles. projectReplay suppresses
+                    // echoes already present in the latest durable snapshot.
+                    current.filter((step) => step.type !== "user" || step.steeringKey),
                 );
             }
             if (snapshot?.status === "awaiting_approval") {
@@ -313,6 +333,7 @@ export const useAgentConversation = ({
             clearBufferedDeltas,
             clearLiveState,
             isCurrent,
+            receivedSteeringKeysRef,
             runStartedAtRef,
             runVersionRef,
             thinkingStartedAtRef,
@@ -628,6 +649,8 @@ export const useAgentConversation = ({
             setReplayVersion(null);
             setFailedSubmission(null);
             beginRunGeneration(null, { clearLive: !firstSubmission });
+            steeringRef.current = null;
+            setSteering(false);
             const clientTurnId = crypto.randomUUID();
             let acknowledge;
             const accepted = new Promise((resolve) => {
@@ -803,6 +826,57 @@ export const useAgentConversation = ({
             updateRunning,
         ],
     );
+
+    const steerMessage = useCallback(async (instruction) => {
+        const id = activeIdRef.current;
+        const turn = runVersionRef.current || clientTurnRef.current?.clientTurnId;
+        const last = steeringRef.current;
+        if (!id || !runningRef.current || cancellingRef.current ||
+            (last?.pending && last.id === id && last.turn === turn)) return false;
+        const key = last?.id === id && last.turn === turn && last.instruction === instruction
+            ? last.key : crypto.randomUUID();
+        // The failed request may have been confirmed on the event stream since the error.
+        if (receivedSteeringKeysRef.current.has(key)) {
+            steeringRef.current = null;
+            return true;
+        }
+        const request = { id, turn, instruction, key, pending: true };
+        const current = () => isCurrent(id) && steeringRef.current === request;
+        steeringRef.current = request;
+        setSteering(true);
+        pushStep({ type: "user", content: instruction, steeringKey: key });
+        try {
+            const version = Number(runVersionRef.current || await clientTurnRef.current?.accepted);
+            if (!current()) return false;
+            if (!version || Number(runVersionRef.current) !== version || cancellingRef.current || !runningRef.current)
+                throw new Error(t("blog.agentChat.steerFailed"));
+            request.turn = runVersionRef.current;
+            const ack = await agentConversationService.steer(id, {
+                instruction, runVersion: version, clientTurnId: key,
+            });
+            if (!current()) return false;
+            if (Number(ack?.runVersion) !== version || !(Number(ack?.id) > 0))
+                throw new Error(t("blog.agentChat.steerFailed"));
+            steeringRef.current = null;
+            if (Number(runVersionRef.current) !== version) return false;
+            const applied = appliedSteeringRef.current >= ack.id;
+            setLiveSteps((steps) => steps.map((step) => step.steeringKey === key
+                ? { ...step, steeringId: Number(ack.id), applied } : step));
+            return true;
+        } catch (error) {
+            if (!current()) return false;
+            // A replay or snapshot is authoritative even if the POST response was lost.
+            if (receivedSteeringKeysRef.current.has(key)) {
+                steeringRef.current = null;
+                return true;
+            }
+            setLiveSteps((steps) => steps.filter((step) => step.steeringKey !== key));
+            throw error;
+        } finally {
+            request.pending = false;
+            if (!steeringRef.current || steeringRef.current === request) setSteering(false);
+        }
+    }, [appliedSteeringRef, isCurrent, pushStep, receivedSteeringKeysRef, runVersionRef, t]);
 
     const cancelTurn = useCallback(async () => {
         const id = activeIdRef.current;
@@ -1030,6 +1104,8 @@ export const useAgentConversation = ({
 
     const reset = useCallback(() => {
         beginRunGeneration();
+        steeringRef.current = null;
+        setSteering(false);
         cancelRequestRef.current += 1;
         updateCancelling(false);
         pendingFirstMessageRef.current = null;
@@ -1066,6 +1142,8 @@ export const useAgentConversation = ({
         setCreating(false);
 
         beginRunGeneration(null, { clearLive: !isNewlyCreated });
+        steeringRef.current = null;
+        setSteering(false);
         approvalLockRef.current = false;
         setDecidingApprovalId(null);
         clientTurnRef.current = null;
@@ -1314,23 +1392,29 @@ export const useAgentConversation = ({
     const livePlan = liveSteps.find((step) => step.type === "plan");
     const storedPlan =
         livePlan && replayRows.find((row) => row.kind === "plan");
-    const displayMessages = useMemo(
-        () =>
-            storedPlan
-                ? messages.map((row) =>
-                      row === storedPlan
-                          ? { ...row, content: JSON.stringify(livePlan.items) }
-                          : row,
-                  )
-                : messages,
-        [storedPlan, livePlan, messages],
+    const displayMessages = useMemo(() => {
+        if (!storedPlan && (!running || !replayVersion)) return messages;
+        return messages.map((row) => {
+            if (row === storedPlan) return { ...row, content: JSON.stringify(livePlan.items) };
+            if (running && String(row.runVersion) === replayVersion && steeringRow(row))
+                return { ...row, steeringId: Number(row.id), applied: Number(row.id) <= appliedSteeringId };
+            return row;
+        });
+    }, [storedPlan, livePlan, messages, running, replayVersion, appliedSteeringId]);
+    // On reload SSE can replay obsolete tokens before the corresponding reset.
+    // Never display them below a correction that has already been accepted.
+    const awaitingSteering = running && (
+        replayRows.some((row) => steeringRow(row) && Number(row.id) > appliedSteeringId) ||
+        liveSteps.some((step) => step.steeringId > appliedSteeringId)
     );
     const displaySteps = useMemo(
         () =>
-            storedPlan
-                ? projected.steps.filter((step) => step !== livePlan)
+            storedPlan || awaitingSteering
+                ? projected.steps.filter((step) =>
+                    !(storedPlan && step === livePlan) &&
+                    !(awaitingSteering && ["answer", "answer_delta"].includes(step.type)))
                 : projected.steps,
-        [storedPlan, livePlan, projected.steps],
+        [storedPlan, livePlan, projected.steps, awaitingSteering],
     );
 
     return {
@@ -1366,6 +1450,8 @@ export const useAgentConversation = ({
         openConversation,
         retryOpen: () => setOpenAttempt((value) => value + 1),
         sendMessage,
+        steerMessage,
+        steering,
         cancelTurn,
         decideApproval,
         createConversation,

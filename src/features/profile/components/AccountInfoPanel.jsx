@@ -326,13 +326,13 @@ const AccountInfoPanel = () => {
                         type="button"
                         onClick={() => avatarInputRef.current?.click()}
                         disabled={avatarUploading || saving}
-                        className="group relative h-20 w-20 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-wait"
+                        className="group relative h-20 w-20 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 disabled:cursor-wait"
                         title={t("profile.account.uploadAvatar")}
                         aria-label={t("profile.account.uploadAvatar")}
                     >
-                        <span className="relative block h-full w-full overflow-hidden rounded-full bg-surface-muted text-title font-semibold uppercase text-ink ring-1 ring-border transition-all duration-200 group-hover:ring-border-strong">
+                        <span className="relative block h-full w-full overflow-hidden rounded-full bg-surface-muted text-title font-semibold uppercase text-ink ring-1 ring-border transition-colors duration-150 group-hover:ring-border-strong">
                             {avatarPreview ? (
-                                <span className="block h-full w-full transition-transform duration-200 group-hover:scale-[1.03]">
+                                <span className="block h-full w-full">
                                     {avatarPreview}
                                 </span>
                             ) : (
@@ -351,7 +351,7 @@ const AccountInfoPanel = () => {
                         </span>
                         <span
                             aria-hidden="true"
-                            className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface-elevated bg-surface-elevated text-ink-secondary shadow-subtle ring-1 ring-border/70 transition-all duration-150 group-hover:scale-105 group-hover:bg-ink group-hover:text-canvas group-hover:ring-ink"
+                            className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface-elevated bg-surface-elevated text-ink-secondary shadow-subtle ring-1 ring-border/70 transition-colors duration-150 group-hover:bg-ink group-hover:text-canvas group-hover:ring-ink"
                         >
                             <Camera className="h-3.5 w-3.5" />
                         </span>

@@ -65,7 +65,19 @@ describe("project sidebar", () => {
         fireEvent.click(
             screen.getByLabelText("workspace.projects.newIn另一部"),
         );
+        fireEvent.click(screen.getByRole("menuitem", { name: "workspace.projects.newChat" }));
         expect(props.onNew).toHaveBeenCalledWith(2);
+    });
+    it("does not highlight the project row when a child conversation is active", () => {
+        render(
+            <WorkspaceProjects
+                {...props}
+                projects={{ ...projects, activeId: 1 }}
+                highlightActiveProject={false}
+            />,
+        );
+        const projectRow = screen.getByText("吊脚饭").closest("div");
+        expect(projectRow).not.toHaveClass("bg-brand-soft");
     });
     it.each([
         ["outside", null],
@@ -73,9 +85,18 @@ describe("project sidebar", () => {
     ])("moves once to %s using the original session", async (value, id) => {
         const moving = { id: 42, title: "first", projectId: 1 };
         render(<WorkspaceProjects {...props} moving={moving} />);
-        fireEvent.change(screen.getByLabelText("workspace.projects.target"), {
-            target: { value },
+        const targetSelect = screen.getByRole("combobox", {
+            name: "workspace.projects.target",
         });
+        fireEvent.click(targetSelect);
+        fireEvent.click(
+            screen.getByRole("option", {
+                name:
+                    value === "outside"
+                        ? "workspace.projects.remove"
+                        : "另一部",
+            }),
+        );
         const form = screen
             .getByText("workspace.projects.apply")
             .closest("form");
@@ -92,11 +113,14 @@ describe("project sidebar", () => {
                 moving={{ id: 42, title: "first", projectId: null }}
             />,
         );
-        const select = screen.getByLabelText("workspace.projects.target");
-        fireEvent.change(select, { target: { value: "1" } });
+        const select = screen.getByRole("combobox", {
+            name: "workspace.projects.target",
+        });
+        fireEvent.click(select);
+        fireEvent.click(screen.getByRole("option", { name: "吊脚饭" }));
         fireEvent.click(screen.getByText("workspace.projects.apply"));
         await waitFor(() => expect(error).toHaveBeenCalled());
         expect(props.onClose).not.toHaveBeenCalled();
-        expect(select.value).toBe("1");
+        expect(select).toHaveTextContent("吊脚饭");
     });
 });

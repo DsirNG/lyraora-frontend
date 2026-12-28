@@ -28,6 +28,7 @@ const AdminUserDetailPage = React.lazy(
 const AdminCloudCredentialsPage = React.lazy(() => import("@features/admin/pages/AdminCloudCredentialsPage"));
 const AdminStoragePage = React.lazy(() => import("@features/admin/pages/AdminStoragePage"));
 const AdminDomainsPage = React.lazy(() => import("@features/admin/pages/AdminDomainsPage"));
+const AdminQuickLinksPage = React.lazy(() => import("@features/admin/pages/AdminQuickLinksPage"));
 const AdminServicesPage = React.lazy(
     () => import("@features/admin/pages/AdminServicesPage"),
 );
@@ -170,6 +171,10 @@ export const adminRoute = {
         {
             path: "domains",
             element: <LazyPage variant="table"><AdminDomainsPage /></LazyPage>,
+        },
+        {
+            path: "quick-links",
+            element: <LazyPage variant="table"><AdminQuickLinksPage /></LazyPage>,
         },
         { path: "billing-rules", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="billing-rules" page="billing-rules" /></LazyPage> },
         { path: "payment-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="payment-settings" page="payment-settings" /></LazyPage> },

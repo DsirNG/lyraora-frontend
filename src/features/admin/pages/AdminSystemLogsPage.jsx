@@ -8,7 +8,7 @@ import {
     Search,
     Trash2,
 } from "lucide-react";
-import { twMerge } from "tailwind-merge";
+import { twMerge } from "@shared/ui/utils/cn";
 import { isRequestCancelled } from "@api";
 import { useToast } from "@shared/hooks/useToast";
 import DataTable from "@shared/ui/data-display/DataTable";

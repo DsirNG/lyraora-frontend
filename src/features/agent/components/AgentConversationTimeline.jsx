@@ -61,6 +61,17 @@ const formatFailureReply = (message, t) => {
         : detail;
 };
 
+const SteeringMessage = ({ step, t, MessageComponent }) => (
+    <div>
+        <MessageComponent role="user" content={step.content} createdAt={step.createdAt} />
+        <div className="mt-1 text-right text-micro text-ink-muted" aria-live="polite">
+            {!step.steeringId ? t("blog.agentChat.sending")
+                : step.applied ? t("blog.agentChat.steerApplied")
+                : t("blog.agentChat.steerReceived")}
+        </div>
+    </div>
+);
+
 const AgentConversationTimeline = memo(
     ({
         chatScrollRef,
@@ -134,7 +145,7 @@ const AgentConversationTimeline = memo(
                     </div>
                 )
             ) : (
-                <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
+                <div className="mx-auto flex max-w-3xl flex-col gap-3.5 2xl:max-w-4xl 3xl:max-w-[960px]">
                     {(() => {
                         const presentationIds = new Set();
                         const turnActive = Boolean(
@@ -245,6 +256,8 @@ const AgentConversationTimeline = memo(
                                 );
                             }
                             if (message.role === "user") {
+                                if (message.steeringId)
+                                    return <SteeringMessage key={message.id} step={message} t={t} MessageComponent={MessageComponent} />;
                                 return (
                                     <MessageComponent
                                         key={message.id}
@@ -474,6 +487,8 @@ const AgentConversationTimeline = memo(
                                 />
                             );
                         }
+                        if (step.type === "user" && step.steeringKey)
+                            return <SteeringMessage key={step.steeringKey} step={step} t={t} MessageComponent={MessageComponent} />;
                         if (step.type === "user")
                             return (
                                 <MessageComponent

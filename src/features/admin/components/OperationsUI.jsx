@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { RefreshCw } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
-
-const TAB_SPRING = {
-    type: "spring",
-    stiffness: 520,
-    damping: 38,
-    mass: 0.75,
-};
 
 export function AdminTabs({
     tabs,
     value,
     onChange,
-    layoutId = "admin-tabs",
     className = "",
 }) {
     const reduceMotion = useReducedMotion();
@@ -54,31 +46,21 @@ export function AdminTabs({
                         onClick={() => onChange(tab.value)}
                         className={`relative inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors duration-150 sm:min-h-0 ${
                             active
-                                ? "text-ink"
+                                ? "bg-surface-elevated text-ink shadow-subtle ring-1 ring-border-subtle"
                                 : "text-ink-muted hover:text-ink"
                         }`}
                     >
-                        {active ? (
-                            <motion.span
-                                layoutId={layoutId}
-                                aria-hidden="true"
-                                transition={
-                                    reduceMotion ? { duration: 0 } : TAB_SPRING
-                                }
-                                className="pointer-events-none absolute inset-0 rounded-lg bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
-                            />
-                        ) : null}
                         {Icon ? (
                             <Icon
-                                className="relative z-10 h-3.5 w-3.5 shrink-0"
+                                className="h-3.5 w-3.5 shrink-0"
                                 aria-hidden="true"
                             />
                         ) : null}
-                        <span className="relative z-10 whitespace-nowrap">
+                        <span className="whitespace-nowrap">
                             {tab.label}
                         </span>
                         {tab.badge !== undefined && tab.badge !== null ? (
-                            <span className="relative z-10 rounded-full bg-surface-muted px-1.5 py-0.5 text-micro tabular-nums text-ink-muted">
+                            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-micro tabular-nums text-ink-muted">
                                 {tab.badge}
                             </span>
                         ) : null}

@@ -9,7 +9,6 @@ import RouteSEOLayout from "@app/seo/RouteSEOLayout";
 import { RouteErrorPage } from "@app/update";
 import { adminRoute } from "@app/routing/adminRoute";
 import { ProtectedRoute } from "@features/auth";
-import { NotificationProvider } from "@features/blog";
 import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
@@ -34,10 +33,15 @@ const McpOAuthAuthorizePage = React.lazy(
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
+const LazyNotificationProvider = React.lazy(() =>
+    import("@features/blog").then((module) => ({
+        default: module.NotificationProvider,
+    })),
+);
 // Plan-run notifications (SSE) only matter inside the workspace, not on the landing, login or legal pages.
 const WorkspaceNotifications = import.meta.env.ADMIN_BUILD
     ? ({ children }) => children
-    : NotificationProvider;
+    : LazyNotificationProvider;
 
 export const appRoutes = [
     {
@@ -146,8 +150,16 @@ export const appRoutes = [
                     element: <LegacyContentRedirect view="hot-topics" />,
                 },
                 {
+                    path: "/workspace/ppt-cases",
+                    element: <LegacyContentRedirect view="ppt-cases" />,
+                },
+                {
                     path: "/workspace/sms",
                     element: <LegacyContentRedirect view="sms" />,
+                },
+                {
+                    path: "/workspace/quick-links",
+                    element: <LegacyContentRedirect view="quick-links" />,
                 },
                 {
                     path: "/workspace/agent",
@@ -177,14 +189,19 @@ export const appRoutes = [
         },
     ];
 
-/** 空闲时预取主要页面的代码块，使首次点击跳转无需等待网络。 */
+/** 空闲时按当前区域预取高频路由代码块，避免官网首页抢占带宽加载工作台重包。 */
 export const prefetchCoreRoutes = () => {
-    [
-        () => import("@features/workspace/WorkspaceLayout"),
-        () => import("@features/agent/pages/WorkspaceAgentChat"),
-        () => import("@features/workspace/pages/CreatorCenterPage"),
-        () => import("@features/auth/pages/LoginPage"),
-    ].forEach(load => load().catch(() => {}));
+    const pathname =
+        typeof window !== "undefined" ? window.location.pathname : "/";
+    const isWorkspaceRoute = /^\/(?:app|creator)(?:\/|$)/.test(pathname);
+    const loaders = isWorkspaceRoute
+        ? [
+              () => import("@features/workspace/WorkspaceLayout"),
+              () => import("@features/agent/pages/WorkspaceAgentChat"),
+              () => import("@features/workspace/pages/CreatorCenterPage"),
+          ]
+        : [() => import("@features/auth/pages/LoginPage")];
+    loaders.forEach((load) => load().catch(() => {}));
 };
 
 export const createRouter = () => createBrowserRouter(appRoutes);

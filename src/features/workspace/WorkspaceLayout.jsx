@@ -24,6 +24,7 @@ import {
     useAgentConversation,
     AgentImagesPage,
     HotTopicsPage,
+    PptCasesPage,
     ProjectKnowledgePanel,
 } from "@features/agent";
 import {
@@ -33,6 +34,7 @@ import {
     BlogPublishPage,
 } from "@features/blog";
 import { SmsReceivePage } from "@features/sms";
+import { QuickLinksPage } from "@features/quickLinks";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Drawer from "@shared/ui/overlays/Drawer";
@@ -64,7 +66,9 @@ const WorkspaceLayoutInner = () => {
         "plans",
         "publish",
         "hot-topics",
+        "ppt-cases",
         "sms",
+        "quick-links",
     ].includes(requestedView)
         ? requestedView
         : null;
@@ -74,8 +78,10 @@ const WorkspaceLayoutInner = () => {
         themeMode,
         resolvedTheme,
         accentColor,
+        navLayout,
         handleThemeModeChange,
         handleAccentColorChange,
+        handleNavLayoutChange,
     } = useWorkspaceTheme();
     const initialAgentConfig = getCachedAgentConfig();
     const [chatEnabled, setChatEnabled] = useState(() =>
@@ -295,6 +301,10 @@ const WorkspaceLayoutInner = () => {
         <Suspense fallback={<PageSkeleton variant="cards" />}>
             <HotTopicsPage />
         </Suspense>
+    ) : activeView === "ppt-cases" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <PptCasesPage />
+        </Suspense>
     ) : activeView === "sms" ? (
         <Suspense fallback={<PageSkeleton variant="table" />}>
             <SmsReceivePage
@@ -303,6 +313,10 @@ const WorkspaceLayoutInner = () => {
                     setSettingsOpen(true);
                 }}
             />
+        </Suspense>
+    ) : activeView === "quick-links" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <QuickLinksPage />
         </Suspense>
     ) : activeView === "images" ? (
         <Suspense fallback={<PageSkeleton variant="cards" />}>
@@ -321,8 +335,10 @@ const WorkspaceLayoutInner = () => {
     return (
         <>
             <WorkspaceShell
+                layout={navLayout}
                 sidebar={
                     <WorkspaceSidebar
+                        layout={navLayout}
                         userInfo={userInfo}
                         sessions={agent.sessions}
                         sessionsLoading={agent.sessionsLoading}
@@ -446,6 +462,8 @@ const WorkspaceLayoutInner = () => {
                 onThemeModeChange={handleThemeModeChange}
                 accentColor={accentColor}
                 onAccentColorChange={handleAccentColorChange}
+                navLayout={navLayout}
+                onNavLayoutChange={handleNavLayoutChange}
             />
         </>
     );

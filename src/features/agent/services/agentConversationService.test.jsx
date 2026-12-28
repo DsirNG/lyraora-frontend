@@ -66,3 +66,33 @@ it("sends explicit tool and capability choices alongside ordinary turn content",
         expect.objectContaining({ content: text, requestedTools: ["generate_3d_model"], requestedCapabilities: ["image"] }),
         expect.anything());
 });
+
+it("sends the selected reasoning level to the stream endpoint", () => {
+    localStorage.setItem("agent.reasoningEffort", "high");
+    try {
+        service.sendMessageStream(7, "test", [], vi.fn());
+        expect(postStream.mock.lastCall[1].reasoningEffort).toBe("high");
+    } finally {
+        localStorage.removeItem("agent.reasoningEffort");
+    }
+});
+
+it("checks the actual target model before sending a reasoning preference", async () => {
+    const { setEffortCatalog, saveEffort } = await import("../utils/reasoningEffort");
+    const custom = { model: "custom", reasoningEfforts: ["low", "max"] };
+    setEffortCatalog([custom, { model: "plain", reasoningEfforts: [] }]);
+    try {
+        saveEffort(custom, "max");
+        const send = model => {
+            service.sendMessageStream(7, "test", [], vi.fn(), { model });
+            return postStream.mock.lastCall[1];
+        };
+        expect(send("custom").reasoningEffort).toBe("max");
+        expect(send("plain")).not.toHaveProperty("reasoningEffort");
+        setEffortCatalog([{ ...custom, reasoningEfforts: ["none"] }]);
+        expect(send("custom").reasoningEffort).toBe("none");
+    } finally {
+        localStorage.removeItem("agent.reasoningEffort.custom");
+        setEffortCatalog([]);
+    }
+});

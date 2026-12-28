@@ -1,0 +1,278 @@
+.agent-effort {
+    --effort-label: #6d42d8;
+    --effort-start: #9370f6;
+    --effort-fill: #8056ec;
+    --effort-glow: rgb(128 86 236 / 0.25);
+    --effort-flow-duration: 2s;
+    --effort-flow-fast-duration: 1.45s;
+    --effort-particle-opacity: 0.72;
+    --effort-particle-fast-opacity: 0.45;
+}
+:root[data-theme="dark"] .agent-effort {
+    --effort-label: #c9b5ff;
+    --effort-start: #7047dc;
+    --effort-fill: #9874ff;
+    --effort-glow: rgb(152 116 255 / 0.34);
+}
+
+/* Tier-specific color, luminosity, flow velocity, and particle density */
+.agent-effort[data-effort="none"] {
+    --effort-label: #64748b;
+    --effort-start: #94a3b8;
+    --effort-fill: #64748b;
+    --effort-glow: transparent;
+    --effort-particle-opacity: 0;
+    --effort-particle-fast-opacity: 0;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="none"] {
+    --effort-label: #94a3b8;
+    --effort-start: #475569;
+    --effort-fill: #64748b;
+}
+
+.agent-effort[data-effort="minimal"] {
+    --effort-label: #0284c7;
+    --effort-start: #38bdf8;
+    --effort-fill: #0ea5e9;
+    --effort-glow: rgb(14 165 233 / 0.22);
+    --effort-flow-duration: 3.4s;
+    --effort-flow-fast-duration: 2.5s;
+    --effort-particle-opacity: 0.42;
+    --effort-particle-fast-opacity: 0.16;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="minimal"] {
+    --effort-label: #7dd3fc;
+    --effort-start: #0369a1;
+    --effort-fill: #38bdf8;
+    --effort-glow: rgb(56 189 248 / 0.28);
+}
+
+.agent-effort[data-effort="low"] {
+    --effort-label: #2563eb;
+    --effort-start: #38bdf8;
+    --effort-fill: #3b82f6;
+    --effort-glow: rgb(59 130 246 / 0.26);
+    --effort-flow-duration: 2.6s;
+    --effort-flow-fast-duration: 1.85s;
+    --effort-particle-opacity: 0.56;
+    --effort-particle-fast-opacity: 0.28;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="low"] {
+    --effort-label: #93c5fd;
+    --effort-start: #0284c7;
+    --effort-fill: #60a5fa;
+    --effort-glow: rgb(96 165 250 / 0.32);
+}
+
+.agent-effort[data-effort="medium"] {
+    --effort-label: #6d42d8;
+    --effort-start: #6366f1;
+    --effort-fill: #8056ec;
+    --effort-glow: rgb(128 86 236 / 0.3);
+    --effort-flow-duration: 1.85s;
+    --effort-flow-fast-duration: 1.3s;
+    --effort-particle-opacity: 0.74;
+    --effort-particle-fast-opacity: 0.48;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="medium"] {
+    --effort-label: #c9b5ff;
+    --effort-start: #6366f1;
+    --effort-fill: #9874ff;
+    --effort-glow: rgb(152 116 255 / 0.36);
+}
+
+.agent-effort[data-effort="high"] {
+    --effort-label: #d97706;
+    --effort-start: #f59e0b;
+    --effort-fill: #ea580c;
+    --effort-glow: rgb(245 158 11 / 0.36);
+    --effort-flow-duration: 1.25s;
+    --effort-flow-fast-duration: 0.88s;
+    --effort-particle-opacity: 0.88;
+    --effort-particle-fast-opacity: 0.68;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="high"] {
+    --effort-label: #fcd34d;
+    --effort-start: #f59e0b;
+    --effort-fill: #f97316;
+    --effort-glow: rgb(251 191 36 / 0.42);
+}
+
+.agent-effort[data-effort="xhigh"] {
+    --effort-label: #dc2626;
+    --effort-start: #f97316;
+    --effort-fill: #ef4444;
+    --effort-glow: rgb(239 68 68 / 0.42);
+    --effort-flow-duration: 0.86s;
+    --effort-flow-fast-duration: 0.6s;
+    --effort-particle-opacity: 0.96;
+    --effort-particle-fast-opacity: 0.85;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="xhigh"] {
+    --effort-label: #fca5a5;
+    --effort-start: #fb923c;
+    --effort-fill: #f43f5e;
+    --effort-glow: rgb(244 63 94 / 0.48);
+}
+
+.agent-effort[data-effort="max"] {
+    --effort-label: #be123c;
+    --effort-start: #f59e0b;
+    --effort-fill: #db2777;
+    --effort-glow: rgb(219 39 119 / 0.5);
+    --effort-flow-duration: 0.58s;
+    --effort-flow-fast-duration: 0.4s;
+    --effort-particle-opacity: 1;
+    --effort-particle-fast-opacity: 0.96;
+}
+:root[data-theme="dark"] .agent-effort[data-effort="max"] {
+    --effort-label: #fda4af;
+    --effort-start: #fbbf24;
+    --effort-fill: #ec4899;
+    --effort-glow: rgb(236 72 153 / 0.56);
+}
+
+/* The input and the decorative thumb share the same travel distance. */
+.agent-effort-slider {
+    --thumb: 28px;
+    position: relative;
+    margin-top: 8px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+}
+.agent-effort-track {
+    position: relative;
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 24px;
+    margin-inline: calc(var(--thumb) / 2);
+}
+.agent-effort-rail {
+    position: absolute;
+    inset: 0 -12px;
+    overflow: hidden;
+    border-radius: 12px;
+    background-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+.agent-effort-fill {
+    position: relative;
+    height: 100%;
+    width: var(--progress);
+    overflow: hidden;
+    background: linear-gradient(90deg, var(--effort-start), var(--effort-fill));
+    box-shadow: 0 0 14px -2px var(--effort-glow);
+    transition:
+        width 160ms ease-out,
+        background 240ms ease,
+        box-shadow 240ms ease;
+}
+.agent-effort:not([data-effort="none"]) .agent-effort-fill {
+    min-width: 12px;
+}
+
+.agent-effort-particles {
+    --tile: 72px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: calc(-1 * var(--tile));
+    pointer-events: none;
+    opacity: var(--effort-particle-opacity);
+    background-image:
+        radial-gradient(circle at 12px 6px, rgb(255 255 255 / 0.85) 1.1px, transparent 1.7px),
+        radial-gradient(circle at 31px 17px, rgb(255 255 255 / 0.72) 1px, transparent 1.5px),
+        radial-gradient(circle at 49px 9px, rgb(255 255 255 / 0.92) 1.3px, transparent 2px),
+        radial-gradient(circle at 64px 19px, rgb(255 255 255 / 0.65) 0.9px, transparent 1.4px);
+    background-size: var(--tile) 24px;
+    background-repeat: repeat-x;
+    animation: agent-effort-flow var(--effort-flow-duration) linear infinite;
+    transition: opacity 200ms ease;
+    will-change: transform;
+}
+
+.agent-effort-particles-fast {
+    --tile: 56px;
+    opacity: var(--effort-particle-fast-opacity);
+    background-image:
+        radial-gradient(circle at 9px 15px, rgb(255 255 255 / 0.95) 1.2px, transparent 1.9px),
+        radial-gradient(circle at 26px 5px, rgb(255 255 255 / 0.78) 1px, transparent 1.5px),
+        radial-gradient(circle at 41px 13px, rgb(255 255 255 / 0.95) 1.4px, transparent 2.1px),
+        radial-gradient(circle at 52px 7px, rgb(255 255 255 / 0.7) 0.9px, transparent 1.4px);
+    background-size: var(--tile) 24px;
+    animation-duration: var(--effort-flow-fast-duration);
+}
+
+@keyframes agent-effort-flow {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(calc(-1 * var(--tile)), 0, 0);
+    }
+}
+
+.agent-effort-track i {
+    position: relative;
+    width: 4px;
+    height: 4px;
+    margin-inline: -2px;
+    background: var(--color-ink);
+    border-radius: 50%;
+    opacity: .3;
+}
+.agent-effort-track .passed {
+    background: white;
+    opacity: .75;
+}
+.agent-effort-knob {
+    position: absolute;
+    left: var(--progress);
+    transform: translateX(-50%);
+    background: white;
+    width: var(--thumb);
+    height: var(--thumb);
+    box-shadow:
+        0 1px 5px #0002,
+        0 0 0 1px #00000009,
+        0 0 12px -2px var(--effort-glow);
+    border-radius: 50%;
+    transition: left 160ms ease-out, transform 120ms, box-shadow 240ms ease;
+}
+.agent-effort-slider input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+.agent-effort-slider input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+}
+.agent-effort-slider input::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+}
+.agent-effort-slider:active .agent-effort-knob {
+    transform: translateX(-50%) scale(1.12);
+}
+.agent-effort-slider:has(:focus-visible) .agent-effort-knob {
+    outline: 2px solid var(--effort-label);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .agent-effort-knob, .agent-effort-fill, .agent-effort-particles { transition: none; animation: none; }
+}
+@media (forced-colors: active) {
+    .agent-effort-slider input { opacity: 1; appearance: auto; }
+}

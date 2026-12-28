@@ -3,7 +3,7 @@ import { formatPoints } from "@features/account";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ban, RotateCcw, Search, Users } from "lucide-react";
-import { twMerge } from "tailwind-merge";
+import { twMerge } from "@shared/ui/utils/cn";
 import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import DataTable from "@shared/ui/data-display/DataTable";
 import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";

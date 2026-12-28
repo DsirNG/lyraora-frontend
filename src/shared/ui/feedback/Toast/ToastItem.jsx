@@ -92,7 +92,7 @@ const ToastItem = ({ toast, onRemove }) => {
             className={`
                 group relative flex items-center gap-3 w-fit min-w-0 max-w-full px-4 py-3 rounded-card border
                 shadow-float pointer-events-auto transition-colors duration-150
-                cursor-default scale-fix
+                cursor-default
                 ${defaultStyles[type]}
                 ${isExiting ? "animate-toast-out" : "animate-toast-in"}
                 ${className}

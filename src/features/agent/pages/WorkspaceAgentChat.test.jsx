@@ -109,6 +109,67 @@ const makeFiles = (count) =>
         (_, index) => new File(["x"], `f${index}.txt`, { type: "text/plain" }),
     );
 
+describe("WorkspaceAgentChat steering", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        hookState.current = {
+            ...baseState,
+            conversation: { ...baseState.conversation, status: "running", runVersion: 2 },
+            running: true,
+            messages: [{ id: 21, runVersion: 2, role: "user", content: "Draft an outline" }],
+            steerMessage: vi.fn().mockResolvedValue(true),
+        };
+    });
+
+    it("sends Enter to the running turn and clears the acknowledged draft", async () => {
+        render(<WorkspaceAgentChat />);
+        const editor = screen.getByRole("textbox");
+        fireEvent.change(editor, { target: { value: "  Keep it short  " } });
+        fireEvent.keyDown(editor, { key: "Enter" });
+        expect(hookState.current.steerMessage).toHaveBeenCalledExactlyOnceWith("Keep it short");
+        await waitFor(() => expect(editor).toHaveValue(""));
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        expect(hookState.current.cancelTurn).not.toHaveBeenCalled();
+    });
+
+    it("keeps instructions available for retry when delivery fails", async () => {
+        hookState.current.steerMessage.mockRejectedValueOnce(new Error("offline"));
+        render(<WorkspaceAgentChat />);
+        const editor = screen.getByRole("textbox");
+        fireEvent.change(editor, { target: { value: "Add a conclusion" } });
+        const send = screen.getByRole("button", { name: "Send instructions" });
+        fireEvent.click(send);
+        await waitFor(() => expect(toastMock.error).toHaveBeenCalledOnce());
+        expect(editor).toHaveValue("Add a conclusion");
+        fireEvent.click(send);
+        await waitFor(() => expect(editor).toHaveValue(""));
+        expect(hookState.current.steerMessage).toHaveBeenCalledTimes(2);
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("explains a closed steering window without silently creating a new turn", async () => {
+        hookState.current.steerMessage.mockRejectedValueOnce({ status: 409 });
+        render(<WorkspaceAgentChat />);
+        const editor = screen.getByRole("textbox");
+        fireEvent.change(editor, { target: { value: "Please wait" } });
+        fireEvent.keyDown(editor, { key: "Enter" });
+        await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining("12 updates")));
+        expect(editor).toHaveValue("Please wait");
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("keeps stop available while sending instructions", () => {
+        hookState.current.steering = true;
+        render(<WorkspaceAgentChat />);
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "Revise" } });
+        expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+        expect(hookState.current.cancelTurn).toHaveBeenCalledOnce();
+        expect(hookState.current.steerMessage).not.toHaveBeenCalled();
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+    });
+});
+
 describe("WorkspaceAgentChat message editing", () => {
     const attachment = { name: "dance.m4a", url: "https://cdn.example.com/dance.m4a", contentType: "audio/mp4" };
 

@@ -1,7 +1,10 @@
 import React, { createRef } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AgentComposer from "./AgentComposer";
+
+const astra = { model: "gpt-6.3-astra", reasoningEfforts: ["low", "medium", "high", "xhigh", "max"] };
+const luna = { model: "gpt-6-luna", reasoningEfforts: ["none", ...astra.reasoningEfforts] };
 
 const renderComposer = (overrides = {}) => {
     const onSubmit = vi.fn();
@@ -21,7 +24,6 @@ const renderComposer = (overrides = {}) => {
             onRemoveAttachment={vi.fn()}
             onSubmit={onSubmit}
             onCancel={onCancel}
-            onToggleDeepThinking={vi.fn()}
             t={(key, fallback) => fallback || key}
             {...overrides}
         />,
@@ -153,18 +155,16 @@ describe("AgentComposer 回车发送", () => {
         expect(onCancel).not.toHaveBeenCalled();
     });
 
-    it("renders the deep thinking toggle with pressed state and invokes onToggleDeepThinking", () => {
-        const onToggleDeepThinking = vi.fn();
-        renderComposer({
-            deepThinking: true,
-            onToggleDeepThinking,
-        });
-        const toggle = screen.getByRole("button", {
-            name: "blog.agentChat.deepThinking",
-        });
-        expect(toggle).toHaveAttribute("aria-pressed", "true");
-        fireEvent.click(toggle);
-        expect(onToggleDeepThinking).toHaveBeenCalledTimes(1);
+    it("shows the current model effort and persists a deep thinking selection", () => {
+        renderComposer({ availableModels: [luna] });
+        fireEvent.click(screen.getByText("GPT-6 Luna"));
+        const slider = screen.getByRole("slider");
+        expect(slider).toHaveAttribute("max", "5");
+        expect(slider.value).toBe("2");
+        fireEvent.change(slider, { target: { value: "5" } });
+        expect(slider).toHaveAttribute("aria-valuetext", "blog.agentChat.effort.max");
+        expect(localStorage.getItem("agent.reasoningEffort.gpt-6-luna")).toBe("max");
+        localStorage.removeItem("agent.reasoningEffort.gpt-6-luna");
     });
 
     it("opens the approval mode menu and emits the chosen mode", () => {
@@ -324,7 +324,7 @@ it("keeps controls below the empty draft and submits the original model ID", () 
     const onChangeModel = vi.fn();
     renderComposer({
         input: "",
-        availableModels: [{ model: "gpt-6.3-astra" }, { model: "gpt-6-luna" }],
+        availableModels: [astra, luna],
         onChangeModel,
         onChangeApprovalMode: vi.fn(),
     });
@@ -334,6 +334,120 @@ it("keeps controls below the empty draft and submits the original model ID", () 
     expect(toolbar).toContainElement(screen.getByText("GPT-6.3 Astra"));
     expect(toolbar).toContainElement(screen.getByLabelText("blog.agentChat.send"));
     fireEvent.click(screen.getByText("GPT-6.3 Astra"));
+    fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModelTitle" }));
     fireEvent.click(screen.getByText("GPT-6 Luna"));
     expect(onChangeModel).toHaveBeenCalledWith("gpt-6-luna");
+});
+
+it("inserts only finalized speech at the selection and aborts on unmount", () => {
+    const onInputChange = vi.fn();
+    let speech;
+    vi.stubGlobal("SpeechRecognition", class {
+        constructor() { speech = this; }
+        start = vi.fn();
+        abort = vi.fn();
+        stop = vi.fn();
+    });
+    try {
+        renderComposer({ input: "a-b", onInputChange });
+        screen.getByRole("textbox").setSelectionRange(1, 2);
+        fireEvent.click(screen.getByLabelText("blog.agentChat.voice.start"));
+        expect(speech.start).toHaveBeenCalledOnce();
+        const result = [{ transcript: "voice" }];
+        speech.onresult({ resultIndex: 0, results: [result] });
+        expect(onInputChange).not.toHaveBeenCalled();
+        result.isFinal = true;
+        speech.onresult({ resultIndex: 0, results: [result] });
+        expect(onInputChange).toHaveBeenCalledWith("avoiceb");
+        fireEvent.click(screen.getByLabelText("blog.agentChat.voice.stop"));
+        expect(speech.stop).toHaveBeenCalledOnce();
+        cleanup();
+        expect(speech.abort).toHaveBeenCalledOnce();
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
+
+it("remembers the selected reasoning level in the model menu", () => {
+    renderComposer({ availableModels: [astra] });
+    fireEvent.click(screen.getByText("GPT-6.3 Astra"));
+    expect(screen.queryByText("blog.agentChat.selectModelTitle")).toBeNull();
+    const slider = screen.getByRole("slider");
+    expect(slider.value).toBe("1");
+    fireEvent.change(slider, { target: { value: "3" } });
+    expect(localStorage.getItem("agent.reasoningEffort.gpt-6.3-astra")).toBe("xhigh");
+    localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+});
+
+it("opens the model list on demand and resets only the reasoning preference", () => {
+    const onChangeModel = vi.fn();
+    renderComposer({ availableModels: [astra, { model: "other" }], onChangeModel });
+    const trigger = screen.getByRole("button", { name: "blog.agentChat.selectModel" });
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "0" } });
+    fireEvent.click(screen.getByLabelText("blog.agentChat.effort.reset"));
+    expect(screen.getByRole("slider").value).toBe("1");
+    expect(localStorage.getItem("agent.reasoningEffort.gpt-6.3-astra")).toBe("medium");
+    fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModelTitle" }));
+    fireEvent.keyDown(screen.getByRole("option", { selected: true }), { key: "ArrowDown" });
+    expect(document.activeElement.textContent).toBe("other");
+    fireEvent.keyDown(document.activeElement, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("slider"));
+    expect(onChangeModel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModelTitle" }));
+    fireEvent.click(screen.getByRole("option", { name: "other" }));
+    expect(onChangeModel).toHaveBeenCalledWith("other");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+});
+
+it("switches models without leaking unsupported levels or a previous selection", () => {
+    const plain = { model: "plain", reasoningEfforts: [] };
+    function Example() {
+        const [selectedModel, onChangeModel] = React.useState(astra.model);
+        return <AgentComposer input="" attachments={[]} availableModels={[astra, luna, plain]}
+            selectedModel={selectedModel} onChangeModel={onChangeModel} t={key => key}
+            fileInputRef={createRef()} textareaRef={createRef()} />;
+    }
+    render(<Example />);
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModel" }));
+    const list = () => fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModelTitle" }));
+    open();
+    expect(screen.getByRole("slider").max).toBe("4");
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "0" } });
+    expect(screen.queryByText("1/5")).toBeNull();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "4" } });
+    list();
+    fireEvent.click(screen.getByRole("option", { name: "GPT-6 Luna" }));
+    open();
+    expect(screen.getByRole("slider").value).toBe("2");
+    expect(screen.queryByText("3/6")).toBeNull();
+    list();
+    fireEvent.click(screen.getByRole("option", { name: "plain" }));
+    open();
+    expect(screen.queryByRole("slider")).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "GPT-6.3 Astra" }));
+    open();
+    expect(screen.getByRole("slider").value).toBe("4");
+    localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+});
+
+it("keeps stop independent of steering and permits Enter while running", () => {
+    const { onSubmit, onCancel } = renderComposer({ locked: true, isActive: true, canSteer: true });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    fireEvent.click(screen.getByLabelText("blog.agentChat.steer"));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("blog.agentChat.stop"));
+    expect(onCancel).toHaveBeenCalledOnce();
+});
+
+it("guards both steering entry points during submission without blocking stop", () => {
+    const { onSubmit } = renderComposer({ locked: true, isActive: true, canSteer: true, isSending: true });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(screen.getByLabelText("blog.agentChat.sending")).toBeDisabled();
+    expect(screen.getByLabelText("blog.agentChat.stop")).toBeEnabled();
+    expect(onSubmit).not.toHaveBeenCalled();
 });

@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { CornerDownLeft, Loader2, MessageCircle, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Modal from "@shared/ui/overlays/Modal";
 import { listAgentConversationPage } from "@features/agent";
 
 const PAGE_SIZE = 20;
-
-const SPOTLIGHT_SPRING = {
-    type: "spring",
-    stiffness: 540,
-    damping: 38,
-    mass: 0.65,
-};
 
 const debugConversationSearch = (event, details = {}) => {
     if (!import.meta.env.DEV) return;
@@ -37,7 +29,6 @@ const appendUnique = (current, incoming) => {
 
 const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
     const { t } = useTranslation();
-    const reduceMotion = useReducedMotion();
     const modalInstanceId = useId();
     const [query, setQuery] = useState("");
     const [items, setItems] = useState([]);
@@ -285,7 +276,7 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
             width="max-w-xl"
             height={480}
             bodyScrollable={false}
-            className="bg-surface-elevated/95 backdrop-blur-2xl"
+            className="bg-surface-elevated"
         >
             <div className="flex h-full min-h-0 flex-col">
                 {/* Frameless Spotlight Input Header */}
@@ -373,24 +364,12 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                                                 close();
                                                 onSelect(session.id);
                                             }}
-                                            className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ${
+                                            className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-100 ${
                                                 highlighted
-                                                    ? "text-ink"
-                                                    : "text-ink-secondary hover:text-ink"
+                                                    ? "bg-surface-muted text-ink"
+                                                    : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
                                             }`}
                                         >
-                                            {highlighted ? (
-                                                <motion.span
-                                                    layoutId={`spotlight-active-${modalInstanceId}`}
-                                                    aria-hidden="true"
-                                                    transition={
-                                                        reduceMotion
-                                                            ? { duration: 0 }
-                                                            : SPOTLIGHT_SPRING
-                                                    }
-                                                    className="pointer-events-none absolute inset-0 rounded-xl bg-surface-muted ring-1 ring-border-subtle"
-                                                />
-                                            ) : null}
                                             <span className="relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface text-ink-secondary ring-1 ring-border-subtle">
                                                 <MessageCircle
                                                     className="h-3.5 w-3.5"

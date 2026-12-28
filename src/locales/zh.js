@@ -574,6 +574,126 @@ export default {
         }
     },
     agent: {
+        pptCases: {
+            "title": "PPT 案例与提示词",
+            "subtitle": "挑一个喜欢的风格，复制提示词或一键带入对话，再换成你自己的主题。",
+            "all": "全部",
+            "copy": "复制提示词",
+            "copied": "提示词已复制",
+            "copyFailed": "复制失败，请手动选择文字复制",
+            "use": "用它生成",
+            "view": "查看提示词",
+            "promptLabel": "提示词",
+            "tip": "把主题、页数和数据换成你自己的内容，风格描述可以原样保留。",
+            "credit": "案例封面来自开源模板（MIT / Apache-2.0），版权归原作者；提示词仅描述风格，不包含模板原文。",
+            "empty": "该分类暂无案例",
+            "preview": "{{title}} 封面预览",
+            "categories": {
+                "report": "总结汇报",
+                "product": "产品与科技",
+                "finance": "金融与研究",
+                "brand": "品牌与创意",
+                "culture": "文化与教育"
+            },
+            "items": {
+                "report-annual": {
+                    "title": "年度工作复盘",
+                    "style": "黄黑撞色 · 粗体无衬线",
+                    "desc": "芥末黄底配纯黑粗线，大标题加一条横线，适合部门年终总结。",
+                    "prompt": "帮我做一份 12 页的「2026 客户成功部年度复盘」PPT。风格：芥末黄 #F6D55C 底、纯黑文字与粗横线，标题用粗体无衬线 60px 以上，正文 24px；封面只放标题、一条黑色粗线和部门信息。内页包含：全年目标完成度（大数字）、季度趋势条形图、三个关键项目复盘、问题与改进、明年计划。每页只讲一个结论，标题直接写结论。"
+                },
+                "report-kpi": {
+                    "title": "经营指标简报",
+                    "style": "白底墨字 · 大数字",
+                    "desc": "一页三组核心数字，朱红只标关键偏差，像经营简报。",
+                    "prompt": "做一份 5 页的「季度经营简报」。风格：纸白底 #FAFAF7、墨色文字、橙红 #E4572E 只用于标注关键偏差。每页开头用一句结论作标题，下面放 3 组 60px 以上的大数字（含单位和同比），再配一个小表格说明原因和行动。数据用我提供的数字，不要编造；缺数据的位置写「待补充」。"
+                },
+                "report-strategy": {
+                    "title": "战略规划汇报",
+                    "style": "深青底 · 极简层级",
+                    "desc": "深青色底配细线与短句，适合战略与路线图汇报。",
+                    "prompt": "做一份 10 页的「2027 战略规划」汇报 PPT。风格：深青 #0F2A2E 底、浅米色文字、薄荷绿 #7FD6C2 作唯一强调色，标题用 54px 无衬线短句，右侧放小号说明文字。结构：现状判断、三个战略主题、路线图（三阶段）、资源与里程碑、风险与对策、决策请求。每页留白不少于 30%，不要大段文字。"
+                },
+                "product-agent": {
+                    "title": "AI 产品架构",
+                    "style": "深色科技 · 线框模块",
+                    "desc": "深蓝黑底、青色线框模块，用结构图解释系统如何工作。",
+                    "prompt": "做一份 8 页的「AI Agent 平台」产品介绍。风格：近黑蓝 #0B1220 底、青色 #3DD6D0 线框与箭头、白色文字，等宽字体做小标签、无衬线做标题。必须包含一页用线框模块画出的系统架构（用户意图→控制层→执行层），一页能力对比，一页真实案例。图示用可编辑的形状绘制，不要用整张图片。"
+                },
+                "product-launch": {
+                    "title": "产品发布 · 趋势展望",
+                    "style": "深紫夜景 · 中文大标题",
+                    "desc": "深色背景配半透明卡片和巨大年份数字，适合发布会与趋势报告。",
+                    "prompt": "做一份 10 页的「2026 AI 应用趋势」发布会 PPT，中文。风格：深靛蓝 #12122B 渐变底，封面背景叠放巨大的半透明年份「2026」，标题用 66px 粗体，卡片用半透明描边圆角矩形，强调色用电光紫 #8B7CFF。内页每页一个判断，配一个关键数字或一张简洁示意图，节奏上每三页插入一页深色章节过渡页。"
+                },
+                "product-engineering": {
+                    "title": "技术观点分享",
+                    "style": "深色衬线 · 引文式",
+                    "desc": "近黑底配大衬线标题，用金句和单一观点推进，适合技术分享。",
+                    "prompt": "做一份 12 页的技术分享「复利式工程」。风格：近黑 #151412 底、象牙白 #F2EDE3 文字、标题用大号衬线体 72px，副标题和正文用无衬线。节奏：封面金句、问题、三条原则（每条一页，大字加一行解释）、案例、对比、行动清单。避免项目符号列表，每页不超过 40 个字。"
+                },
+                "finance-ic": {
+                    "title": "投资评审会",
+                    "style": "米白底 · 橙红斜切",
+                    "desc": "斜切色块与审慎配色，信息密度高但层级清楚。",
+                    "prompt": "做一份 12 页的「资产收购投委会终审」PPT。风格：米白 #F3EDE4 底、深海军蓝 #14283C 文字、陶土橙 #D9663F 作斜切色块和关键数字强调，字体用无衬线，数字用等宽。结构：交易概览（含估值和决策建议）、投资逻辑、财务预测表、风险矩阵、尽调结论、条款与下一步。每页标题是结论句，表格和数字必须标注来源与口径。"
+                },
+                "finance-research": {
+                    "title": "研究报告 · 证据优先",
+                    "style": "纸白 · 细线与数据",
+                    "desc": "细线框、衬线标题和大数字，像一份可信的研究报告。",
+                    "prompt": "做一份 10 页的「长期收益的证据」研究汇报。风格：纸白底、深蓝灰文字 #1D2B3A、标题用衬线体 44px，章节顶部一条细线，关键数字用 60px 蓝色 #2F5D9B。每页包含「结论—证据—局限」三层信息，图表直接标注数值与单位，不使用装饰性图片。最后一页写方法与数据来源。"
+                },
+                "brand-fashion": {
+                    "title": "品牌 Lookbook",
+                    "style": "黑底霓虹 · 杂志大字",
+                    "desc": "纯黑底、霓虹粉超大字，适合潮流与时尚品牌提案。",
+                    "prompt": "做一份 10 页的「After Hours」秋冬系列品牌提案。风格：纯黑底，霓虹粉 #FF4FA3 超大标题（120px 以上，可裁切出血），白色小号英文标签，参考时尚杂志封面。图片用满版模特与细节特写，文字放在负空间。结构：封面、概念、三组系列、材质与工艺、陈列与渠道、发布节奏。"
+                },
+                "brand-magazine": {
+                    "title": "餐饮 · 生活方式杂志",
+                    "style": "奶油纸 · 氧化红衬线",
+                    "desc": "奶油底配氧化红衬线和期号，像一本独立杂志。",
+                    "prompt": "做一份 8 页的「长桌 No.05」餐厅品牌介绍。风格：奶油纸 #F6EBD9 底、氧化红 #A8352A 衬线标题、深棕 #3B2A20 正文，右上角放斜体期号，用细线和小标签做排版。内容：主厨理念、四道代表菜（每道一页大图加两行说明）、空间、预订信息。用自然侧光的美食摄影。"
+                },
+                "brand-minimal": {
+                    "title": "极简品牌介绍",
+                    "style": "雾白 · 单一线条",
+                    "desc": "大量留白，只用细线圆形和极小标签，克制而高级。",
+                    "prompt": "做一份 8 页的极简品牌介绍「Cartesian」。风格：雾白 #ECE8E1 底、炭黑文字、只用一个细线几何图形（圆或网格）做母题，标题用 44px 细体无衬线，页面留白不少于 50%。每页只放一句话和一个小标签，不使用图标、阴影和渐变。"
+                },
+                "brand-programme": {
+                    "title": "活动 · 项目手册",
+                    "style": "柠黄色块 · 编辑排版",
+                    "desc": "柠黄大色块与衬线标题，适合活动、展览和项目计划。",
+                    "prompt": "做一份 9 页的「Aurora 年度活动计划」。风格：柠黄 #F0EA5A 大色块占画面三分之一，其余留白底 #FBFAF2，标题衬线体 64px，日期用大号数字，信息用三栏小字排版。内容：活动概览、日程、嘉宾、场地、预算、宣传节奏。"
+                },
+                "culture-architecture": {
+                    "title": "建筑方案图录",
+                    "style": "灰阶 · 细线索引",
+                    "desc": "灰阶底、细线与编号，用图录排版呈现空间设计方案。",
+                    "prompt": "做一份 12 页的「仿古图书馆空间设计提案」。风格：暖灰 #E9E6DF 底、深炭 #2B2B2B 文字、朱砂 #B5472F 只作索引编号，标题用衬线体，正文小字加细线索引，参考建筑图录。每页要么满版实景图加注释，要么平面图或剖面图加说明，不要只放方框和文字。包含：概念、总平面、动线、光环境、材质、分区剖面。"
+                },
+                "culture-museum": {
+                    "title": "文化场馆介绍",
+                    "style": "夜景通幅 · 衬线标题",
+                    "desc": "整幅建筑摄影做封面，标题与注记退到画面边缘。",
+                    "prompt": "做一份 10 页的「卢浮宫阿布扎比」文化场馆介绍。风格：封面用整幅暮色建筑摄影，标题用衬线体 54px 放在左侧负空间，其余页采用深海军蓝 #0E1C2F 底与金色 #C8A862 细线。内容：场馆概览、建筑理念、馆藏亮点、参观动线、教育项目、开放信息。每页一张大图，文字不超过 60 字。"
+                },
+                "culture-craft": {
+                    "title": "工坊 · 教育活动",
+                    "style": "奶油底 · 陶土色块",
+                    "desc": "米色底配陶土色圆形，温暖手作感，适合工坊和课程介绍。",
+                    "prompt": "做一份 8 页的「手作季」社区陶艺工作坊介绍。风格：奶油 #F4E9DA 底、陶土橙 #C86B3C 圆形与色块、深棕文字 #3A2A22，标题衬线体 48px，数字用大号加粗，右侧放作品照片。内容：课程理念、四次课安排、参与人数与成果数据、导师、报名方式。"
+                },
+                "culture-public": {
+                    "title": "公益 · 公共项目",
+                    "style": "橙色满版 · 粗黑标题",
+                    "desc": "高饱和橙色底配粗黑字，信息直接有力，适合公益与社区项目。",
+                    "prompt": "做一份 10 页的「让公共想法落地」社区项目提案。风格：高饱和橙 #E8591E 底、黑色粗体标题 80px、白色小字说明，结构用大编号 01 02 03，图片用黑白纪实照片。内容：问题、方案、三个试点、居民参与方式、预算、影响指标。"
+                }
+            }
+        },
         hotTopics: {
             "boardPrompt": "@今日爆款选题 请结合以下插件快照和其他平台，给我一个今日选题。方向：",
             "boardInvalid": "榜单快照已过期或格式无效，请重新预览。",
@@ -1540,12 +1660,12 @@ export default {
             sharedView: "分享的对话",
         },
         agentChat: {
-            title: "Dindor 智能体",
+            title: "Lyraora 智能体",
             back: "返回工作台",
-            headline: "我是你的 Dindor 智能体，想做点什么？",
+            headline: "我是你的 Lyraora 智能体，想做点什么？",
             description:
                 "我可以帮你写博客、查资料或处理其他任务。试试：「帮我写一篇关于 X 的博客」。",
-            inputPlaceholder: "告诉 Dindor 你想做什么…",
+            inputPlaceholder: "告诉 Lyraora 你想做什么…",
             addAttachment: "添加附件",
             uploadImagesFiles: "添加图片和文件",
             uploadFromDevice: "从电脑上传",
@@ -1561,11 +1681,22 @@ export default {
             cancelAttachmentUpload: "取消上传",
             retryAttachmentUpload: "重试上传",
             analyzeAttachments: "请分析我上传的附件。",
-            inputLockedPlaceholder: "Dindor 执行中，请稍候",
+            steerPlaceholder: "补充或调整当前任务…",
+            steer: "发送补充要求",
+            steerReceived: "已收到，等待调整",
+            steerApplied: "已纳入当前任务",
+            steerTextOnly: "执行中仅支持文字补充，请先移除附件",
+            steerTooLong: "补充要求不能超过 2000 个字符",
+            steerUnavailable: "本轮已结束、进入审批流程或已收到 12 条补充要求。草稿已保留。",
+            steerFailed: "未能确认收到补充要求，请检查本轮状态后重试",
+            inputLockedPlaceholder: "Lyraora 执行中，请稍候",
             send: "发送",
+            sending: "发送中…",
             stop: "停止",
             stopping: "正在停止，请稍候…",
             selectModel: "选择模型",
+            effort: {"none":"关闭","minimal":"极轻","max":"最高","reset":"恢复默认思考程度","back":"返回思考程度","title":"思考程度","low":"轻度","medium":"标准","high":"高","xhigh":"极高"},
+            voice: {"start":"语音输入","stop":"完成并转写","cancel":"取消录音","transcribing":"正在识别…","denied":"请允许浏览器使用麦克风","empty":"未识别到语音，请重试","failed":"语音识别不可用，请检查网络或服务配置","unsupported":"此浏览器不支持语音输入"},
             selectModelTitle: "AI 对话模型",
             defaultModel: "默认",
             stopFailed: "停止请求失败，请重试。",
@@ -2188,7 +2319,7 @@ export default {
         },
         appUpdate: {
             title: "系统已更新",
-            description: "当前版本已失效，请刷新页面后继续使用。",
+            description: "发现新版本，切换页面时将自动更新，也可点击立即刷新。",
             refresh: "立即刷新",
         },
         domainRedirect: {
@@ -2412,7 +2543,9 @@ export default {
             plans: "计划",
             images: "图片",
             hotTopics: "爆款选题",
+            pptCases: "PPT 案例",
             smsReceive: "短信接码",
+            quickLinks: "便捷网站",
             plugins: "插件",
             chat: "对话",
             currentChat: "当前对话",
@@ -2603,6 +2736,7 @@ export default {
             workspaceNav: "工作区",
             collapseSidebar: "收起侧栏",
             expandSidebar: "展开侧栏",
+            resizeSidebar: "调整侧栏宽度",
             nav: {
                 chat: "对话",
                 writing: "创作",
@@ -2868,7 +3002,7 @@ export default {
     profile: {
         taskEmail: {
             title: "任务邮件通知",
-            hint: "授权的 MCP 客户端在任务结束时调用通知工具。每封任务邮件按即时邮件规则扣除积分。",
+            hint: "授权的 MCP 客户端在任务结束时调用通知工具，任务通知邮件免费发送，不扣除积分。",
             completed: "任务完成时通知我",
             failed: "任务失败时通知我",
             recipient: "收件邮箱",
@@ -3187,6 +3321,12 @@ export default {
                 amber: "暖琥珀",
                 rose: "绯红",
             },
+            layoutTitle: "导航布局",
+            layoutDescription: "选择工作台的桌面端排版方式，可随时在顶部导航与左右侧栏间切换。",
+            layouts: {
+                top: "顶部导航",
+                sidebar: "左右布局",
+            },
         },
         blogManage: {
             updatedAt: "更新时间",
@@ -3389,7 +3529,7 @@ export default {
                     },
                     mail_notify: {
                         title: "发送任务通知邮件",
-                        description: "允许 Agent 按通知设置将任务完成或失败摘要发送到已验证的邮箱。每封邮件按即时邮件规则扣除积分。",
+                        description: "允许 Agent 按通知设置将任务完成或失败摘要发送到已验证的邮箱，任务通知邮件免费，不扣除积分。",
                     },
                     blog_read: {
                         title: "读取博客文章与草稿",
@@ -6091,6 +6231,9 @@ export default {
             apiStyleResponses: "Responses 接口 /responses",
             apiStyleDashscopeAsr:
                 "DashScope 录音转写 /services/audio/asr/transcription",
+            effortLevels: "思考档位",
+            effortAuto: "按模型和接口自动匹配",
+            effortHint: "未识别的模型默认不发送思考参数。手动配置时，勾选主备供应商都支持的档位，全部留空可关闭参数。",
             selectableModelsTitle: "AI 对话可选模型",
             selectableModelsHint: "配置用户在对话页可切换的模型，并为每个模型分别指定第一供应商与第二供应商（兜底）。",
             addSelectableModel: "添加模型",
@@ -6552,7 +6695,7 @@ export default {
             beeCancel: "取到号码 30 秒后才可以取消订单。",
             beeOneShot: "特惠通道为一单一码，收到首条验证码即完成，不支持换号、重发或续租。",
             heroWindow: "普通订单有效时长 20 分钟（部分号段支持下单时选择 1 天/3 天等长时长）；有效期内收到首码后可免费点击「继续收码」接收下一条同服务短信。",
-            heroReplaceCancel: "取号满 2 分钟后可申请换号；未收到验证码前可随时取消，取消或超时未收码后积分自动退回账户。",
+            heroReplaceCancel: "取号满 2 分钟后可申请换号或取消（未收到验证码时），取消或超时未收码后积分自动退回账户。",
             heroExtend: "超出有效期后如需再次使用同一号码，可通过「复用号码」或「续租」按实时报价续期。",
             networkTip: "如果无法收到短信，请尝试切换到号码所在国家的网络环境。",
             refundTip: "请求超时或取消后，未收码的积分将自动退回到您的账户。",
@@ -6611,5 +6754,64 @@ export default {
         failed: "连接失败：{{message}}",
         heroNote: "支持换号、语音、复用号码与小时续租；本站收到首码即结束。",
         beeNote: "一单一码，出码即完成；不支持换号、重发与小时续租。",
+    },
+    quickLinks: {
+        title: "便捷网站",
+        description: "管理员维护的公共常用网站入口，点击即可在新标签页打开。",
+        refresh: "刷新",
+        retry: "重试",
+        searchPlaceholder: "搜索名称、网址或分类",
+        categoryFilter: "分类筛选",
+        allCategories: "全部",
+        uncategorized: "其他",
+        empty: "暂无便捷网站入口",
+        noMatch: "没有匹配的网站",
+        loadFailed: "便捷网站加载失败，请稍后重试",
+        admin: {
+            title: "便捷网站",
+            description: "统一维护工作台公共便捷网站入口，启用后的站点会对所有用户展示。",
+            add: "新增网站",
+            edit: "编辑网站",
+            delete: "删除网站",
+            deleteConfirm: "确认删除「{{title}}」吗？删除后将从公共入口移除。",
+            open: "打开网站",
+            hide: "隐藏",
+            show: "启用",
+            empty: "暂无便捷网站，点击右上角新增",
+            created: "网站已添加",
+            updated: "网站已更新",
+            deleted: "网站已删除",
+            hiddenSuccess: "网站已隐藏",
+            shownSuccess: "网站已启用",
+            saveFailed: "保存失败，请检查输入后重试",
+            deleteFailed: "删除失败，请稍后重试",
+            invalidOrder: "排序值必须是 -99999 到 99999 之间的整数",
+            statusEnabled: "已启用",
+            statusHidden: "已隐藏",
+            columns: {
+                site: "网站",
+                category: "分类",
+                description: "说明",
+                sortOrder: "排序",
+                status: "状态",
+                actions: "操作",
+            },
+            fields: {
+                title: "网站名称",
+                url: "网站地址",
+                category: "分类",
+                description: "简短说明",
+                iconUrl: "自定义图标地址",
+                iconHint: "可选，仅支持 HTTPS；留空自动获取站点图标",
+                sortOrder: "排序权重",
+                sortHint: "数值越小越靠前",
+                enabled: "启用并公开展示",
+            },
+            placeholders: {
+                title: "例如：Keenable",
+                category: "例如：AI 工具 / 云服务",
+                description: "可选，简短介绍该网站用途",
+            },
+        },
     },
 };

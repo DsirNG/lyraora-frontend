@@ -66,14 +66,14 @@ const WorkspaceAgentLibraryView = ({
                             key={key}
                             type="button"
                             onClick={() => onChoosePrompt(prompt)}
-                            className="group flex min-h-32 flex-col items-start justify-between rounded-card border border-border bg-surface-elevated p-5 text-left shadow-subtle transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-hover/50 active:scale-[0.99]"
+                            className="group flex min-h-32 flex-col items-start justify-between rounded-card border border-border bg-surface-elevated p-5 text-left shadow-subtle transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover/50"
                         >
                             <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-muted text-ink-secondary transition-colors group-hover:bg-brand group-hover:text-brand-contrast">
                                 <Icon className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="mt-4 flex w-full items-center justify-between gap-2 text-body font-semibold text-ink">
                                 <span>{title}</span>
-                                <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-faint transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
+                                <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-faint transition-colors duration-150 group-hover:text-ink" />
                             </span>
                         </button>
                     ))}

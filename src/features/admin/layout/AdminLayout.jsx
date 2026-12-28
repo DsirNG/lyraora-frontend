@@ -1,10 +1,10 @@
 import { useState, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
 import {
     Activity,
     ArrowLeft,
+    Bookmark,
     CircleDollarSign,
     KeyRound,
     LayoutDashboard,
@@ -57,6 +57,7 @@ const groups = [
             ["cloud-credentials", "cloudCredentials.title", KeyRound],
             ["mail", "admin.ops.mail", Mail],
             ["domains", "domains.title", Globe],
+            ["quick-links", "quickLinks.admin.title", Bookmark],
             ["agent-web-search", "webResearchAdmin.title", Globe],
             ["model-providers", "admin.providers.title", Server],
             ["model-pricing", "admin.pricing.title", CircleDollarSign],
@@ -100,6 +101,7 @@ const ADMIN_ROUTE_PREFETCHERS = {
         import("@features/admin/pages/AdminCloudCredentialsPage"),
     mail: () => import("@features/admin/pages/AdminMailPage"),
     domains: () => import("@features/admin/pages/AdminDomainsPage"),
+    "quick-links": () => import("@features/admin/pages/AdminQuickLinksPage"),
     "agent-web-search": () =>
         import("@features/admin/pages/AdminAgentWebSearchPage"),
     "model-providers": () =>
@@ -134,15 +136,9 @@ const prefetchAdminRoute = (to) => {
     });
 };
 
-const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
-    const [hoveredTo, setHoveredTo] = useState(null);
-    const reduceMotion = useReducedMotion();
-
+const AdminNavGroups = ({ t, onNavigate }) => {
     return (
-        <div
-            onMouseLeave={() => setHoveredTo(null)}
-            className="flex flex-col gap-5"
-        >
+        <div className="flex flex-col gap-5">
             {groups.map((group) => (
                 <div key={group.key}>
                     <div className="px-2.5 pb-1.5 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">
@@ -154,54 +150,27 @@ const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
                                 key={to}
                                 to={to}
                                 onClick={onNavigate}
-                                onMouseEnter={() => {
-                                    setHoveredTo(to);
-                                    prefetchAdminRoute(to);
-                                }}
+                                onMouseEnter={() => prefetchAdminRoute(to)}
                                 onFocus={() => prefetchAdminRoute(to)}
                                 className={({ isActive }) =>
-                                    `group relative flex min-h-[44px] h-11 min-w-0 items-center gap-2.5 rounded-xl px-2.5 text-body transition-all duration-150 active:scale-[0.985] md:h-9 md:min-h-0 ${
+                                    `group relative flex min-h-[44px] h-11 min-w-0 items-center gap-2.5 rounded-xl border border-transparent px-2.5 text-body font-medium transition-colors duration-150 md:h-9 md:min-h-0 ${
                                         isActive
-                                            ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
-                                            : "border border-transparent text-ink-secondary hover:text-ink"
+                                            ? "bg-surface-muted text-ink"
+                                            : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
                                     }`
                                 }
                             >
                                 {({ isActive }) => (
                                     <>
-                                        {hoveredTo === to && !isActive ? (
-                                            <motion.span
-                                                layoutId={`admin-nav-hover-${layoutPrefix}`}
-                                                aria-hidden="true"
-                                                transition={
-                                                    reduceMotion
-                                                        ? { duration: 0 }
-                                                        : FLUID_SPRING
-                                                }
-                                                className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
-                                            />
-                                        ) : null}
-                                        {isActive ? (
-                                            <motion.span
-                                                layoutId={`admin-nav-active-${layoutPrefix}`}
-                                                aria-hidden="true"
-                                                transition={
-                                                    reduceMotion
-                                                        ? { duration: 0 }
-                                                        : FLUID_SPRING
-                                                }
-                                                className="pointer-events-none absolute left-1 top-1/2 z-10 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-brand"
-                                            />
-                                        ) : null}
                                         <Icon
-                                            className={`relative z-10 h-4 w-4 shrink-0 transition-all duration-150 ${
+                                            className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
                                                 isActive
                                                     ? "text-ink"
-                                                    : "text-ink-muted group-hover:scale-105 group-hover:text-ink"
+                                                    : "text-ink-muted group-hover:text-ink"
                                             }`}
                                             aria-hidden="true"
                                         />
-                                        <span className="relative z-10 truncate">
+                                        <span className="truncate">
                                             {t(label)}
                                         </span>
                                     </>
@@ -233,7 +202,7 @@ export default function AdminLayout() {
     return (
         <div className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-canvas md:flex-row">
             {/* Mobile top header */}
-            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas/95 px-3 pt-safe backdrop-blur-md md:hidden">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas px-3 pt-safe md:hidden">
                 <div className="flex h-12 min-w-0 flex-1 items-center gap-2">
                     <Button
                         variant="ghost"
@@ -308,7 +277,7 @@ export default function AdminLayout() {
                 <div className="shrink-0 border-t border-border-subtle pt-2.5">
                     <Link
                         to="/app"
-                        className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-caption font-medium text-ink-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-[0.985]"
+                        className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
                     >
                         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                         {t("admin.ops.backWorkspace")}

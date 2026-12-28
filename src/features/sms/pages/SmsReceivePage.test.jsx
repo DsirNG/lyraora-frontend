@@ -713,4 +713,65 @@ describe("SmsReceivePage", () => {
         // Newly purchased HeroSMS order shows 2-minute replace cooldown disabled button
         expect(await screen.findByRole("button", { name: /smsReceive\.replaceIn/ })).toBeDisabled();
     });
+
+    it("prefers retail/stable tier price over scarce min tier, matches exact markup points, and steps up on 404 NO_NUMBERS", async () => {
+        httpGetMock.mockImplementation(async (url) => {
+            if (url === "/api/sms/config") {
+                return { enabled: true, pointsPerUsd: 70, markupPercent: 3 };
+            }
+            if (url === "/api/sms/offers") {
+                return {
+                    data: {
+                        tg: {
+                            137: {
+                                prices: { default: 0.26, retail: 0.35, min: 0.26 },
+                                counts: { total: 3109 },
+                                map: { "0.2600": 2, "0.3500": 3107, "0.5000": 500 },
+                            },
+                        },
+                    },
+                };
+            }
+            return [];
+        });
+        httpPostMock
+            .mockRejectedValueOnce({
+                response: {
+                    status: 404,
+                    data: { code: 404, message: "暂无可用号码", data: null },
+                },
+            })
+            .mockResolvedValueOnce({
+                data: [{ id: "act-mw-1", service: "tg", country: 137, phone: "265999000111", status: 4, costMilli: 36050 }],
+            });
+
+        render(<SmsReceivePage />);
+        await chooseService(/Telegram/);
+
+        // 0.35 * 70 * 1.03 = 25.235 (exact, skips scarce 0.26 tier with only 2 numbers)
+        expect(await screen.findByText('smsReceive.pointsAmount:{"points":"25.235"}')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: /#137/ }));
+        fireEvent.click(screen.getByRole("button", { name: /smsReceive\.getNumber/ }));
+
+        // 404 NO_NUMBERS steps up to next available price tier (0.50 -> 36.05 points) and refreshes offers
+        await waitFor(() => {
+            expect(toastMock.error).toHaveBeenCalledWith(
+                'smsReceive.priceIncreasedWithMin:{"points":"36.05"}',
+            );
+        });
+        await waitFor(() => {
+            expect(httpGetMock.mock.calls.filter(([url]) => url === "/api/sms/offers")).toHaveLength(2);
+        });
+        expect((await screen.findAllByText(/36\.05/)).length).toBeGreaterThan(0);
+
+        fireEvent.click(screen.getByRole("button", { name: /smsReceive\.getNumber/ }));
+        await waitFor(() => {
+            expect(httpPostMock).toHaveBeenLastCalledWith(
+                "/api/sms/activations",
+                expect.objectContaining({ provider: "herosms", service: "tg", country: 137, maxPrice: 0.5 }),
+                { _silent: true },
+            );
+        });
+    });
 });

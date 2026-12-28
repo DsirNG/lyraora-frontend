@@ -149,8 +149,8 @@ function DocumentTreeNodes({
                 style={{ paddingLeft: `${depth * 12 + 22}px` }}
                 className={`flex min-h-8 w-full items-center gap-1.5 rounded-lg pr-2 text-left text-caption transition-colors ${
                     active
-                        ? "bg-surface-muted font-semibold text-ink"
-                        : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
+                        ? "bg-surface-muted font-medium text-ink"
+                        : "font-medium text-ink-secondary hover:bg-surface-hover hover:text-ink"
                 }`}
             >
                 <FileText size={13} className="shrink-0 text-ink-muted" />

@@ -10,6 +10,7 @@ const WorkspaceAgentWelcome = ({
     uploadingAttachments,
     canSend,
     isActive,
+    isSending,
     isCancelling,
     fileInputRef,
     textareaRef,
@@ -54,6 +55,7 @@ const WorkspaceAgentWelcome = ({
                     uploadingAttachments={uploadingAttachments}
                     canSend={canSend}
                     isActive={isActive}
+                    isSending={isSending}
                     isCancelling={isCancelling}
                     fileInputRef={fileInputRef}
                     textareaRef={textareaRef}

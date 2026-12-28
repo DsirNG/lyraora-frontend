@@ -104,14 +104,26 @@ function PresentationBody({ data, busy, error, mutate, reload, page, setPage, ed
             {data.deck.slides.map((item, index) => {
                 const thumbnail = data.status === "completed" && safePresentationUrl(data.files?.previews?.[index]?.url);
                 return <button type="button" key={index} disabled={editing} onClick={() => setPage(index)} aria-current={page === index ? "page" : undefined} aria-label={t("presentation.page", { page: index + 1 })} className={`${styles.thumbnail} ${page === index ? "border-ink bg-canvas" : "border-transparent hover:bg-surface-muted"}`}>
-                    <PresentationPreview src={thumbnail || undefined} alt="" compact className="aspect-video w-full" />
+                    {item.layout === "canvas" ? (
+                        <PresentationCanvas slide={item} palette={data.deck.palette} assets={data.assets} compact className="aspect-video w-full" />
+                    ) : (
+                        <PresentationPreview src={thumbnail || undefined} alt="" compact className="aspect-video w-full" />
+                    )}
                     <span className="mt-1 flex gap-2 text-micro"><span className="text-ink-muted">{index + 1}</span><span className="truncate">{item.title}</span></span>
                 </button>;
             })}
         </nav> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!editing ? <div className={`${styles.stage} bg-surface-muted`}>
-            {slide.layout === "canvas" && data.status === "completed" ? <PresentationCanvas key={`${data.version}-${page}`} slide={slide} palette={data.deck.palette} assets={data.assets} /> : <PresentationPreview src={preview || undefined} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} />}
+            {slide.layout === "canvas" ? (
+                <PresentationCanvas key={`${data.version}-${page}`} slide={slide} palette={data.deck.palette} assets={data.assets} />
+            ) : (
+                <PresentationPreview
+                    src={preview || undefined}
+                    alt={t("presentation.preview", { page: page + 1 })}
+                    className={styles.slide}
+                />
+            )}
         </div> : slide.layout === "canvas" ? <PresentationCanvasEditor key={`${data.version}-${page}`} slide={slide} palette={data.deck.palette} assets={data.assets} busy={busy} onCancel={()=>setEditing(false)} onSave={async revised=>{if(await mutate("revise",{expectedVersion:data.currentVersion,slideIndex:page,slide:revised}))setEditing(false);}}/> : <div className="min-h-0 flex-1 overflow-y-auto p-4"><SlideEditor key={`${data.version}-${page}`} slide={slide} busy={busy} onCancel={() => setEditing(false)} onSave={async revised => {
             if (await mutate("revise", { expectedVersion: data.currentVersion, slideIndex: page, slide: revised })) setEditing(false);
         }} /></div>}

@@ -10,16 +10,19 @@ describe("PlanCard", () => {
         { title: "整理全剧正文供审阅", status: "PENDING" },
     ];
 
-    it("renders IN_PROGRESS as active only while the turn is running", () => {
+    it("renders static non-collapsible plan with progress counter and active IN_PROGRESS label", () => {
         render(<PlanCard items={sampleItems} active />);
-        expect(screen.getByText(/进行中|In progress/)).toBeInTheDocument();
-        expect(screen.queryByText(/已暂停|Paused/)).toBeNull();
+        expect(screen.getByText("1/3")).toBeInTheDocument();
+        expect(screen.getByText(/^(?:进行中|In progress)$/)).toBeInTheDocument();
+        expect(screen.queryByRole("button")).toBeNull();
+        expect(screen.queryByText(/^(?:已暂停|Paused)$/)).toBeNull();
     });
 
     it("renders lingering IN_PROGRESS as paused when the turn has stopped, and supports explicit PAUSED items with notes", () => {
         const { rerender } = render(<PlanCard items={sampleItems} active={false} />);
         expect(screen.getByText(/^(?:已暂停|Paused)$/)).toBeInTheDocument();
         expect(screen.queryByText(/^(?:进行中|In progress)$/)).toBeNull();
+        expect(screen.getByText("整理全剧正文供审阅")).toBeInTheDocument();
 
         rerender(
             <PlanCard

@@ -202,3 +202,22 @@ it("edits canvas text without discarding its image, SVG, geometry or color", asy
     const edited=agentPresentationService.action.mock.calls[0][2].slide.elements;
     expect(edited).toEqual([elements[0],{...elements[1],text:"A more useful statement"},elements[2]]);
 });
+
+it("renders canvas slides and thumbnails directly from JSON without requiring PNG previews", async () => {
+    const data = structuredClone(base);
+    data.status = "rendering";
+    data.files = undefined;
+    data.deck.slides = [{
+        ...data.deck.slides[0],
+        layout: "canvas",
+        elements: [
+            { type: "shape", shape: "rect", x: 0, y: 0, width: 1280, height: 120, fill: "#172E44" },
+            { type: "text", text: "JSON live title", x: 60, y: 40, width: 800, height: 60, fontSize: 44, color: "#FFFFFF" },
+        ],
+    }];
+    agentPresentationService.get.mockResolvedValue(data);
+    open();
+    const matches = await screen.findAllByText("JSON live title");
+    expect(matches.length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+});

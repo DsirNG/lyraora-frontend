@@ -4,7 +4,9 @@ import { useReducedMotion } from "framer-motion";
 
 const THEME_STORAGE_KEY = "dinqor.workspace.theme";
 const ACCENT_STORAGE_KEY = "dinqor.workspace.accent";
+const LAYOUT_STORAGE_KEY = "dinqor.workspace.navLayout";
 const VALID_ACCENTS = ["mono", "blue", "emerald", "violet", "amber", "rose"];
+const VALID_LAYOUTS = ["top", "sidebar"];
 
 const readThemePreference = () => {
     try {
@@ -24,6 +26,15 @@ const readAccentPreference = () => {
     }
 };
 
+const readLayoutPreference = () => {
+    try {
+        const stored = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+        return VALID_LAYOUTS.includes(stored) ? stored : "sidebar";
+    } catch {
+        return "sidebar";
+    }
+};
+
 /**
  * Shared light/dark + accent color state for both the main chat workspace and Creator Center,
  * keeping `data-theme`, `data-accent`, localStorage, and circular reveal transitions in sync.
@@ -34,6 +45,7 @@ export const useWorkspaceTheme = () => {
         Boolean(reduceMotion) || import.meta.env.MODE === "test";
     const [themeMode, setThemeMode] = useState(readThemePreference);
     const [accentColor, setAccentColor] = useState(readAccentPreference);
+    const [navLayout, setNavLayout] = useState(readLayoutPreference);
     const [systemPrefersDark, setSystemPrefersDark] = useState(
         () =>
             window.matchMedia?.("(prefers-color-scheme: dark)").matches ??
@@ -62,6 +74,14 @@ export const useWorkspaceTheme = () => {
             // Keep the current selection for this session if storage is unavailable.
         }
     }, [accentColor]);
+
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(LAYOUT_STORAGE_KEY, navLayout);
+        } catch {
+            // Keep the current selection for this session if storage is unavailable.
+        }
+    }, [navLayout]);
 
     useEffect(() => {
         const media = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -167,11 +187,18 @@ export const useWorkspaceTheme = () => {
         [accentColor, runCircularReveal],
     );
 
+    const handleNavLayoutChange = useCallback((nextLayout) => {
+        if (!VALID_LAYOUTS.includes(nextLayout)) return;
+        setNavLayout(nextLayout);
+    }, []);
+
     return {
         themeMode,
         resolvedTheme,
         accentColor,
+        navLayout,
         handleThemeModeChange,
         handleAccentColorChange,
+        handleNavLayoutChange,
     };
 };

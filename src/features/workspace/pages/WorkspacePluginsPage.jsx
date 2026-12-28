@@ -32,6 +32,7 @@ import Drawer from "@shared/ui/overlays/Drawer";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import FormField from "@shared/ui/forms/FormField";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { formInputCls, formInputSmCls } from "@shared/ui/forms/formStyles";
 
 const emptyForm = {
@@ -1368,34 +1369,25 @@ const WorkspacePluginsPage = () => {
                         label={t("workspace.pluginsPage.memoryKind")}
                         htmlFor="agent-memory-kind"
                     >
-                        <select
+                        <CustomSelect
                             id="agent-memory-kind"
+                            portal
                             disabled={saving}
                             value={memoryForm.kind}
-                            onChange={(event) =>
+                            onChange={(kind) =>
                                 setMemoryForm({
                                     ...memoryForm,
-                                    kind: event.target.value,
+                                    kind,
                                 })
                             }
-                            className={formInputCls}
-                        >
-                            <option value="PREFERENCE">
-                                {t("workspace.pluginsPage.kindPreference")}
-                            </option>
-                            <option value="LESSON">
-                                {t("workspace.pluginsPage.kindLesson")}
-                            </option>
-                            <option value="PROFILE">
-                                {t("workspace.pluginsPage.kindProfile")}
-                            </option>
-                            <option value="PROJECT">
-                                {t("workspace.pluginsPage.kindProject")}
-                            </option>
-                            <option value="FACT">
-                                {t("workspace.pluginsPage.kindFact")}
-                            </option>
-                        </select>
+                            options={[
+                                { value: "PREFERENCE", label: t("workspace.pluginsPage.kindPreference") },
+                                { value: "LESSON", label: t("workspace.pluginsPage.kindLesson") },
+                                { value: "PROFILE", label: t("workspace.pluginsPage.kindProfile") },
+                                { value: "PROJECT", label: t("workspace.pluginsPage.kindProject") },
+                                { value: "FACT", label: t("workspace.pluginsPage.kindFact") },
+                            ]}
+                        />
                     </FormField>
 
                     <FormField

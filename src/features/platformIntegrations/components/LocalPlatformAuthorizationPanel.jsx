@@ -387,50 +387,54 @@ const LocalPlatformAuthorizationPanel = ({
         ];
 
         return (
-            <div className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
-                <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
+                <div className="flex min-w-0 items-start gap-3">
                     {brandMark}
                     <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
                             <div className="truncate text-body font-semibold text-ink" title={title}>{title}</div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                {loading && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-ink-secondary" />}
+                                {!loading && authorized && <>
+                                    <button type="button" onClick={refreshStatus} disabled={refreshingStatus || busy}
+                                        title={verifyLabel}
+                                        aria-label={`${verifyLabel} ${title}`}
+                                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-success transition-colors hover:bg-success-soft disabled:opacity-50">
+                                        {refreshingStatus || busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                                    </button>
+                                    <button type="button" onClick={disconnect} disabled={busy}
+                                        title={text("disconnect")} aria-label={`${text("disconnect")} ${title}`}
+                                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50">
+                                        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Unplug className="h-3.5 w-3.5" />}
+                                    </button>
+                                </>}
+                                {!loading && !authorized && state !== "UNAVAILABLE" && (
+                                    <button type="button" onClick={start} disabled={busy}
+                                        title={expired ? text("reauthorize") : text("connect")}
+                                        aria-label={`${expired ? text("reauthorize") : text("connect")} ${title}`}
+                                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-brand-contrast transition-opacity hover:opacity-90 disabled:opacity-50">
+                                        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             {badgeLabel ? (
-                                <span className="inline-flex shrink-0 items-center rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                                <span className="inline-flex max-w-full shrink-0 items-center truncate rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
                                     {badgeLabel}
                                 </span>
                             ) : null}
-                        </div>
-                        <div className={`mt-0.5 flex min-w-0 items-center gap-1 truncate text-caption ${compactStatusColor}`} title={compactStatus}>
-                            <span className="truncate">{compactStatus}</span>
-                            {authorized && <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-label={compactStatus} />}
-                            {expired && <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-label={compactStatus} />}
+                            <div className={`flex min-w-0 items-center gap-1 text-caption ${compactStatusColor}`} title={compactStatus}>
+                                <span className="truncate">{compactStatus}</span>
+                                {authorized && <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-label={compactStatus} />}
+                                {expired && <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-label={compactStatus} />}
+                            </div>
                         </div>
                     </div>
-                    {loading && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-ink-secondary" />}
-                    {!loading && authorized && <>
-                        <button type="button" onClick={refreshStatus} disabled={refreshingStatus || busy}
-                            title={verifyLabel}
-                            aria-label={`${verifyLabel} ${title}`}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-success transition-colors hover:bg-success-soft disabled:opacity-50">
-                            {refreshingStatus || busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                        </button>
-                        <button type="button" onClick={disconnect} disabled={busy}
-                            title={text("disconnect")} aria-label={`${text("disconnect")} ${title}`}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50">
-                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Unplug className="h-3.5 w-3.5" />}
-                        </button>
-                    </>}
-                    {!loading && !authorized && state !== "UNAVAILABLE" && (
-                        <button type="button" onClick={start} disabled={busy}
-                            title={expired ? text("reauthorize") : text("connect")}
-                            aria-label={`${expired ? text("reauthorize") : text("connect")} ${title}`}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-brand-contrast transition-all hover:opacity-90 active:scale-[0.95] disabled:opacity-50">
-                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
-                        </button>
-                    )}
                 </div>
                 <div className="mt-3 flex min-h-0 flex-1 items-center border-t border-border-subtle pt-2.5">
                     {authorized ? (
-                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-center gap-3">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                             <div className="flex min-w-0 items-center gap-2">
                                 {profile?.avatarUrl
                                     ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded-full object-cover" />

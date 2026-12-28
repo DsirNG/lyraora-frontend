@@ -180,7 +180,7 @@ const Drawer = ({
                         <div
                             aria-hidden="true"
                             data-drawer-backdrop
-                            className="absolute inset-0 bg-black/10 backdrop-blur-[1px] dark:bg-black/30"
+                            className="absolute inset-0 bg-scrim"
                         />
                     ) : null}
                     <div
@@ -220,7 +220,7 @@ const Drawer = ({
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0, transition: DRAWER_EXIT }}
                             transition={{ duration: 0.22, ease: "easeOut" }}
-                            className="absolute inset-0 bg-black/10 backdrop-blur-[1px] dark:bg-black/30"
+                            className="absolute inset-0 bg-scrim"
                         />
                     ) : null}
 

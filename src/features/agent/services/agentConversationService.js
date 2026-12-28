@@ -1,3 +1,4 @@
+import { readEffort } from "../utils/reasoningEffort";
 /**
  * 博客智能体对话 API 封装
  * Agent conversation API wrapper
@@ -16,7 +17,9 @@ import { runtimeMentions } from "../utils/runtimeMentions";
 const BASE = "/api/agent/conversations";
 const SELECTED_MODEL_STORAGE_KEY = "agent.selectedModel";
 
+let sessionModel;
 export const readSelectedChatModel = () => {
+    if (sessionModel !== undefined) return sessionModel;
     try {
         return (
             window.localStorage.getItem(SELECTED_MODEL_STORAGE_KEY)?.trim() ||
@@ -28,15 +31,16 @@ export const readSelectedChatModel = () => {
 };
 
 export const saveSelectedChatModel = (model) => {
+    const trimmed = typeof model === "string" ? model.trim() : "";
     try {
-        const trimmed = typeof model === "string" ? model.trim() : "";
         if (trimmed) {
             window.localStorage.setItem(SELECTED_MODEL_STORAGE_KEY, trimmed);
         } else {
             window.localStorage.removeItem(SELECTED_MODEL_STORAGE_KEY);
         }
+        sessionModel = undefined;
     } catch {
-        // Ignore storage restrictions.
+        sessionModel = trimmed;
     }
 };
 
@@ -92,6 +96,17 @@ export const agentConversationService = {
             _silent: true,
             _skipRetry: true,
             ...config,
+        }),
+    /** 上传麦克风录音并通过服务端 ASR 转写为输入文本。 */
+    transcribeSpeech: (file, { language, signal } = {}) =>
+        upload("/api/agent/speech/transcribe", file, {
+            extraData: language ? { language } : {},
+            config: {
+                timeout: 60_000,
+                _silent: true,
+                _skipRetry: true,
+                signal,
+            },
         }),
     /** 上传一个待随消息发送的图片或文档。 */
     uploadAttachment: (file, onProgress, config) =>
@@ -158,12 +173,14 @@ export const agentConversationService = {
             typeof model === "string" && model.trim()
                 ? model.trim()
                 : readSelectedChatModel();
+        const effort = readEffort(effectiveModel);
         return postStream(
             `${BASE}/${id}/messages/stream`,
             {
                 content,
                 attachments,
-                deepThinking: false,
+                deepThinking: Boolean(_deepThinking),
+                ...(effort ? { reasoningEffort: effort } : {}),
                 ...runtimeMentions(content),
                 ...(effectiveModel ? { model: effectiveModel } : {}),
                 ...(edit ? { edit } : {}),
@@ -181,6 +198,14 @@ export const agentConversationService = {
             { onEvent, ...config },
         );
     },
+    /** 补充当前轮次的文字要求，不创建新的执行轮次。 */
+    steer: (id, target) =>
+        post(`${BASE}/${id}/messages?steer=1`, target, {
+            _silent: true,
+            dedupe: false,
+            _skipRetry: true,
+        }),
+
     /** 请求停止当前正在执行的一轮 */
     cancel: (id, target, config) => post(`${BASE}/${id}/cancel`, target, config),
     /** Reads durable approval requests so a reload can restore a paused action. */

@@ -30,11 +30,17 @@ export default function ApprovalModeMenu({
         const onKeyDown = (event) => {
             if (event.key === "Escape") setOpen(false);
         };
+        const onScroll = (event) => {
+            if (rootRef.current?.contains(event.target)) return;
+            setOpen(false);
+        };
         document.addEventListener("mousedown", onPointerDown);
         document.addEventListener("keydown", onKeyDown);
+        window.addEventListener("scroll", onScroll, true);
         return () => {
             document.removeEventListener("mousedown", onPointerDown);
             document.removeEventListener("keydown", onKeyDown);
+            window.removeEventListener("scroll", onScroll, true);
         };
     }, [open]);
 
@@ -58,7 +64,7 @@ export default function ApprovalModeMenu({
                 aria-label={t(`blog.agentChat.approvalModes.${active.id}.short`)}
                 title={t(`blog.agentChat.approvalModes.${active.id}.title`)}
                 onClick={() => setOpen((current) => !current)}
-                className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-caption font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${pillStyle}`}
+                className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-caption font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 md:h-8 ${pillStyle}`}
             >
                 <ActiveIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
@@ -70,7 +76,7 @@ export default function ApprovalModeMenu({
                 <div
                     role="menu"
                     aria-label={t("blog.agentChat.approvalModeTitle")}
-                    className="absolute bottom-full -left-10 z-40 mb-2 w-72 max-w-[calc(100vw-4rem)] overflow-hidden rounded-2xl border border-border-subtle bg-surface p-2 shadow-elevated sm:left-0"
+                    className="absolute bottom-full -left-10 z-40 mb-2 w-72 max-w-[calc(100vw-4rem)] overflow-hidden rounded-card bg-surface-elevated p-1.5 shadow-float sm:left-0"
                 >
                     <div className="px-2.5 pb-2 pt-1 text-micro font-medium text-ink-muted">
                         {t("blog.agentChat.approvalModeTitle")}

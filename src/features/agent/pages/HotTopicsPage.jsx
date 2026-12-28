@@ -411,7 +411,7 @@ export default function HotTopicsPage() {
     const chipClass = (active) =>
         `rounded-full px-3 py-1.5 text-caption transition-colors ${
             active
-                ? "bg-surface-muted font-semibold text-ink"
+                ? "bg-surface-muted font-medium text-ink"
                 : "font-medium text-ink-muted hover:bg-surface-hover hover:text-ink"
         }`;
 

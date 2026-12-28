@@ -1,7 +1,6 @@
 import React, { forwardRef, useRef } from "react";
 import { Loader2 } from "lucide-react";
-import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { cn } from "@shared/ui/utils/cn";
 
 /**
  * 全局统一按钮组件（按钮规范见根目录 COMPONENTS.md「通用交互」Button 条目）。
@@ -49,7 +48,7 @@ const VARIANT_CLASSES = {
 };
 
 const BASE =
-    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50";
 
 const Button = forwardRef(
     (
@@ -86,15 +85,13 @@ const Button = forwardRef(
         const isLink = variant === "link";
         const iconOnly = !!Icon && !children;
 
-        const classes = twMerge(
-            clsx(
-                BASE,
-                !isLink && SIZE_CLASSES[size],
-                !isLink && iconOnly && SQUARE_CLASSES[size],
-                VARIANT_CLASSES[variant],
-                block && "w-full",
-                className,
-            ),
+        const classes = cn(
+            BASE,
+            !isLink && SIZE_CLASSES[size],
+            !isLink && iconOnly && SQUARE_CLASSES[size],
+            VARIANT_CLASSES[variant],
+            block && "w-full",
+            className,
         );
 
         const renderIcon = () =>

@@ -4,10 +4,9 @@ import { useTranslation } from "react-i18next";
 import {
     Ban,
     Check,
-    Circle,
-    CircleDot,
     Image as ImageIcon,
     ListChecks,
+    Loader2,
     PauseCircle,
     Sparkles,
 } from "lucide-react";
@@ -25,37 +24,43 @@ export { default as ImageToolResult } from "./ImageToolResult";
 const PLAN_STATUS = {
     DONE: {
         Icon: Check,
-        tone: "text-success-fg",
+        iconTone: "text-success-fg",
+        titleTone: "text-ink-secondary",
         label: "planDone",
-        strike: true,
+        statusTone: "",
         badge: false,
     },
     IN_PROGRESS: {
-        Icon: CircleDot,
-        tone: "text-warning-fg",
+        Icon: Loader2,
+        iconTone: "text-brand",
+        spin: true,
+        titleTone: "font-medium text-ink",
         label: "planInProgress",
-        strike: false,
-        badge: false,
+        statusTone: "text-brand-fg",
+        badge: true,
     },
     PAUSED: {
         Icon: PauseCircle,
-        tone: "text-ink-secondary",
+        iconTone: "text-warning-fg",
+        titleTone: "font-medium text-ink-secondary",
         label: "planPaused",
-        strike: false,
+        statusTone: "text-warning-fg",
         badge: true,
     },
     DROPPED: {
         Icon: Ban,
-        tone: "text-ink-faint",
+        iconTone: "text-ink-faint",
+        titleTone: "line-through text-ink-faint",
         label: "planDropped",
-        strike: true,
+        statusTone: "",
         badge: false,
     },
     PENDING: {
-        Icon: Circle,
-        tone: "text-ink-faint",
+        Icon: null,
+        iconTone: "text-ink-muted tabular-nums",
+        titleTone: "text-ink-secondary",
         label: "planPending",
-        strike: false,
+        statusTone: "",
         badge: false,
     },
 };
@@ -64,16 +69,57 @@ export const PlanCard = ({ items = [], active = false }) => {
     const { t } = useTranslation();
     if (items.length === 0) return null;
 
+    const totalCount =
+        items.filter((item) => item?.status !== "DROPPED").length || items.length;
+    const doneCount = items.filter((item) => item?.status === "DONE").length;
+    const allDone = totalCount > 0 && doneCount >= totalCount;
+    const hasInProgress =
+        active && items.some((item) => item?.status === "IN_PROGRESS");
+    const progressPercent = totalCount
+        ? Math.min(100, Math.round((doneCount / totalCount) * 100))
+        : 0;
+    const HeaderIcon = allDone ? Check : ListChecks;
+
     return (
-        <div className="rounded-xl border border-border bg-canvas px-3 py-2.5 text-caption leading-5">
-            <div className="flex items-center gap-2 font-semibold text-ink-secondary">
-                <ListChecks
-                    className="h-3.5 w-3.5 shrink-0"
-                    aria-hidden="true"
-                />
-                <span>{t("blog.agentChat.planTitle")}</span>
+        <div className="rounded-xl bg-surface/55 px-3.5 py-2.5 text-caption leading-5">
+            <div className="flex w-full min-w-0 items-center justify-between gap-3 py-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                    <HeaderIcon
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                            allDone
+                                ? "text-success-fg"
+                                : hasInProgress
+                                  ? "text-brand"
+                                  : "text-ink-secondary"
+                        }`}
+                        aria-hidden="true"
+                    />
+                    <span className="shrink-0 font-semibold text-ink">
+                        {t("blog.agentChat.planTitle")}
+                    </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-micro font-medium tabular-nums text-ink-muted">
+                        {`${doneCount}/${totalCount}`}
+                    </span>
+                    <span
+                        className="h-1 w-12 overflow-hidden rounded-full bg-surface-muted"
+                        aria-hidden="true"
+                    >
+                        <span
+                            className={`block h-full rounded-full transition-[width] duration-300 ${
+                                allDone
+                                    ? "bg-success"
+                                    : hasInProgress
+                                      ? "bg-brand"
+                                      : "bg-ink-faint"
+                            }`}
+                            style={{ width: `${progressPercent}%` }}
+                        />
+                    </span>
+                </span>
             </div>
-            <ol className="mt-1.5 flex flex-col gap-1">
+            <ol className="mt-2 flex flex-col gap-1.5 pl-0.5">
                 {items.map((item, index) => {
                     const effectiveStatus =
                         item?.status === "IN_PROGRESS" && !active
@@ -85,33 +131,47 @@ export const PlanCard = ({ items = [], active = false }) => {
                     return (
                         <li
                             key={`${index}-${item?.title ?? ""}`}
-                            className="flex items-start gap-2 text-ink-muted"
+                            className="flex items-start gap-2.5 py-0.5"
                         >
-                            <Icon
-                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${status.tone}`}
+                            <span
+                                className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center text-micro font-medium ${status.iconTone}`}
                                 aria-hidden="true"
-                            />
-                            <span className="min-w-0">
-                                <span
-                                    className={
-                                        status.strike
-                                            ? "line-through opacity-70"
-                                            : ""
-                                    }
-                                >
-                                    {item?.title}
-                                </span>
-                                {status.badge ? (
-                                    <span className="ml-1.5 inline-flex items-center rounded bg-surface-muted px-1.5 py-0.5 text-[11px] leading-4 text-ink-secondary">
-                                        {t(`blog.agentChat.${status.label}`)}
-                                    </span>
+                            >
+                                {Icon ? (
+                                    <Icon
+                                        className={`h-3.5 w-3.5 ${
+                                            status.spin ? "animate-spin" : ""
+                                        }`}
+                                    />
                                 ) : (
-                                    <span className="sr-only">{` (${t(`blog.agentChat.${status.label}`)})`}</span>
+                                    `${index + 1}.`
                                 )}
-                                {item?.note ? (
-                                    <span className="text-ink-faint">{` — ${item.note}`}</span>
-                                ) : null}
                             </span>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-baseline gap-2">
+                                    <span
+                                        className={`min-w-0 break-words ${status.titleTone}`}
+                                    >
+                                        {item?.title}
+                                    </span>
+                                    {status.badge ? (
+                                        <span
+                                            className={`shrink-0 text-micro font-medium ${status.statusTone}`}
+                                        >
+                                            {t(`blog.agentChat.${status.label}`)}
+                                        </span>
+                                    ) : (
+                                        <span className="sr-only">
+                                            {` (${t(`blog.agentChat.${status.label}`)})`}
+                                        </span>
+                                    )}
+                                </div>
+                                {item?.note ? (
+                                    <p className="mt-0.5 text-micro leading-4 text-ink-muted">
+                                        {item.note}
+                                    </p>
+                                ) : null}
+                            </div>
                         </li>
                     );
                 })}
@@ -204,12 +264,12 @@ export const ThinkingIndicator = ({ label, startedAt }) => (
         aria-live="polite"
         aria-label={label}
     >
-        <div className="inline-flex min-h-8 items-center gap-2 px-1 text-caption text-ink-muted">
+        <div className="inline-flex min-h-8 items-center gap-2 px-1.5 text-caption font-medium text-ink-secondary">
             <span className="inline-flex items-center gap-1" aria-hidden="true">
                 {[0, 1, 2].map((index) => (
                     <span
                         key={index}
-                        className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted"
+                        className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand"
                         style={{ animationDelay: `${index * 140}ms` }}
                     />
                 ))}
@@ -217,7 +277,9 @@ export const ThinkingIndicator = ({ label, startedAt }) => (
             <span>{label}</span>
             {startedAt ? (
                 <>
-                    <span aria-hidden="true">·</span>
+                    <span className="text-ink-faint" aria-hidden="true">
+                        ·
+                    </span>
                     <AgentActivityDuration startedAt={startedAt} active />
                 </>
             ) : null}

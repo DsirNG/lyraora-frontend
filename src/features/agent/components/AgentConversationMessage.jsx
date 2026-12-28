@@ -3,13 +3,13 @@ import { memo, useState } from "react";
 import {
     ChevronDown,
     ChevronRight,
-    Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
 import { formatImageReplyContent } from "./imageResult";
 import { formatActivityDuration } from "../utils/formatActivityDuration";
+import { extractThoughtPreview } from "../utils/thoughtPreview";
 
 const formatMessageTime = (value) => {
     if (!value) return null;
@@ -28,24 +28,27 @@ export const AgentThoughtCard = ({ content, durationMs }) => {
     const duration = Number.isFinite(durationMs)
         ? formatActivityDuration(durationMs)
         : null;
+    const preview = extractThoughtPreview(content);
+    const titleText = duration
+        ? t("blog.agentChat.thoughtFor", { duration })
+        : t("blog.agentChat.thoughtContent");
 
     return (
-        <div className="w-full text-caption leading-5 text-ink-muted">
+        <div className="w-full min-w-0 text-caption leading-5">
             <button
                 type="button"
                 onClick={() => setOpen((current) => !current)}
                 aria-expanded={open}
-                className="flex min-h-8 max-w-full items-center gap-2 rounded-md px-1 text-left transition-colors hover:text-ink-secondary focus-visible:outline-none"
+                className="flex min-h-7 max-w-full items-center gap-1.5 px-1 py-0.5 text-left text-ink-muted transition-colors hover:text-ink-secondary focus-visible:outline-none"
             >
-                <Sparkles
-                    className="h-3.5 w-3.5 shrink-0 text-ink-faint"
-                    aria-hidden="true"
-                />
-                <span className="truncate">
-                    {duration
-                        ? t("blog.agentChat.thoughtFor", { duration })
-                        : t("blog.agentChat.thoughtContent")}
+                <span className="shrink-0 font-medium text-ink-secondary">
+                    {titleText}
                 </span>
+                {!open && preview ? (
+                    <span className="min-w-0 truncate text-ink-muted">
+                        {`· ${preview}`}
+                    </span>
+                ) : null}
                 <Chevron
                     className="h-3.5 w-3.5 shrink-0 text-ink-faint"
                     aria-hidden="true"
@@ -57,8 +60,8 @@ export const AgentThoughtCard = ({ content, durationMs }) => {
                 </span>
             </button>
             {open && content ? (
-                <div className="ml-6 mt-1 whitespace-pre-wrap text-ink-muted">
-                    {content}
+                <div className="mt-1 max-h-80 overflow-y-auto border-l border-border-subtle py-0.5 pl-3 pr-1 [&_.prose]:text-caption [&_.prose]:leading-6 [&_.prose_code]:text-micro [&_.prose_li]:my-0.5 [&_.prose_li]:leading-5 [&_.prose_li]:text-ink-secondary [&_.prose_ol]:my-1.5 [&_.prose_p]:my-1.5 [&_.prose_p]:text-ink-secondary [&_.prose_p:first-child]:mt-0 [&_.prose_p:last-child]:mb-0 [&_.prose_strong]:font-semibold [&_.prose_strong]:text-ink [&_.prose_ul]:my-1.5">
+                    <AgentMarkdown content={content} />
                 </div>
             ) : null}
         </div>

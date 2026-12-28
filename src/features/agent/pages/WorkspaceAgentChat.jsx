@@ -22,6 +22,7 @@ import { workspaceOutputs } from "../utils/workspaceOutputs";
 import useAgentArtifact from "../hooks/useAgentArtifact";
 import AgentApprovalCard from "../components/AgentApprovalCard";
 import AgentArtifactPanel from "../components/AgentArtifactPanel";
+import { isRequestCancelled } from "@api";
 import { useToast } from "@shared/hooks/useToast";
 import Modal from "@shared/ui/overlays/Modal";
 import { useAuthSession } from "@features/auth";
@@ -226,6 +227,8 @@ const WorkspaceAgentChatContent = () => {
         thoughtDurations,
         thinkingStartedAt,
         sendMessage,
+        steerMessage,
+        steering,
         cancelTurn,
         decideApproval,
         createConversation,
@@ -756,6 +759,30 @@ const WorkspaceAgentChatContent = () => {
     );
 
     const handleSubmit = async (mode) => {
+        if (isActive) {
+            const instruction = input.trim();
+            if (visibleCancelling || steering || pageLoading || creating) return;
+            if (attachmentItems.length || uploadingAttachments || attachments.length) {
+                toast.warning(t("blog.agentChat.steerTextOnly"));
+                return;
+            }
+            if (!instruction) return;
+            if (instruction.length > 2000) {
+                toast.warning(t("blog.agentChat.steerTooLong"));
+                return;
+            }
+            try {
+                if (await steerMessage(instruction)) {
+                    setInput((draft) => draft === input ? "" : draft);
+                }
+            } catch (error) {
+                if (isRequestCancelled(error)) return;
+                toast.error(error?.status === 409
+                    ? t("blog.agentChat.steerUnavailable")
+                    : t("blog.agentChat.steerFailed"));
+            }
+            return;
+        }
         if (locked || uploadingAttachments) return;
         if (mode === "storybook") {
             const topic = input.trim() || t(attachments.length ? "storybook.fromFiles" : "storybook.surprise");
@@ -1082,6 +1109,8 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             canSend={canSend}
                                             isActive={isActive}
+                                            canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
+                                            isSending={creating || steering}
                                             isCancelling={visibleCancelling}
                                             fileInputRef={fileInputRef}
                                             textareaRef={textareaRef}
@@ -1123,6 +1152,8 @@ const WorkspaceAgentChatContent = () => {
                                 uploadingAttachments={uploadingAttachments}
                                 canSend={canSend}
                                 isActive={isActive}
+                                canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
+                                isSending={creating || steering}
                                 isCancelling={visibleCancelling}
                                 fileInputRef={fileInputRef}
                                 textareaRef={textareaRef}
@@ -1223,7 +1254,7 @@ const WorkspaceAgentChatContent = () => {
                                             title={t(
                                                 "blog.agentChat.scrollToBottom",
                                             )}
-                                            className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas/95 text-ink-secondary shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-95"
+                                            className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas text-ink-secondary shadow-subtle transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
                                         >
                                             <ArrowDown className="h-4 w-4" />
                                         </button>
@@ -1245,6 +1276,8 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             canSend={canSend}
                                             isActive={isActive}
+                                            canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
+                                            isSending={creating || steering}
                                             isCancelling={visibleCancelling}
                                             fileInputRef={fileInputRef}
                                             textareaRef={textareaRef}

@@ -42,6 +42,7 @@ describe("ProfileModal spatial personal studio", () => {
         const onClose = vi.fn();
         const onThemeModeChange = vi.fn();
         const onAccentColorChange = vi.fn();
+        const onNavLayoutChange = vi.fn();
 
         render(
             <ProfileModal
@@ -53,6 +54,8 @@ describe("ProfileModal spatial personal studio", () => {
                 onThemeModeChange={onThemeModeChange}
                 accentColor="mono"
                 onAccentColorChange={onAccentColorChange}
+                navLayout="top"
+                onNavLayoutChange={onNavLayoutChange}
             />,
         );
 
@@ -94,6 +97,12 @@ describe("ProfileModal spatial personal studio", () => {
             "violet",
             expect.any(Object),
         );
+
+        const sidebarLayoutBtn = screen.getByRole("button", {
+            name: "profile.appearance.layouts.sidebar",
+        });
+        fireEvent.click(sidebarLayoutBtn);
+        expect(onNavLayoutChange).toHaveBeenCalledWith("sidebar");
 
         fireEvent.keyDown(appearanceTab, { key: "ArrowDown" });
         await waitFor(() =>

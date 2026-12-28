@@ -12,7 +12,7 @@ import {
     Smartphone,
     User,
 } from "lucide-react";
-import { twMerge } from "tailwind-merge";
+import { twMerge } from "@shared/ui/utils/cn";
 import { authService } from "../services/authService";
 import SmsLoginForm from "../components/SmsLoginForm";
 import PhoneBindForm from "../components/PhoneBindForm";

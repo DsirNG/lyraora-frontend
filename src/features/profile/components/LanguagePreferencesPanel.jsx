@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import { loadLocale } from "@/locales";
@@ -11,16 +10,8 @@ import {
 
 const LANGUAGE_NAMES = { zh: "简体中文", en: "English" };
 
-const PILL_SPRING = {
-    type: "spring",
-    stiffness: 520,
-    damping: 38,
-    mass: 0.72,
-};
-
 export default function LanguagePreferencesPanel() {
     const { t, i18n } = useTranslation();
-    const reduceMotion = useReducedMotion();
     const replyLanguage = useReplyLanguage();
     const [changing, setChanging] = useState(false);
     const toast = useToast();
@@ -68,27 +59,13 @@ export default function LanguagePreferencesPanel() {
                                         aria-pressed={active}
                                         disabled={changing}
                                         onClick={() => void changeLocale(value)}
-                                        className={`relative h-8 rounded-full px-4 text-caption transition-colors duration-150 active:scale-[0.97] disabled:opacity-50 ${
+                                        className={`relative h-8 rounded-full px-4 text-caption font-medium transition-colors duration-150 disabled:opacity-50 ${
                                             active
-                                                ? "font-semibold text-ink"
-                                                : "font-medium text-ink-muted hover:text-ink"
+                                                ? "bg-surface-elevated text-ink shadow-subtle ring-1 ring-border-subtle"
+                                                : "text-ink-muted hover:text-ink"
                                         }`}
                                     >
-                                        {active ? (
-                                            <motion.span
-                                                layoutId="language-ui-active-pill"
-                                                aria-hidden="true"
-                                                transition={
-                                                    reduceMotion
-                                                        ? { duration: 0 }
-                                                        : PILL_SPRING
-                                                }
-                                                className="pointer-events-none absolute inset-0 rounded-full bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
-                                            />
-                                        ) : null}
-                                        <span className="relative z-10">
-                                            {label}
-                                        </span>
+                                        <span>{label}</span>
                                     </button>
                                 );
                             },
@@ -109,25 +86,13 @@ export default function LanguagePreferencesPanel() {
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => setReplyLanguage(value)}
-                                    className={`relative h-8 rounded-full px-4 text-caption transition-colors duration-150 active:scale-[0.97] ${
+                                    className={`relative h-8 rounded-full px-4 text-caption font-medium transition-colors duration-150 ${
                                         active
-                                            ? "font-semibold text-ink"
-                                            : "font-medium text-ink-muted hover:text-ink"
+                                            ? "bg-surface-elevated text-ink shadow-subtle ring-1 ring-border-subtle"
+                                            : "text-ink-muted hover:text-ink"
                                     }`}
                                 >
-                                    {active ? (
-                                        <motion.span
-                                            layoutId="language-reply-active-pill"
-                                            aria-hidden="true"
-                                            transition={
-                                                reduceMotion
-                                                    ? { duration: 0 }
-                                                    : PILL_SPRING
-                                            }
-                                            className="pointer-events-none absolute inset-0 rounded-full bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
-                                        />
-                                    ) : null}
-                                    <span className="relative z-10">
+                                    <span>
                                         {value === "auto"
                                             ? t("profile.language.auto")
                                             : LANGUAGE_NAMES[value]}
