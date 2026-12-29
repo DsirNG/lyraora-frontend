@@ -122,7 +122,7 @@ async function main() {
             "Expected lyraora-web.pages.dev in the selected account",
         );
     }
-    mergedEnv.VITE_ADMIN_ORIGIN ||= "https://dinqor-admin.pages.dev";
+    mergedEnv.VITE_ADMIN_ORIGIN ||= "https://admin.lyraora.com";
     mergedEnv.VITE_API_BASE_URL ||= "https://api.xiaodongding.dpdns.org";
     mergedEnv.VITE_REQUEST_TIMEOUT ||= "30000";
     delete mergedEnv.CLOUDFLARE_API_TOKEN;
