@@ -6,17 +6,21 @@ import useAgentPresentation from "../hooks/useAgentPresentation";
 import { presentationResult, safePresentationUrl } from "./presentation";
 import FileArtifactIcon from "./FileArtifactIcon";
 
-function LivePresentationCard({ initial }) {
+function LivePresentationCard({ initial, onOpen }) {
     const { t } = useTranslation();
-    const [, setSearchParams] = useSearchParams();
+    const [params, setSearchParams] = useSearchParams();
     const { data, error, reload } = useAgentPresentation(initial.id);
     const current = data || initial;
     const download = data?.status === "completed" && safePresentationUrl(data.files?.pptx?.url);
-    const open = () => setSearchParams(previous => {
-        const next = new URLSearchParams(previous);
-        next.set("presentation", initial.id);
-        return next;
-    });
+    const open = () => {
+        onOpen?.(initial.id);
+        if (params.get("presentation") === initial.id) return;
+        setSearchParams(previous => {
+            const next = new URLSearchParams(previous);
+            next.set("presentation", initial.id);
+            return next;
+        });
+    };
     return <section className="min-w-0 max-w-xl overflow-hidden rounded-card border border-border bg-canvas text-ink">
         <button type="button" aria-label={t("presentation.open")} onClick={open} className="group block w-full text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
             <div className="flex items-center gap-3 p-4">
@@ -41,8 +45,22 @@ function LivePresentationCard({ initial }) {
     </section>;
 }
 
-export default function PresentationResultCard({ result }) {
+export default function PresentationResultCard({ result, onOpen }) {
     const { t } = useTranslation();
     const data = presentationResult(result);
-    return data ? <LivePresentationCard key={data.id} initial={data} /> : <p role="alert" className="text-danger">{t("presentation.failed")}</p>;
+    if (data) return <LivePresentationCard key={data.id} initial={data} onOpen={onOpen} />;
+    const reason =
+        typeof result?.result?.error === "string" && result.result.error.trim()
+            ? result.result.error.trim()
+            : typeof result?.error === "string" && result.error.trim()
+              ? result.error.trim()
+              : "";
+    return (
+        <div role="alert" className="space-y-1 text-caption text-danger">
+            <div>{t("presentation.failed")}</div>
+            {reason ? (
+                <div className="break-words text-danger/80">{reason}</div>
+            ) : null}
+        </div>
+    );
 }

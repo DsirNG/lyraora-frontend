@@ -7,6 +7,7 @@ import zh from "@/locales/zh";
 import en from "@/locales/en";
 import WebResearchResultCard from "./WebResearchResultCard";
 import AgentResultCard from "./AgentResultCard";
+import AgentConversationTimeline from "./AgentConversationTimeline";
 import { AgentTraceCard } from "./AgentTraceCard";
 import { restoreResultMessages } from "./resultCardModel";
 
@@ -18,7 +19,7 @@ async function locale(language = "en") {
 const evidence = { query: "original report", results: [{ sourceId: "src_1", title: "Original report", url: "https://example.com/report", snippet: "Measured 42%", publishedAt: null, retrievedAt: "2026-11-14T01:00:00Z", content: "<script>do not execute</script> original body", truncated: true }] };
 
 describe("web evidence cards", () => {
-    it("renders a collapsed inline row by default and expands to show safe links, timestamps and plain-text excerpt", async () => {
+    it("expands to show only source links, never snippets, timestamps or excerpts", async () => {
         const i18n = await locale();
         render(<I18nextProvider i18n={i18n}><MemoryRouter><AgentResultCard tool="read_webpage" result={{ tool: "read_webpage", result: evidence }} /></MemoryRouter></I18nextProvider>);
         const toggle = screen.getByRole("button", { name: /Read webpage: Original report/ });
@@ -29,13 +30,8 @@ describe("web evidence cards", () => {
         const link = screen.getByRole("link", { name: /Original report/ });
         expect(link).toHaveAttribute("href", "https://example.com/report");
         expect(link).toHaveAttribute("rel", "noopener noreferrer");
-        expect(screen.getByText("Publication date unknown")).toBeInTheDocument();
-        expect(screen.getByText(/Retrieved:/)).toBeInTheDocument();
-        const summary = screen.getByText("View page excerpt");
-        fireEvent.click(summary);
-        expect(summary.closest("section").querySelector("script")).toBeNull();
-        expect(screen.getByText(/<script>do not execute<\/script>/)).toBeInTheDocument();
-        expect(screen.getByText(/This excerpt is shortened/)).toBeInTheDocument();
+        expect(link).toHaveAttribute("title", "Original report · example.com");
+        expect(toggle.closest("section").textContent).not.toMatch(/Publication date|Retrieved|Measured|excerpt|original body|script/i);
     });
     it("drops unsafe and duplicate source links and renders empty/error states when expanded", async () => {
         const i18n = await locale();
@@ -58,15 +54,47 @@ describe("web evidence cards", () => {
         fireEvent.click(screen.getByRole("button"));
         expect(screen.getAllByRole("link")).toHaveLength(1);
     });
-    it("shows search/read progress and switches language without discarding the excerpt", async () => {
+    it.each(["timeline", "steps"])("groups consecutive %s searches with independent source toggles", async field => {
+        const i18n = await locale("zh");
+        const traces = [1, 2, 3].map(id => ({
+            id, type: "trace", kind: "trace", tool: "search_web", status: "done",
+            args: { query: "query " + id }, result: { results: evidence.results },
+        }));
+        const props = { timeline: [], steps: [], messages: [], approvals: [], [field]: traces, t: i18n.t };
+        const { container } = render(<I18nextProvider i18n={i18n}><AgentConversationTimeline {...props} /></I18nextProvider>);
+        const toggle = screen.getByRole("button", { name: "已搜索网页 3 次" });
+        expect(screen.getAllByRole("link")).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "已搜索网页：query 2" }));
+        expect(screen.getAllByRole("link")).toHaveLength(2);
+        fireEvent.click(toggle);
+        expect(screen.queryByRole("link")).toBeNull();
+        fireEvent.click(toggle);
+        expect(screen.getAllByRole("link")).toHaveLength(2);
+        expect(container.textContent).not.toMatch(/Measured|original body/);
+    });
+    it("keeps reads and searches distinct, and does not group across messages", async () => {
+        const i18n = await locale("zh");
+        const search = { id: 1, kind: "trace", tool: "search_web", status: "done", result: evidence };
+        const read = { id: 2, kind: "trace", tool: "read_webpage", status: "done", result: { result: { data: evidence } } };
+        const timeline = [search, read, { id: 3, role: "user", content: "next" }, { ...search, id: 4 }];
+        render(<I18nextProvider i18n={i18n}><AgentConversationTimeline
+            timeline={timeline} messages={[]} steps={[]} approvals={[]} t={i18n.t}
+            messageComponent={({ content }) => <span>{content}</span>}
+        /></I18nextProvider>);
+        const group = screen.getByRole("button", { name: "已搜索网页 1 次 · 已读取网页 1 次" });
+        fireEvent.click(group);
+        expect(screen.getByRole("button", { name: "已搜索网页：original report" })).toBeVisible();
+        expect(screen.getByRole("link")).toHaveTextContent("Original report");
+    });
+    it("shows search/read progress and switches language without collapsing the links", async () => {
         const i18n = await locale("zh");
         const { rerender } = render(<I18nextProvider i18n={i18n}><AgentTraceCard trace={{ tool: "search_web", status: "running", args: { query: "最新报告" } }} /><WebResearchResultCard tool="search_web" result={evidence} /></I18nextProvider>);
         expect(screen.getByText("正在搜索：最新报告")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: /已搜索网页：original report/ }));
-        fireEvent.click(screen.getByText("查看正文摘录"));
+        expect(screen.getByRole("link")).toHaveTextContent("Original report");
         await act(() => i18n.changeLanguage("en"));
         expect(screen.getByText("Searching: 最新报告")).toBeInTheDocument();
-        expect(screen.getByText("View page excerpt").closest("details")).toHaveAttribute("open");
+        expect(screen.getByRole("link")).toHaveTextContent("Original report");
         rerender(<I18nextProvider i18n={i18n}><AgentTraceCard trace={{ tool: "read_webpage", status: "running", args: { url: "https://example.com/report" } }} /></I18nextProvider>);
         expect(screen.getByText("Reading: https://example.com/report")).toBeInTheDocument();
     });

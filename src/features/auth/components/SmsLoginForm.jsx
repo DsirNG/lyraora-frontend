@@ -127,7 +127,7 @@ export default function SmsLoginForm({
             <div className={styles.inputShell}>
                 <span
                     aria-hidden="true"
-                    className="select-none pl-3.5 pr-2.5 text-body font-medium tabular-nums text-ink-secondary"
+                    className="select-none pl-3 pr-2 text-body font-medium tabular-nums text-ink-secondary sm:pl-3.5 sm:pr-2.5"
                 >
                     +86
                 </span>
@@ -144,7 +144,7 @@ export default function SmsLoginForm({
                     maxLength={11}
                     required
                     disabled={pending}
-                    className="h-full min-w-0 flex-1 bg-transparent px-3 text-body text-ink placeholder:text-ink-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-body text-ink placeholder:text-ink-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:px-3"
                     placeholder={t("auth.sms.phonePlaceholder")}
                     value={phone}
                     onChange={(event) => {
@@ -184,20 +184,20 @@ export default function SmsLoginForm({
                 disabled={pending}
             />
 
-            <div className="h-5" aria-hidden="true" />
+            <div className="hidden h-5 md:block" aria-hidden="true" />
 
-            <label className="flex cursor-pointer items-start gap-2 pt-0.5 text-caption leading-5 text-ink-muted select-none">
+            <label className="flex cursor-pointer items-start gap-2.5 py-0.5 text-caption leading-5 text-ink-muted select-none sm:gap-2 sm:py-0">
                 <input
                     type="checkbox"
                     checked={consent}
                     disabled={pending}
-                    className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-ink"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-ink sm:mt-1 sm:h-3.5 sm:w-3.5"
                     onChange={(event) => setConsent(event.target.checked)}
                 />
                 <span>
                     {t("auth.sms.consent")}{" "}
                     <a
-                        className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                        className="whitespace-nowrap text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
                         href={termsHref}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -206,7 +206,7 @@ export default function SmsLoginForm({
                     </a>{" "}
                     {t("auth.sms.consentAnd")}{" "}
                     <a
-                        className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                        className="whitespace-nowrap text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
                         href={privacyHref}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -223,7 +223,7 @@ export default function SmsLoginForm({
                 block
                 loading={loggingIn}
                 disabled={pending || !challenge || !consent}
-                className="h-11 rounded-xl font-semibold"
+                className="h-12 rounded-xl font-semibold md:h-11"
             >
                 {t("auth.sms.submit")}
             </Button>

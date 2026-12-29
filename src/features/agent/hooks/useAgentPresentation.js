@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isRequestCancelled } from "@api";
 import { agentPresentationService } from "../services/agentPresentationService";
 import { presentationActive } from "../components/presentation";
 
@@ -32,7 +33,8 @@ export default function useAgentPresentation(id) {
         };
     }, [id]);
     useEffect(() => {
-        if (!id) return undefined;
+        // A panel may resume while Save is in flight. Read again after the write settles.
+        if (!id || busy) return undefined;
         let timer;
         let disposed = false;
         const controller = new AbortController();
@@ -46,7 +48,8 @@ export default function useAgentPresentation(id) {
                 setError(false);
                 failures = 0;
                 if (presentationActive(data.status)) timer = setTimeout(load, 3000);
-            } catch {
+            } catch (err) {
+                if (isRequestCancelled(err)) return;
                 if (!disposed && !controller.signal.aborted && generation.current === version) {
                     setError(true);
                     if (++failures <= 3) timer = setTimeout(load, 3000 * failures);
@@ -55,7 +58,7 @@ export default function useAgentPresentation(id) {
         };
         load();
         return () => { disposed = true; controller.abort(); clearTimeout(timer); };
-    }, [id, refresh]);
+    }, [id, refresh, busy]);
     const mutate = useCallback(async (action, input) => {
         if (lock.current || !id) return false;
         lock.current = true;
@@ -68,8 +71,11 @@ export default function useAgentPresentation(id) {
             setError(false);
             window.dispatchEvent(new CustomEvent(UPDATED, { detail: { id } }));
             return true;
-        } catch {
-            if (currentId.current === id) { setError(true); setRefresh(value => value + 1); }
+        } catch (err) {
+            if (currentId.current === id) {
+                if (!isRequestCancelled(err)) setError(true);
+                setRefresh(value => value + 1);
+            }
             return false;
         } finally { lock.current = false; if (currentId.current === id) setBusy(false); }
     }, [id]);

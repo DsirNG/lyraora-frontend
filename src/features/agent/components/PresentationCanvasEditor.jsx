@@ -1,19 +1,25 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isRequestCancelled } from "@api";
 import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { formInputCls, formLabelCls } from "@shared/ui/forms/formStyles";
 import { agentConversationService } from "../services/agentConversationService";
 import PresentationCanvas from "./PresentationCanvas";
+import SlideQuoteActions from "./SlideQuoteActions";
+import useSlideSelection from "../hooks/useSlideSelection";
 import { assetKey, canvasHistory, constrainElement, PRESENTATION_FONTS } from "./presentationCanvasModel";
 import styles from "./PresentationCanvas.module.css";
 
 /** A page-local draft with bounded undo history; only Save writes a new server version. */
-export default function PresentationCanvasEditor({ slide, palette, assets = [], busy, onSave, onCancel }) {
+export default function PresentationCanvasEditor({ slide, palette, assets = [], busy, uploadSignal, onSave, onCancel, onQuote, initialSelection = null }) {
     const { t } = useTranslation();
     const [history, dispatch] = useReducer(canvasHistory,{past:[],present:slide,future:[]});
-    const [draft, setDraft] = useState(null), [selected,setSelected] = useState(null);
-    const [localAssets,setLocalAssets] = useState(assets), [uploading,setUploading] = useState(false),[error,setError] = useState("");
+    const [draft, setDraft] = useState(null), [selected,setSelected] = useState(initialSelection);
+    const { selection, capture, clear } = useSlideSelection();
+    // Keep uploaded images local while allowing refreshed signed URLs for saved assets.
+    const [localAssets, setLocalAssets] = useState([]);
+    const [uploading, setUploading] = useState(false), [error, setError] = useState("");
     const file=useRef(null), uploadLock=useRef(false);
     const page=draft || history.present, element=page.elements[selected];
     const blocked=busy || uploading;
@@ -38,39 +44,46 @@ export default function PresentationCanvasEditor({ slide, palette, assets = [], 
     const upload=async event=>{
         const input=event.target, image=input.files?.[0];input.value="";
         if(!image || uploadLock.current || busy)return;
-        const controller=new AbortController();uploadAbort.current=controller;
+        if (!uploadSignal) uploadAbort.current = new AbortController();
+        const signal = uploadSignal ?? uploadAbort.current.signal;
         uploadLock.current=true;setUploading(true);setError("");
         try{
-            const ref=await agentConversationService.uploadAttachment(image,undefined,{signal:controller.signal});
-            if(controller.signal.aborted)return;
+            const ref=await agentConversationService.uploadAttachment(image,undefined,{signal});
+            if (signal.aborted) return;
             const next={type:"image",attachmentId:ref.id,x:80,y:100,width:480,height:360,fit:"contain",alt:image.name};
             setLocalAssets(previous=>[...previous,{key:assetKey(next),url:ref.url,contentType:ref.contentType}]);
             if(element?.type==="image")commit({...page,elements:page.elements.map((el,i)=>i===selected ? {...next,x:el.x,y:el.y,width:el.width,height:el.height} : el)});
             else {commit({...page,elements:[...page.elements,next]});setSelected(page.elements.length);}
-        }catch{if(!controller.signal.aborted)setError(t("presentation.uploadFailed"));}finally{uploadLock.current=false;if(!controller.signal.aborted)setUploading(false);}
+        } catch (err) {
+            if (!signal.aborted && !isRequestCancelled(err)) setError(t("presentation.uploadFailed"));
+        } finally {
+            uploadLock.current = false;
+            setUploading(false);
+        }
     };
-    return <div className={styles.editor} onKeyDown={keydown} aria-label={t("presentation.editor")}>
+    return <div className={styles.editor} onSelect={capture} onInput={clear} onKeyDown={keydown} aria-label={t("presentation.editor")}>
         <div className={styles.toolbar}>
             <Button size="sm" variant="ghost" disabled={blocked || !history.past.length} onClick={()=>{setDraft(null);dispatch({type:"undo"});}}>{t("presentation.undo")}</Button>
             <Button size="sm" variant="ghost" disabled={blocked || !history.future.length} onClick={()=>{setDraft(null);dispatch({type:"redo"});}}>{t("presentation.redo")}</Button>
             <Button size="sm" variant="outline" disabled={blocked} onClick={()=>add("text")}>{t("presentation.addText")}</Button>
             <Button size="sm" variant="outline" disabled={blocked} onClick={()=>add("shape")}>{t("presentation.addShape")}</Button>
             <Button size="sm" variant="outline" loading={uploading} disabled={blocked} onClick={()=>file.current?.click()}>{t(element?.type==="image" ? "presentation.replaceImage" : "presentation.addImage")}</Button>
+            <SlideQuoteActions slide={page} selected={selected} selection={selection} onQuote={onQuote} />
             <input ref={file} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} aria-label={t("presentation.addImage")}/>
             <Button size="sm" disabled={uploading} loading={busy} onClick={()=>{if(!page.title.trim() || page.elements.some(el=>el.type==="text" && !el.text?.trim())){setError(t("presentation.emptyText"));return;}onSave(page);}}>{t("presentation.save")}</Button>
             <Button size="sm" variant="ghost" disabled={blocked || uploading} onClick={onCancel}>{t("presentation.discard")}</Button>
         </div>
         {error ? <p role="alert" className="px-3 text-caption text-danger">{error}</p> : null}
         <div className={styles.body}>
-            <PresentationCanvas slide={page} palette={palette} assets={localAssets} editable={!busy && !uploading} selected={selected} onSelect={setSelected} onChange={update} onCommit={next=>commit(next || page)}/>
+            <PresentationCanvas slide={page} palette={palette} assets={[...assets, ...localAssets]} editable={!busy && !uploading} selected={selected} onSelect={index => { clear(); setSelected(index); }} onChange={update} onCommit={next=>commit(next || page)}/>
             <aside className={styles.inspector} aria-label={t("presentation.properties")}>
                 <p className="mb-3 text-caption text-ink-muted">{t("presentation.canvasHelp")}</p>
-                <label className={formLabelCls}>{t("presentation.slideTitle")}<input className={formInputCls} value={page.title} maxLength={70} disabled={blocked} onChange={event=>commit({...page,title:event.target.value})}/></label>
+                <label className={formLabelCls}>{t("presentation.slideTitle")}<input data-slide-title className={formInputCls} value={page.title} maxLength={70} disabled={blocked} onChange={event=>commit({...page,title:event.target.value})}/></label>
                 <label className={formLabelCls}>{t("presentation.background")}<input type="color" value={page.background || palette?.background || "#0B192B"} disabled={blocked} onChange={event=>commit({...page,background:event.target.value})}/></label>
                 {element ? <>
-                    <CustomSelect disabled={blocked} options={page.elements.map((el,i)=>({value:i,label:t("presentation.element",{index:i+1})+` · ${t(`presentation.types.${el.type}`)}`}))} value={selected} onChange={setSelected}/>
+                    <CustomSelect disabled={blocked} options={page.elements.map((el,i)=>({value:i,label:t("presentation.element",{index:i+1})+` · ${t(`presentation.types.${el.type}`)}`}))} value={selected} onChange={index => { clear(); setSelected(index); }}/>
                     {element.type==="text" ? <>
-                        <label className={formLabelCls}>{t("presentation.textLayer",{index:selected+1})}<textarea className={formInputCls} rows={4} maxLength={4000} value={element.text} disabled={blocked} onChange={event=>patch({text:event.target.value})}/></label>
+                        <label className={formLabelCls}>{t("presentation.textLayer",{index:selected+1})}<textarea data-element-index={selected} className={formInputCls} rows={4} maxLength={4000} value={element.text} disabled={blocked} onChange={event=>patch({text:event.target.value})}/></label>
                         <label className={formLabelCls}>{t("presentation.fontFamily")}<CustomSelect disabled={blocked} options={PRESENTATION_FONTS.map((value,i)=>({value,label:t(`presentation.fonts.${["sans","serif","mono"][i]}`)}))} value={element.fontFamily || PRESENTATION_FONTS[0]} onChange={fontFamily=>patch({fontFamily})}/></label>
                         <label className={formLabelCls}>{t("presentation.fontSize")}<input type="number" className={formInputCls} min={8} max={160} value={element.fontSize || 28} disabled={blocked} onChange={event=>patch({fontSize:Math.min(160,Math.max(8,Number(event.target.value)))})}/></label>
                         <label className={formLabelCls}>{t("presentation.color")}<input type="color" value={element.color || palette?.foreground || "#F5F8FC"} disabled={blocked} onChange={event=>patch({color:event.target.value})}/></label>

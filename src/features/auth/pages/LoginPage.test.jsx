@@ -237,6 +237,32 @@ describe("LoginPage dual-column layout", () => {
             await screen.findByAltText("auth.login.qrAlt"),
         ).toHaveAttribute("src", "data:image/png;base64,recovered");
     });
+
+    it("skips creating a WeChat QR session on mobile viewports and starts it when resized to desktop", async () => {
+        const { authService } = await import("../services/authService");
+        const listeners = new Set();
+        const mediaQuery = {
+            matches: false,
+            addEventListener: (_event, cb) => listeners.add(cb),
+            removeEventListener: (_event, cb) => listeners.delete(cb),
+        };
+        const originalMatchMedia = window.matchMedia;
+        window.matchMedia = vi.fn().mockReturnValue(mediaQuery);
+        try {
+            renderLogin();
+            expect(authService.qrCreate).not.toHaveBeenCalled();
+
+            mediaQuery.matches = true;
+            listeners.forEach((cb) => cb({ matches: true }));
+
+            expect(
+                await screen.findByAltText("auth.login.qrAlt"),
+            ).toBeInTheDocument();
+            expect(authService.qrCreate).toHaveBeenCalledTimes(1);
+        } finally {
+            window.matchMedia = originalMatchMedia;
+        }
+    });
 });
 
 function Landing() {

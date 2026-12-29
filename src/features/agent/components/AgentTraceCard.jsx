@@ -14,6 +14,7 @@ import AgentActivityDuration from "./AgentActivityDuration";
 import { formatTracePayload } from "./agentTrace";
 import { CARD_TOOLS } from "./resultCardModel";
 import { isWebResearchTool } from "./webResearch";
+import WebResearchResultCard from "./WebResearchResultCard";
 import { presentationTools } from "./presentation";
 import { presentationSupportTools } from "./presentationTimeline";
 
@@ -103,7 +104,9 @@ export const AgentTraceCard = ({ trace }) => {
     const status = STATUS_META[trace.status] || STATUS_META.running;
     const { Icon } = status;
     const active = trace.status === "running";
-    const web = isWebResearchTool(trace.tool);
+    if (isWebResearchTool(trace.tool)) {
+        return <WebResearchResultCard tool={trace.tool} result={trace.result} trace={trace} />;
+    }
     const audio =
         trace.tool === "read_audio" || trace.tool === "transcribe_music";
     const sandbox = trace.tool === "run_python";
@@ -130,19 +133,14 @@ export const AgentTraceCard = ({ trace }) => {
         edit_storybook: t("storybook.edit"),
         load_tools: t("agentRuntime.loading"),
         search_tools: t("agentRuntime.searching"),
+        query_media_assets: t("blog.agentChat.mediaLibrary"),
         export_presentation_pdf: t("agentRuntime.exportPdf"),
     };
     const tool = Object.hasOwn(runtimeLabel, trace.tool)
         ? runtimeLabel[trace.tool]
         : trace.tool === "generate_3d_model" ? "LyraForm 3D" : presentation
         ? t(`presentation.tools.${trace.tool}`)
-        : web
-          ? t(
-                trace.tool === "search_web"
-                    ? "webResearch.search"
-                    : "webResearch.read",
-            )
-          : audio
+        : audio
             ? t(`audioTools.${trace.tool}`)
             : sandbox
               ? t("codeSandbox.toolName")
@@ -152,16 +150,7 @@ export const AgentTraceCard = ({ trace }) => {
     const progress = active
         ? presentation
             ? t(`presentation.progress.${trace.tool}`)
-            : web
-              ? t(
-                    trace.tool === "search_web"
-                        ? "webResearch.searching"
-                        : "webResearch.reading",
-                    {
-                        value: trace.args?.query || trace.args?.url || "",
-                    },
-                )
-              : audio
+            : audio
                 ? t(`audioTools.progress.${trace.tool}`)
                 : sandbox
                   ? trace.message ||

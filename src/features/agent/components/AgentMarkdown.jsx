@@ -76,6 +76,8 @@ const normalizeAnswer = (text) => {
         },
     );
     return normalizeSimpleMath(unwrapBoxedExpressions(protectedText))
+        // A closing ** after punctuation needs a boundary before Chinese prose.
+        .replace(/^([ \t]{0,3}(?:(?:[-+*]|\d+[.)])[ \t]+)?\*\*[^*\r\n]{1,80}：\*\*)(?=\p{Script=Han})/gmu, "$1 ")
         .replace(/\\`/g, "`")
         .replace(
             /\\\[([\s\S]*?)\\\]/g,
@@ -279,10 +281,10 @@ const createMarkdownComponents = (codeAppearance) => ({
  *
  * <p>这里用 `isStreaming` 区分两种节奏：流式期间把待解析文本按
  * {@link STREAMING_PARSE_INTERVAL_MS} 节流，正文越长解析越省；
- * 停止流式后立即按最终文本解析一次，保证终态所见即最终结果。
+ * 使用固定计时器，持续来字不会重置解析时间。
  * 内容未变时 `useMemo` 仍会直接复用上一份结果。</p>
  */
-const STREAMING_PARSE_INTERVAL_MS = 180;
+const STREAMING_PARSE_INTERVAL_MS = 48;
 
 const AgentMarkdown = memo(
     ({ content, codeAppearance = "conversation", isStreaming = false }) => {
@@ -292,20 +294,22 @@ const AgentMarkdown = memo(
         const [streamingCursorPosition, setStreamingCursorPosition] =
             useState(null);
         const rawContent = content || "";
+        const latestContentRef = useRef(rawContent);
 
-        // 节流后的待解析文本：流式期间最多每 180ms 推进一次，收尾时立刻对齐真实内容。
+        // A fixed cadence, rather than a debounce that starves under continuous tokens.
         const [parseContent, setParseContent] = useState(rawContent);
         useEffect(() => {
-            if (!isStreaming) {
-                setParseContent(rawContent);
-                return undefined;
-            }
-            const timer = setTimeout(
-                () => setParseContent(rawContent),
+            latestContentRef.current = rawContent;
+            if (!isStreaming) setParseContent(rawContent);
+        }, [rawContent, isStreaming]);
+        useEffect(() => {
+            if (!isStreaming) return undefined;
+            const timer = setInterval(
+                () => setParseContent(latestContentRef.current),
                 STREAMING_PARSE_INTERVAL_MS,
             );
-            return () => clearTimeout(timer);
-        }, [rawContent, isStreaming]);
+            return () => clearInterval(timer);
+        }, [isStreaming]);
 
         const components = React.useMemo(() => {
             const base = createMarkdownComponents(codeAppearance);

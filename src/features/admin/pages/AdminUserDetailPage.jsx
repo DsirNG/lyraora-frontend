@@ -144,6 +144,7 @@ function AdminUserDetailPage() {
                 reload={reload}
                 loading={loading}
             >
+                <Link to={`/admin/agent-conversations?userId=${id}`} className="inline-flex h-9 items-center rounded-menu-item border border-border px-3 text-caption font-medium text-ink-secondary hover:bg-surface-hover">{t("conversationDiagnostics.userConversations")}</Link>
                 <Link
                     to="/admin/users"
                     className="inline-flex h-9 items-center rounded-menu-item border border-border bg-surface-elevated px-3 text-caption font-medium text-ink-secondary shadow-subtle transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink"

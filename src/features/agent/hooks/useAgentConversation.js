@@ -9,6 +9,7 @@ import {
     normalizeRunVersion,
     readDeepThinkingPreference,
     restorePlanMessage,
+    restoreProgressOrder,
     saveDeepThinkingPreference,
 } from "../utils/conversationState";
 import { useAgentConversationLive } from "./useAgentConversationLive";
@@ -29,6 +30,7 @@ function projectReplay(rows, steps, durations) {
     const reasoning = rows.filter(
         (row) => row.kind === "thought" || row.kind === "reflection",
     );
+    const updates = new Set(rows.filter(row => row.kind === "commentary").map(row => row.content));
     const compactedRows = rows.filter((row) => row.kind === "compaction");
     const answered = rows.some((row) => row.kind === "answer");
     let matched = 0;
@@ -36,6 +38,7 @@ function projectReplay(rows, steps, durations) {
     let thought = 0;
     const visibleDurations = [];
     const visible = steps.filter((step) => {
+        if (step.type === "commentary") return !updates.has(step.content);
         if (step.steeringKey) {
             return !rows.some((row) => row.invocationId === `steer:${step.steeringKey}` ||
                 (step.steeringId && Number(row.id) === step.steeringId));
@@ -179,6 +182,7 @@ export const useAgentConversation = ({
         appliedSteeringRef,
         receivedSteeringKeysRef,
         applyEvent,
+        answerGeneration,
         beginRunGeneration,
         clearBufferedDeltas,
         clearLiveState,
@@ -188,6 +192,8 @@ export const useAgentConversation = ({
         runStartedAtRef,
         streamEpochRef,
         thinkingStartedAtRef,
+        queued,
+        activityTitle,
         thoughtDurations,
     } = useAgentConversationLive({
         t,
@@ -292,10 +298,8 @@ export const useAgentConversation = ({
             setMessages(
                 collapsePlanUpdates(
                     restorePlanMessage(
-                        restoreResultMessages(
-                            detail.messages,
-                            detail.workspaceResults,
-                            snapshot?.id,
+                        restoreProgressOrder(
+                            restoreResultMessages(detail.messages, detail.workspaceResults, snapshot?.id),
                         ),
                         snapshot,
                     ),
@@ -598,7 +602,7 @@ export const useAgentConversation = ({
             } catch (error) {
                 if (!signal.aborted && !isAbortError(error) && isCurrent(id)) {
                     setConversation(
-                        (current) => current ?? { id, status: "load_failed" },
+                        (current) => current ?? { id, status: "load_failed", loadErrorStatus: Number(error.status ?? error.response?.status) || null },
                     );
                     setErrorMessage(
                         error.message || t("blog.agentChat.loadFailed"),
@@ -1418,6 +1422,7 @@ export const useAgentConversation = ({
     );
 
     return {
+        answerGeneration: `${routeConversationId}:${answerGeneration}:${appliedSteeringId}`,
         moveConversation,
         renameConversation,
         forkConversation,
@@ -1440,6 +1445,8 @@ export const useAgentConversation = ({
         errorMessage,
         failedSubmission,
         liveSteps: displaySteps,
+        queued,
+        activityTitle,
         thoughtDurations: projected.durations,
         thinkingStartedAt:
             thinkingStartedAtRef.current ?? runStartedAtRef.current,

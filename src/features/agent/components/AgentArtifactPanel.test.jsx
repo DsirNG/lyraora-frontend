@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import AgentArtifactPanel from "./AgentArtifactPanel";
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+    ...await importOriginal(),
     useTranslation: () => ({ t: (key) => key }),
 }));
 

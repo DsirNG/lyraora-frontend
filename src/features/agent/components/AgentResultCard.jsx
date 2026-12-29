@@ -106,7 +106,21 @@ export default function AgentResultCard({
     const lock = useRef(false);
     const card = resultCardModel(tool, result);
     const label = (key) => t(`agentCards.${key}`);
-    if (presentationTools.has(tool)) return <PresentationResultCard result={result} />;
+    if (presentationTools.has(tool)) {
+        return <PresentationResultCard result={result} onOpen={previewContext?.openPresentation} />;
+    }
+    const isMediaQuery = tool === "query_media_assets";
+    const displayTool = isMediaQuery ? t("blog.agentChat.mediaLibrary") : tool;
+    const mediaTotal = isMediaQuery && !card.failed
+        ? card.summary.find((item) => item.key === "total")?.value : undefined;
+    if (mediaTotal === "0") {
+        return (
+            <p className="flex items-center gap-2 px-1.5 text-caption leading-5 text-ink-muted">
+                <Check className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+                {t("blog.agentChat.noMediaMatches")}
+            </p>
+        );
+    }
     if (isWebResearchTool(tool)) return <WebResearchResultCard tool={tool} result={result} />;
     if (isAudioTool(tool)) return <AudioToolResultCard tool={tool} result={result} />;
     if (tool === "query_hot_topics")
@@ -216,7 +230,7 @@ export default function AgentResultCard({
         <Modal
             isOpen={detail !== null}
             onClose={() => setDetail(null)}
-            title={card.family === "tool" && tool ? `${label(card.family)} · ${tool}` : label(card.family)}
+            title={card.family === "tool" && tool ? `${label(card.family)} · ${displayTool}` : label(card.family)}
             width={640}
         >
             {["knowledge", "article"].includes(detail?.kind) ? (
@@ -287,10 +301,14 @@ export default function AgentResultCard({
                         />
                         <span className="min-w-0 flex-1 truncate">
                             <span className="text-ink-secondary">
-                                {label(card.family)}
+                                {isMediaQuery
+                                    ? mediaTotal && /^\d+$/.test(mediaTotal)
+                                        ? t("blog.agentChat.mediaMatches", { count: Number(mediaTotal) })
+                                        : displayTool
+                                    : label(card.family)}
                             </span>
-                            {card.family === "tool" && tool ? (
-                                <span className="ml-1.5 text-ink-faint">{tool}</span>
+                            {card.family === "tool" && tool && !isMediaQuery ? (
+                                <span className="ml-1.5 text-ink-faint">{displayTool}</span>
                             ) : null}
                             {imageFailure ? null : card.error ? (
                                 <span className="ml-1 text-danger">
@@ -484,7 +502,7 @@ export default function AgentResultCard({
                     </span>
                     {card.family === "tool" && tool ? (
                         <span className="max-w-[14rem] truncate rounded bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                            {tool}
+                            {displayTool}
                         </span>
                     ) : null}
                 </div>

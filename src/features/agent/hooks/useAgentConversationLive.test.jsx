@@ -14,6 +14,47 @@ function useHarness() {
     return { ...live, steps };
 }
 
+it("shows background acknowledgement only until execution starts or the turn changes", () => {
+    const { result } = renderHook(useHarness);
+    const emit = (event, data) => act(() => result.current.applyEvent("7", 0, { event, data }));
+    emit("accepted", { runVersion: 1, background: true });
+    expect(result.current.queued).toBe(true);
+    expect(result.current.steps).toHaveLength(0);
+    emit("started", { runVersion: 1 });
+    expect(result.current.queued).toBe(false);
+    emit("accepted", { runVersion: 2, background: true });
+    act(() => result.current.beginRunGeneration(3, { clearLive: false }));
+    expect(result.current.queued).toBe(false);
+    emit("accepted", { runVersion: 2, background: true });
+    expect(result.current.queued).toBe(false);
+});
+
+it("replaces transient activity on real work and clears it on a new turn", () => {
+    const { result } = renderHook(useHarness);
+    const emit = (id, event, data) => act(() => result.current.applyEvent("7", 0, { id, event, data }));
+    emit(1, "started", { runVersion: 2 });
+    const startedAt = result.current.thinkingStartedAtRef.current;
+    emit(2, "activity_title", { title: "核对图表比例" });
+    expect(result.current.activityTitle).toBe("核对图表比例");
+    expect(result.current.thinkingStartedAtRef.current).toBe(startedAt);
+    expect(result.current.steps).toEqual([]);
+    emit(3, "commentary", { message: "检查了数据" });
+    expect(result.current.activityTitle).toBe("");
+    emit(4, "activity_title", { title: "检查封面" });
+    act(() => result.current.beginRunGeneration(3, { clearLive: false }));
+    emit(5, "activity_title", { title: "上个会话" });
+    expect(result.current.activityTitle).toBe("");
+});
+
+it("retains distinct commentary, ignores replayed SSE IDs and displays string reviews", () => {
+    const { result } = renderHook(useHarness);
+    const emit = (id, event, data) => act(() => result.current.applyEvent("7", 0, {id, event, data}));
+    emit(1, "commentary", { message: "Checking sources", eventAt: "2026-12-29T00:00:00Z" });
+    emit(1, "commentary", { message: "Checking sources" });
+    emit(2, "reflection", "Reviewing the layout");
+    expect(result.current.steps.map(s => s.content)).toEqual(['{"message":"Checking sources"}', "Reviewing the layout"]);
+});
+
 describe("live image preview delivery", () => {
     it("shows preview before storage and replaces it when the persisted image arrives", () => {
         const { result } = renderHook(useHarness);

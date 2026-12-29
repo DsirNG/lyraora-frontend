@@ -10,11 +10,11 @@ const answer = { id: 3, kind: "answer", type: "answer", role: "assistant", conte
 const props = { chatScrollRef: { current: null }, stickToBottomRef: { current: true }, chatEndRef: { current: null }, steps: [], messages: [], timeline: [], approvals: [], historicalImageUrls: [], liveImageUrls: [], t: key => key };
 
 describe("PPT reply ownership", () => {
- it.each(["restored", "live"])("renders %s delivery in its reply, before message actions", mode => {
+ it.each(["restored", "live"])("renders %s delivery in its reply, before message actions", async mode => {
   const entries = [{ id: 1, role: "user", type: "user", content: "Create" }, result, answer];
   render(<AgentConversationTimeline {...props} {...(mode === "restored" ? { timeline: entries, messages: entries } : { steps: entries })} />);
   const card = screen.getByTestId("ppt-delivery");
-  const reply = screen.getByText("Finished").closest(".w-full.min-w-0");
+  const reply = (await screen.findByText("Finished")).closest(".w-full.min-w-0");
   expect(reply).toContainElement(card);
   const copy = reply.querySelector("button");
   expect(card.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

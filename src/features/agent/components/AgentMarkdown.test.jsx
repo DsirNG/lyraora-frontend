@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AgentMarkdown from "./AgentMarkdown";
 
@@ -16,6 +16,31 @@ vi.mock("@shared/ui/data-display/CodeBlock", () => ({
 }));
 
 describe("AgentMarkdown", () => {
+    it("updates Markdown while tokens arrive faster than the parse interval", () => {
+        vi.useFakeTimers();
+        try {
+            const { container, rerender } = render(<AgentMarkdown content="" isStreaming />);
+            for (let index = 1; index <= 12; index++) {
+                rerender(<AgentMarkdown content={"苹果磨砂玻璃封面效果".slice(0, index)} isStreaming />);
+                act(() => vi.advanceTimersByTime(12));
+            }
+            expect(container.querySelector(".prose").textContent.length).toBeGreaterThan(3);
+            rerender(<AgentMarkdown content="最终回答" />);
+            expect(container.querySelector(".prose")).toHaveTextContent("最终回答");
+        } finally { vi.useRealTimers(); }
+    });
+    it("renders bold page labels next to Chinese text without changing code examples", () => {
+        const content = [
+            "- **第 1 页：**突出换出率和余书数量。",
+            "- **第 2 页：**用横条对比两类书。",
+            "",
+            "`**第 3 页：**原样显示`",
+        ].join("\n");
+        const { container } = render(<AgentMarkdown content={content} />);
+        expect([...container.querySelectorAll("li strong")].map((node) => node.textContent)).toEqual(["第 1 页：", "第 2 页："]);
+        expect(container.querySelector("code")).toHaveTextContent("**第 3 页：**原样显示");
+    });
+
     it("renders generated image URLs with numeric path segments without treating them as math", () => {
         const url = "https://dinqor-content-automation.dinqor.workers.dev/api/public/blog/media/1/2026/11/a0ac0a92-ecbc-4c64-8a8f-809ec1b2ef60.png";
         const { container } = render(<AgentMarkdown content={`![可爱的小狗](${url})`} />);

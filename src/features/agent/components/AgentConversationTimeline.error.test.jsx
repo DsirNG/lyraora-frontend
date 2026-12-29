@@ -35,6 +35,98 @@ const baseProps = () => ({
 });
 
 describe("AgentConversationTimeline conversational error replies", () => {
+    it("shows public saved and live progress outside assistant answers", () => {
+        render(<AgentConversationTimeline {...baseProps()}
+            timeline={[{id:1,role:"assistant",kind:"commentary",content:'{"message":"I checked the product catalog."}'}]}
+            steps={[{type:"commentary",content:'{"stage":"draft","count":3,"title":""}'}]} />);
+        expect(screen.getByText("I checked the product catalog.")).toBeInTheDocument();
+        expect(screen.getByText("blog.agentChat.slideDraft")).toBeInTheDocument();
+        expect(screen.queryByTestId("message-assistant")).toBeNull();
+    });
+
+    it("uses the current plan and hides a redundant heading but keeps other milestones", () => {
+        render(<AgentConversationTimeline {...baseProps()} isActive steps={[
+            {type:"commentary",content:'{"message":"我会先核对试饮转化率和两款咖啡的购买占比。"}'},
+            {type:"plan",items:[{title:"编排三页试饮复盘",status:"IN_PROGRESS"}]},
+            {type:"thought",content:"**我先核对试饮转化率和购买占比。**"},
+            {type:"thought",content:"**检查标题对齐**"},
+        ]} />);
+        expect(screen.getByRole("status", {name:"编排三页试饮复盘"})).toBeInTheDocument();
+        expect(screen.queryByText("我先核对试饮转化率和购买占比。")).toBeNull();
+        expect(screen.getByText("检查标题对齐")).toBeInTheDocument();
+    });
+
+    it("uses live activity ahead of a saved plan and never reuses the last turn's step", () => {
+        const props = { ...baseProps(), isActive: true, timeline: [
+            { id: 1, kind: "plan", content: '[{"title":"检查版面","status":"IN_PROGRESS"}]' },
+        ] };
+        const { rerender } = render(<AgentConversationTimeline {...props} />);
+        expect(screen.getByRole("status", { name: "检查版面" })).toBeInTheDocument();
+        rerender(<AgentConversationTimeline {...props} activityTitle="核对条形图" />);
+        expect(screen.getByRole("status", { name: "核对条形图" })).toBeInTheDocument();
+        rerender(<AgentConversationTimeline {...props} steps={[{type:"user", content:"其他问题"}]} />);
+        expect(screen.getByRole("status", { name:"blog.agentChat.thinking" })).toBeInTheDocument();
+    });
+
+    it("keeps the newly changed numbers and detailed summaries when playback suppresses an introductory heading", () => {
+        render(<AgentConversationTimeline {...baseProps()} timeline={[
+            {id:1, kind:"commentary", content:'{"message":"我会先核对试饮转化率和两款咖啡的购买占比，再制作三页文稿。"}'},
+            {id:2, kind:"thought", content:"**我先核对试饮转化率和购买占比。**"},
+            {id:3, kind:"thought", content:"**我先核对试饮转化率和购买占比。**\n\n正文"},
+            {id:4, kind:"commentary", content:'{"message":"已经保存了第 12 页。"}'},
+            {id:5, kind:"thought", content:"**已经保存了第 1 页。**"},
+            {id:6, role:"user", kind:"message", content:"新任务"},
+            {id:7, kind:"thought", content:"**已经保存了第 12 页。**"},
+        ]} />);
+        expect(screen.getAllByText(/我先核对试饮转化率和购买占比。/)).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { expanded: false }));
+        expect(screen.getByText("正文")).toBeInTheDocument();
+        expect(screen.getByText("已经保存了第 1 页。")).toBeInTheDocument();
+        expect(screen.getAllByText("已经保存了第 12 页。")).toHaveLength(2);
+    });
+
+    it("keeps each finding once across saved and live rows without hiding edited or unrelated plan notes", () => {
+        const note = "120 ÷ 160 = 75%，剩余 40 本。";
+        const plan = (text) => [{ title: "换出率", status: "DONE", note: text }];
+        const saved = [{id:1,kind:"plan",content:JSON.stringify(plan(note))}];
+        const update = {type:"commentary",content:JSON.stringify({message:note})};
+        const { rerender } = render(<AgentConversationTimeline {...baseProps()} timeline={saved} steps={[update]} />);
+        expect(screen.getAllByText(note)).toHaveLength(1);
+        expect(screen.getByText(note).closest("li")).toBeNull();
+        const revised = "剩余 38 本。";
+        rerender(<AgentConversationTimeline {...baseProps()} steps={[{type:"plan",items:plan(revised)},update]} />);
+        expect(screen.getByText(revised)).toBeInTheDocument();
+        expect(screen.getByText(note)).toBeInTheDocument();
+        rerender(<AgentConversationTimeline {...baseProps()} timeline={saved} steps={[{type:"user",content:"下一场"}, update]} />);
+        expect(screen.getAllByText(note)).toHaveLength(2);
+        rerender(<AgentConversationTimeline {...baseProps()} timeline={[...saved,{id:2,kind:"commentary",content:update.content}]} />);
+        expect(screen.getAllByText(note)).toHaveLength(1);
+    });
+
+    it("keeps useful same-language headings in narrated turns and preserves detailed summaries", () => {
+        const saved = [{id:1,kind:"commentary",content:'{"message":"我会核算旧书交换比例。"}'}];
+        const steps = [
+            {type:"plan",items:[{title:"编排书脊图", status:"IN_PROGRESS"}]},
+            {type:"thought",content:"**Planning page structure**"},
+            {type:"thought",content:"**我校准横向条形图刻度**\n\n**Creating now**"},
+            {type:"thought",content:"**Review**\n\n正文"},
+        ];
+        const { rerender } = render(<AgentConversationTimeline {...baseProps()} timeline={saved} isActive
+            activityTitle="Designing the title slide" steps={steps} />);
+        expect(screen.queryByText(/Planning page|Creating now|Designing the title/)).toBeNull();
+        expect(screen.getByText("我校准横向条形图刻度")).toBeInTheDocument();
+        expect(screen.getByRole("status",{name:"编排书脊图"})).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button",{expanded:false}));
+        expect(screen.getByText("正文")).toBeInTheDocument();
+        rerender(<AgentConversationTimeline {...baseProps()} timeline={saved} steps={[
+            {type:"user",content:"Next task"},
+            {type:"commentary",content:'{"message":"I checked the inventory."}'},
+            {type:"thought",content:"**Checking remaining stock**\n\n**核对库存**"},
+        ]} />);
+        expect(screen.getByText("Checking remaining stock")).toBeInTheDocument();
+        expect(screen.queryByText("核对库存")).toBeNull();
+    });
+
     it("shows saved and live reviews as collapsed rows", () => {
         render(
             <AgentConversationTimeline
@@ -87,6 +179,21 @@ describe("AgentConversationTimeline conversational error replies", () => {
         expect(screen.getAllByTestId("message-assistant")).toHaveLength(1);
         expect(screen.getByTestId("message-assistant")).toHaveTextContent(
             `抱歉，这次未能完成：${errorText}`,
+        );
+    });
+
+    it("replaces the queue receipt with thinking when execution starts", () => {
+        const props = baseProps();
+        const { rerender } = render(
+            <AgentConversationTimeline {...props} isActive queued />,
+        );
+        expect(screen.getByRole("status")).toHaveAccessibleName(
+            "blog.agentChat.backgroundQueued",
+        );
+        expect(screen.queryByTestId("message-assistant")).toBeNull();
+        rerender(<AgentConversationTimeline {...props} isActive />);
+        expect(screen.getByRole("status")).toHaveAccessibleName(
+            "blog.agentChat.thinking",
         );
     });
 

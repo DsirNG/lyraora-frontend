@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import AgentApprovalCard from "./AgentApprovalCard";
@@ -19,7 +19,6 @@ import {
     ContextCompactionCard,
     SelfCheckCard,
 } from "./AgentTraceCard";
-import { parseToolPayload } from "../services/agentConversationService";
 import {
     formatImageReplyContent,
     imageToolResult,
@@ -28,9 +27,59 @@ import {
 } from "./imageResult";
 import { parseQuizPayload } from "./quizPayload";
 import AgentResultCard from "./AgentResultCard";
+import { isWebResearchTool } from "./webResearch";
+import { WebResearchGroup } from "./WebResearchResultCard";
 import { objectPayload } from "./resultCardModel";
 import { presentationResult, presentationTools } from "./presentation";
 import { arrangePresentationTimeline } from "./presentationTimeline";
+import AgentCommentary from "./AgentCommentary";
+import { matchesNarration, visibleThought } from "../utils/thoughtPreview";
+import { indexProgress, parsePlanItems } from "../utils/conversationState";
+import AgentSubagentGroup from "./AgentSubagentGroup";
+import { isSubagentTrace } from "./subagentModel";
+import { useAgentAnswerReveal } from "../hooks/useAgentAnswerReveal";
+
+function currentPlanStep(steps, timeline) {
+    const latest = steps.findLast((entry) => entry.type === "plan" || entry.type === "user") ??
+        timeline.findLast((entry) => entry.kind === "plan" || entry.role === "user" || entry.kind === "answer");
+    if ((latest?.kind ?? latest?.type) !== "plan") return null;
+    const items = parsePlanItems(latest.items ?? latest.content);
+    const title = items.find((item) => item?.status === "IN_PROGRESS")?.title;
+    return typeof title === "string" ? title.trim() : null;
+}
+
+// Leave the original indexes intact for thought durations and live message keys.
+const webGroupAt = (entries, index) => {
+    const isWeb = (entry) => (entry?.kind === "trace" || entry?.type === "trace") &&
+        isWebResearchTool(entry.tool);
+    if (isWeb(entries[index - 1])) return null;
+    let end = index + 1;
+    while (isWeb(entries[end])) end++;
+    const first = entries[index];
+    return <WebResearchGroup key={first.invocationId ?? first.id ?? index} traces={entries.slice(index, end)} />;
+};
+
+const subagentGroupAt = (
+    entries,
+    index,
+    { activeSubagentId, onSelectSubagent, fallbackModel, fallbackReasoning },
+) => {
+    if (isSubagentTrace(entries[index - 1])) return null;
+    let end = index + 1;
+    while (isSubagentTrace(entries[end])) end++;
+    const slice = entries.slice(index, end);
+    const first = slice[0];
+    return (
+        <AgentSubagentGroup
+            key={first.invocationId ?? first.id ?? index}
+            items={slice}
+            activeSubagentId={activeSubagentId}
+            onSelectSubagent={onSelectSubagent}
+            fallbackModel={fallbackModel}
+            fallbackReasoning={fallbackReasoning}
+        />
+    );
+};
 
 const quizSubmission = (messages, message) => {
     const quiz = parseQuizPayload(message);
@@ -99,6 +148,9 @@ const AgentConversationTimeline = memo(
         articleOutput,
         onOpenArticle,
         thoughtDurations = [],
+        queued = false,
+        activityTitle = "",
+        answerGeneration = 0,
         thinkingStartedAt,
         reconnecting,
         errorMessage,
@@ -114,10 +166,18 @@ const AgentConversationTimeline = memo(
         t,
         messageComponent: MessageComponent = AgentConversationMessage,
         thoughtComponent: ThoughtComponent = AgentThoughtCard,
+        activeSubagentId = null,
+        onSelectSubagent = null,
+        subagentModelFallback = "",
+        subagentReasoningFallback = "",
         loadingContent = null,
         scrollClassName = "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-20 sm:px-6",
-    }) => (
-        <div
+    }) => {
+        const answerReveal = useAgentAnswerReveal({ steps, timeline, active: Boolean(isActive || creating || running), generation: answerGeneration });
+        const progress = useMemo(() => indexProgress(timeline, steps), [timeline, steps]);
+        const planStep = currentPlanStep(steps, timeline);
+        const activity = matchesNarration(activityTitle, progress.latest || planStep) ? activityTitle : "";
+        return <div
             ref={chatScrollRef}
             onScroll={(event) => {
                 const element = event.currentTarget;
@@ -161,7 +221,7 @@ const AgentConversationTimeline = memo(
                             timeline,
                             isActive &&
                                 !steps.some((step) => step.type === "user"),
-                        ).map((message) => {
+                        ).map((message, index, entries) => {
                             if (message.imageGroup !== undefined)
                                 return message.imageGroup ? (
                                     <ImageToolResult
@@ -169,6 +229,8 @@ const AgentConversationTimeline = memo(
                                         group={message.imageGroup}
                                     />
                                 ) : null;
+                            if (message.kind === "commentary")
+                                return <AgentCommentary key={message.id} update={objectPayload(message.content)} t={t} />;
                             if (message.presentationProgress)
                                 return (
                                     <p
@@ -204,6 +266,15 @@ const AgentConversationTimeline = memo(
                                 );
                             }
                             if (message.kind === "trace") {
+                                if (isWebResearchTool(message.tool)) return webGroupAt(entries, index);
+                                if (isSubagentTrace(message)) {
+                                    return subagentGroupAt(entries, index, {
+                                        activeSubagentId,
+                                        onSelectSubagent,
+                                        fallbackModel: subagentModelFallback,
+                                        fallbackReasoning: subagentReasoningFallback,
+                                    });
+                                }
                                 if (
                                     message.tool !== "run_python" &&
                                     message.result &&
@@ -259,48 +330,54 @@ const AgentConversationTimeline = memo(
                                 if (message.steeringId)
                                     return <SteeringMessage key={message.id} step={message} t={t} MessageComponent={MessageComponent} />;
                                 return (
-                                    <MessageComponent
+                                    <div
                                         key={message.id}
-                                        role="user"
-                                        content={userText(message.content, t)}
-                                        attachments={message.attachments}
-                                        createdAt={message.createdAt}
-                                        editDisabled={
-                                            cardsDisabled || editPending
-                                        }
-                                        editPending={editPending}
-                                        onEdit={
-                                            cardsDisabled ||
-                                            editPending ||
-                                            !Number.isSafeInteger(
-                                                Number(message.id),
-                                            ) ||
-                                            Number(message.id) <= 0 ||
-                                            objectPayload(message.content)
-                                                .type === "submit_quiz"
-                                                ? undefined
-                                                : () =>
-                                                      onEditMessage(
-                                                          message.id,
-                                                          message.content,
-                                                      )
-                                        }
-                                        editing={
-                                            String(editingMessageId) ===
-                                            String(message.id)
-                                        }
-                                        editValue={editingText}
-                                        onEditChange={onEditingTextChange}
-                                        onEditCancel={onCancelEdit}
-                                        onEditSubmit={onSubmitEdit}
-                                    />
+                                        data-turn-anchor={String(message.id)}
+                                    >
+                                        <MessageComponent
+                                            role="user"
+                                            content={userText(message.content, t)}
+                                            attachments={message.attachments}
+                                            createdAt={message.createdAt}
+                                            editDisabled={
+                                                cardsDisabled || editPending
+                                            }
+                                            editPending={editPending}
+                                            onEdit={
+                                                cardsDisabled ||
+                                                editPending ||
+                                                !Number.isSafeInteger(
+                                                    Number(message.id),
+                                                ) ||
+                                                Number(message.id) <= 0 ||
+                                                objectPayload(message.content)
+                                                    .type === "submit_quiz"
+                                                    ? undefined
+                                                    : () =>
+                                                          onEditMessage(
+                                                              message.id,
+                                                              message.content,
+                                                          )
+                                            }
+                                            editing={
+                                                String(editingMessageId) ===
+                                                String(message.id)
+                                            }
+                                            editValue={editingText}
+                                            onEditChange={onEditingTextChange}
+                                            onEditCancel={onCancelEdit}
+                                            onEditSubmit={onSubmitEdit}
+                                        />
+                                    </div>
                                 );
                             }
                             if (message.kind === "thought") {
+                                const content = visibleThought(message.content, progress.before.get(message));
+                                if (!content) return null;
                                 return (
                                     <ThoughtComponent
                                         key={message.id}
-                                        content={message.content}
+                                        content={content}
                                         durationMs={message.durationMs}
                                     />
                                 );
@@ -380,9 +457,7 @@ const AgentConversationTimeline = memo(
                                 return (
                                     <PlanCard
                                         key={message.id}
-                                        items={parseToolPayload(
-                                            message.content,
-                                        )}
+                                        items={progress.planItems(message)}
                                         active={
                                             turnActive &&
                                             !hasLivePlan &&
@@ -395,7 +470,7 @@ const AgentConversationTimeline = memo(
                                 message.kind === "message"
                             ) {
                                 const displayContent = formatImageReplyContent(
-                                    message.content,
+                                    answerReveal.matches(message) ? answerReveal.content : message.content,
                                     historicalImageUrls,
                                 );
                                 if (
@@ -408,6 +483,7 @@ const AgentConversationTimeline = memo(
                                         key={message.id}
                                         role="assistant"
                                         content={displayContent}
+                                        isStreaming={Boolean(answerReveal.matches(message) && answerReveal.isStreaming)}
                                         imageUrls={historicalImageUrls}
                                         createdAt={message.createdAt}
                                         onRegenerate={
@@ -459,7 +535,7 @@ const AgentConversationTimeline = memo(
                     {arrangePresentationTimeline(
                         steps,
                         isActive || creating || running,
-                    ).map((step, index) => {
+                    ).map((step, index, entries) => {
                         if (step.imageGroup !== undefined)
                             return step.imageGroup ? (
                                 <ImageToolResult
@@ -467,6 +543,8 @@ const AgentConversationTimeline = memo(
                                     group={step.imageGroup}
                                 />
                             ) : null;
+                        if (step.type === "commentary")
+                            return <AgentCommentary key={`live-${index}`} update={objectPayload(step.content)} t={t} live />;
                         if (step.presentationProgress)
                             return (
                                 <p
@@ -491,14 +569,20 @@ const AgentConversationTimeline = memo(
                             return <SteeringMessage key={step.steeringKey} step={step} t={t} MessageComponent={MessageComponent} />;
                         if (step.type === "user")
                             return (
-                                <MessageComponent
+                                <div
                                     key={`live-${index}`}
-                                    role="user"
-                                    content={step.content}
-                                    attachments={step.attachments}
-                                />
+                                    data-turn-anchor={`live-${index}`}
+                                >
+                                    <MessageComponent
+                                        role="user"
+                                        content={step.content}
+                                        attachments={step.attachments}
+                                    />
+                                </div>
                             );
                         if (step.type === "thought") {
+                            const content = visibleThought(step.content, progress.before.get(step));
+                            if (!content) return null;
                             const thoughtIndex = steps
                                 .slice(0, index)
                                 .filter(
@@ -507,7 +591,7 @@ const AgentConversationTimeline = memo(
                             return (
                                 <ThoughtComponent
                                     key={`live-${index}`}
-                                    content={step.content}
+                                    content={content}
                                     durationMs={thoughtDurations[thoughtIndex]}
                                 />
                             );
@@ -516,7 +600,7 @@ const AgentConversationTimeline = memo(
                             return (
                                 <PlanCard
                                     key={`live-${index}`}
-                                    items={step.items}
+                                    items={progress.planItems(step)}
                                     active={Boolean(
                                         isActive || creating || running,
                                     )}
@@ -547,6 +631,15 @@ const AgentConversationTimeline = memo(
                                 />
                             );
                         if (step.type === "trace") {
+                            if (isWebResearchTool(step.tool)) return webGroupAt(entries, index);
+                            if (isSubagentTrace(step)) {
+                                return subagentGroupAt(entries, index, {
+                                    activeSubagentId,
+                                    onSelectSubagent,
+                                    fallbackModel: subagentModelFallback,
+                                    fallbackReasoning: subagentReasoningFallback,
+                                });
+                            }
                             if (
                                 step.tool !== "run_python" &&
                                 step.result &&
@@ -644,7 +737,7 @@ const AgentConversationTimeline = memo(
                                 ...(liveImageUrls || []),
                             ]);
                             const displayContent = formatImageReplyContent(
-                                step.content,
+                                answerReveal.matches(step) ? answerReveal.content : step.content,
                                 combinedUrls,
                             );
                             if (
@@ -658,7 +751,7 @@ const AgentConversationTimeline = memo(
                                     role="assistant"
                                     content={displayContent}
                                     imageUrls={combinedUrls}
-                                    isStreaming={step.type === "answer_delta"}
+                                    isStreaming={answerReveal.matches(step) ? answerReveal.isStreaming : step.type === "answer_delta"}
                                     onRegenerate={
                                         !cardsDisabled && onRegenerateMessage
                                             ? () => onRegenerateMessage()
@@ -759,7 +852,9 @@ const AgentConversationTimeline = memo(
                                 step.status === "running",
                         ) && (
                             <ThinkingIndicator
-                                label={t("blog.agentChat.thinking")}
+                                label={queued
+                                    ? t("blog.agentChat.backgroundQueued")
+                                    : activity || planStep || t("blog.agentChat.thinking")}
                                 startedAt={thinkingStartedAt}
                             />
                         )}
@@ -794,8 +889,8 @@ const AgentConversationTimeline = memo(
                     <div ref={chatEndRef} className="h-2" />
                 </div>
             )}
-        </div>
-    ),
+        </div>;
+    },
 );
 
 AgentConversationTimeline.displayName = "AgentConversationTimeline";

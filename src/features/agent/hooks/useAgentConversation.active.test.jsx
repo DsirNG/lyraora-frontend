@@ -52,6 +52,17 @@ beforeEach(() => {
 });
 
 describe("useAgentConversation active gate", () => {
+    it.each([403, 404, 503])("preserves HTTP %s as a page load failure without creating an assistant message", async status => {
+        agentConversationService.get.mockRejectedValueOnce(Object.assign(new Error("load failed"), { status }));
+        const { useAgentConversation } = await import("./useAgentConversation.js");
+        const { result } = renderHook(() => useAgentConversation({ conversationId: "42" }));
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.conversation).toMatchObject({ id: "42", status: "load_failed", loadErrorStatus: status });
+        expect(result.current.messages).toEqual([]);
+        expect(agentConversationService.subscribeEvents).not.toHaveBeenCalled();
+        expect(agentConversationService.markRead).not.toHaveBeenCalled();
+    });
+
     it("opens no conversation detail while another workspace view is on screen", async () => {
         const { useAgentConversation } = await import("./useAgentConversation.js");
         const { result } = renderHook(() =>

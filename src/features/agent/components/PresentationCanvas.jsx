@@ -22,6 +22,7 @@ export default function PresentationCanvas({
     palette,
     assets = [],
     editable = false,
+    selectable = false,
     compact = false,
     className = "",
     selected,
@@ -37,6 +38,7 @@ export default function PresentationCanvas({
     const [loadedKey, setLoadedKey] = useState(null);
     const [failedKey, setFailedKey] = useState(null);
     const elements = slide.elements || [];
+    const interactive = editable || selectable;
     const signature = JSON.stringify(elements.map(el => [el.fontFamily,el.bold,el.assetId,el.attachmentId]));
     const resourceKey = signature + JSON.stringify(assets.map(asset=>asset.url));
     const ready = loadedKey === resourceKey;
@@ -100,12 +102,18 @@ export default function PresentationCanvas({
                 const shadowId = el.type === "shape" && el.shadow ? `dinqor-shadow-${uid}-${index}` : null;
                 const gradCoords = hasGradient ? shapeGradientCoords(el.gradientAngle) : null;
                 const shapeFill = gradId ? `url(#${gradId})` : (el.fill || "none");
-                return <div key={index} role={editable ? "button" : undefined} tabIndex={editable ? 0 : undefined} aria-label={editable ? t("presentation.element",{index:index+1}) : undefined} aria-pressed={editable ? selected===index : undefined}
-                    className={`${styles.element} ${editable ? styles.editable : ""} ${editable && selected===index ? styles.selected : ""}`}
+                return <div key={index} role={interactive ? "button" : undefined} tabIndex={interactive ? 0 : undefined}
+                    data-slide-element={interactive ? index : undefined}
+                    aria-label={interactive ? t("presentation.element",{index:index+1}) : undefined} aria-pressed={interactive ? selected===index : undefined}
+                    onClick={selectable ? () => onSelect?.(index) : undefined}
+                    onKeyDown={selectable ? event => {
+                        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect?.(index); }
+                    } : undefined}
+                    className={`${styles.element} ${editable ? styles.editable : selectable ? "cursor-pointer" : ""} ${interactive && selected===index ? styles.selected : ""}`}
                     style={{left:el.x,top:el.y,width:el.width,height:el.height,opacity:el.opacity ?? 1,...(isText ? typography : {})}}
                     onFocus={()=>editable && onSelect?.(index)} onPointerDown={event=>start(event,index)}
                     onDoubleClick={event=>{if(editable && isText){event.stopPropagation();onSelect?.(index);setTyping(index);}}}>
-                    {isText ? typing===index ? <textarea autoFocus aria-label={t("presentation.textLayer",{index:index+1})} className={styles.textInput} style={typography} value={el.text}
+                    {isText ? typing===index ? <textarea autoFocus data-element-index={index} aria-label={t("presentation.textLayer",{index:index+1})} className={styles.textInput} style={typography} value={el.text}
                         onPointerDown={event=>event.stopPropagation()} onChange={event=>patch(index,{text:event.target.value})} onBlur={()=>{setTyping(null);onCommit?.(slide);}} onKeyDown={event=>event.stopPropagation()} />
                         : <div className={styles.text}>{el.text}</div>
                     : el.type==="shape" ? <svg width="100%" height="100%" viewBox={`0 0 ${el.width} ${el.height}`} style={{ overflow: el.shadow || (el.stroke && el.stroke !== "none") ? "visible" : undefined }} aria-hidden="true">

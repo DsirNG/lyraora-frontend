@@ -1,3 +1,4 @@
+import { MAX_MESSAGE_BYTES, MAX_MESSAGE_LENGTH, MAX_ATTACHMENTS } from "../utils/pasteAttachments";
 import { readEffort } from "../utils/reasoningEffort";
 /**
  * 博客智能体对话 API 封装
@@ -44,6 +45,16 @@ export const saveSelectedChatModel = (model) => {
     }
 };
 
+function checkedMessage(body) {
+    const tooMany = body.attachments?.length > MAX_ATTACHMENTS;
+    if (tooMany || body.content?.length > MAX_MESSAGE_LENGTH ||
+        new TextEncoder().encode(JSON.stringify(body)).byteLength > MAX_MESSAGE_BYTES) {
+        const key = tooMany ? "blog.agentChat.attachmentLimit" : "blog.agentChat.messageTooLong";
+        throw Object.assign(new Error(i18n.t(key)), { status: 413 });
+    }
+    return body;
+}
+
 export const agentConversationService = {
     exportModel: (model, format, signal) =>
         post("/api/agent/models/export", { model, format }, {
@@ -66,7 +77,7 @@ export const agentConversationService = {
         }),
     /** 用首条消息确定标题并创建会话壳；消息随后经 /messages/stream 执行。 */
     create: (content, { projectId, requestId, ...config } = {}) =>
-        post(BASE, projectId ? { content, projectId, requestId } : { content }, { dedupe: false, ...config }),
+        post(BASE, checkedMessage(projectId ? { content, projectId, requestId } : { content }), { dedupe: false, ...config }),
     projects: (page, signal) => get("/api/agent/projects", undefined, { params: { page }, signal, dedupe: false, _silent: true }),
     createProject: (name) => post("/api/agent/projects", { name }, { dedupe: false, _silent: true }),
     moveProject: (id, from, to) => put(`${BASE}/${id}/project`, { from, to }, { dedupe: false, _silent: true, _skipRetry: true }),
@@ -147,6 +158,8 @@ export const agentConversationService = {
     },
     /** 会话详情，返回 { conversation, messages } */
     get: (id, config) => get(`${BASE}/${id}`, undefined, config),
+    enableShare: (id, config) => post(`${BASE}/${id}/share`, {}, { dedupe: false, _silent: true, _skipRetry: true, ...config }),
+    getShared: (token, config) => get(`${BASE}/shared/${encodeURIComponent(token)}`, undefined, { _silent: true, dedupe: false, ...config }),
     rename: (id, title, config) => post(`${BASE}/${id}/title`, { title }, config),
     fork: (id, messageId, requestId, content, config) =>
         post(`${BASE}/${id}/fork`, { messageId, requestId, content }, { dedupe: false, ...config }),
@@ -176,9 +189,9 @@ export const agentConversationService = {
         const effort = readEffort(effectiveModel);
         return postStream(
             `${BASE}/${id}/messages/stream`,
-            {
+            checkedMessage({
                 content,
-                attachments,
+                attachments: attachments?.map(file => ({ id: file.id })),
                 deepThinking: Boolean(_deepThinking),
                 ...(effort ? { reasoningEffort: effort } : {}),
                 ...runtimeMentions(content),
@@ -194,7 +207,7 @@ export const agentConversationService = {
                     : "zh",
                 replyLanguage: getReplyLanguage(),
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-            },
+            }),
             { onEvent, ...config },
         );
     },

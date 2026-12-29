@@ -2,9 +2,12 @@ import { useTranslation } from "react-i18next";
 import FileArtifactIcon from "./FileArtifactIcon";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
+import PresentationReferences from "./PresentationReferences";
+import { readPresentationReferences } from "../utils/presentationReferences";
 import PluginIcon from "./PluginIcon";
 import { tokenizePluginMentions } from "./pluginMention";
 import AgentMessageActions from "./AgentMessageActions";
+import AgentThinkingOrb from "./AgentThinkingOrb";
 import { AgentThoughtCard } from "./AgentConversationMessage";
 import { formatImageReplyContent } from "./imageResult";
 
@@ -112,6 +115,7 @@ const WorkspaceAgentConversationMessage = ({
     const { t } = useTranslation();
     const formattedTime = formatMessageTime(createdAt);
     const isUser = role === "user";
+    const userMessage = isUser ? readPresentationReferences(content) : null;
 
     return (
         <div
@@ -131,6 +135,7 @@ const WorkspaceAgentConversationMessage = ({
                         }`}
                     >
                         <MessageAttachments attachments={attachments} />
+                        {userMessage.references.length > 0 && <PresentationReferences references={userMessage.references} />}
                         {editing ? (
                             <>
                                 <textarea
@@ -156,7 +161,7 @@ const WorkspaceAgentConversationMessage = ({
                                 </div>
                             </>
                         ) : (() => {
-                            const tokens = tokenizePluginMentions(content);
+                            const tokens = tokenizePluginMentions(userMessage.text);
                             if (
                                 !tokens.some(
                                     (token) => token.type === "mention",
@@ -164,7 +169,7 @@ const WorkspaceAgentConversationMessage = ({
                             ) {
                                 return (
                                     <span className="whitespace-pre-wrap">
-                                        {content}
+                                        {userMessage.text}
                                     </span>
                                 );
                             }
@@ -202,15 +207,7 @@ const WorkspaceAgentConversationMessage = ({
                             role="status"
                             aria-live="polite"
                         >
-                            {[0, 1, 2].map((index) => (
-                                <span
-                                    key={index}
-                                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
-                                    style={{
-                                        animationDelay: `${index * 140}ms`,
-                                    }}
-                                />
-                            ))}
+                            <AgentThinkingOrb />
                         </span>
                     )
                 ) : (
@@ -238,7 +235,7 @@ const WorkspaceAgentConversationMessage = ({
                             </span>
                         ) : null}
                         <AgentMessageActions
-                            content={content}
+                            content={userMessage?.text ?? content}
                             role={role}
                             isStreaming={isStreaming}
                             onEdit={onEdit}

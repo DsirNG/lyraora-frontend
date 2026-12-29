@@ -36,6 +36,8 @@ export const adminService = {
         post("/api/admin/sms/provider-test", { provider }, { timeout: 30000, _retry: 0, _silent: true, ...config }),
     conversationDiagnostics: ({ id, ...params }, config) =>
         get(`/api/admin/agent-conversations/${encodeURIComponent(id)}`, params, config),
+    listConversations: (params, config) =>
+        get("/api/admin/agent-conversations", params, config),
     getServiceSettings: ({ owner, section = "runtime" }, config) =>
         get(section === "runtime" ? `/api/admin/runtime-settings/${owner}` : `/api/admin/settings/${owner}/${section}`, undefined, config),
     saveServiceSettings: (owner, section, payload, config) =>

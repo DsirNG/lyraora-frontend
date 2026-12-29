@@ -181,6 +181,7 @@ export default function ProjectKnowledgePanel({
     conversationId = null,
     refreshToken = 0,
     onClose,
+    onEditingChange,
     onPreviewFile,
     onOpenConversation,
     onInsertAssetRef,
@@ -208,6 +209,7 @@ export default function ProjectKnowledgePanel({
     const [editorMode, setEditorMode] = useState(null); // null | "create" | "edit"
     const [draftPath, setDraftPath] = useState("");
     const [draftContent, setDraftContent] = useState("");
+    const [draftVersion, setDraftVersion] = useState(0);
     const [savingDoc, setSavingDoc] = useState(false);
     const [reviewBusy, setReviewBusy] = useState(null); // null | "confirmed" | "locked" | "unlock"
     const [unlockConfirmOpen, setUnlockConfirmOpen] = useState(false);
@@ -217,13 +219,22 @@ export default function ProjectKnowledgePanel({
     const mutationLockRef = useRef(false);
 
     useEffect(() => {
+        onEditingChange?.(Boolean(editorMode));
+    }, [editorMode, onEditingChange]);
+
+    // Reconnecting a hidden panel must not replay the original deep link.
+    const previousTarget = useRef({ initialPath, initialVersion, projectId });
+    useEffect(() => {
+        const previous = previousTarget.current;
+        if (previous.initialPath === initialPath && previous.initialVersion === initialVersion && previous.projectId === projectId) return;
+        if (editorMode) return;
+        previousTarget.current = { initialPath, initialVersion, projectId };
         if (initialPath) {
             setSelectedPath(initialPath);
             setSelectedVersion(initialVersion ? Number(initialVersion) : null);
-            setEditorMode(null);
             setTreeMobileOpen(false);
         }
-    }, [initialPath, initialVersion, projectId]);
+    }, [initialPath, initialVersion, projectId, editorMode]);
 
     useEffect(() => {
         if (!projectId) return undefined;
@@ -292,10 +303,7 @@ export default function ProjectKnowledgePanel({
         const handleKeyDown = (event) => {
             if (event.key !== "Escape") return;
             if (previewAsset || unlockConfirmOpen) return;
-            if (editorMode) {
-                setEditorMode(null);
-                return;
-            }
+            if (editorMode) return;
             onClose?.();
         };
         window.addEventListener("keydown", handleKeyDown);
@@ -363,6 +371,7 @@ export default function ProjectKnowledgePanel({
         if (!docDetail?.document) return;
         setDraftPath(docDetail.document.path);
         setDraftContent(docDetail.document.content || "");
+        setDraftVersion(Number(docDetail.document.version || 1));
         setEditorMode("edit");
     }, [docDetail]);
 
@@ -403,7 +412,7 @@ export default function ProjectKnowledgePanel({
         setSavingDoc(true);
         try {
             const expectedVersion =
-                editorMode === "create" ? 0 : Number(latestVersion || 0);
+                editorMode === "create" ? 0 : draftVersion;
             const result = await agentConversationService.saveProjectDocument(
                 projectId,
                 {
@@ -677,7 +686,8 @@ export default function ProjectKnowledgePanel({
                             aria-label={t("workspace.projects.kb.close")}
                             title={t("workspace.projects.kb.close")}
                             onClick={onClose}
-                            className="grid size-8 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                            disabled={Boolean(editorMode)}
+                            className="grid size-8 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                         >
                             <X size={16} />
                         </button>

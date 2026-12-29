@@ -8,10 +8,10 @@ import React from "react";
 const LoginAmbientBackdrop = () => (
     <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 select-none overflow-hidden bg-canvas"
+        className="pointer-events-none fixed inset-0 z-0 hidden select-none overflow-hidden bg-canvas md:block"
     >
         {/* Blurred workspace architecture layer */}
-        <div className="h-full w-full scale-[1.015] p-3 opacity-60 blur-[4.5px] sm:p-4">
+        <div className="h-full w-full scale-[1.015] p-4 opacity-60 blur-[4.5px]">
             <div className="grid h-full w-full grid-cols-1 gap-3 md:grid-cols-[248px_minmax(0,1fr)]">
                 {/* Left Sidebar Silhouette */}
                 <div className="hidden flex-col justify-between rounded-panel border border-border/70 bg-surface/80 p-4 md:flex">

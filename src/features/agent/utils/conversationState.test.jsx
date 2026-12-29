@@ -2,9 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
     getActiveImageGeneration,
     hasStreamingAnswer,
+    restoreProgressOrder,
 } from "./conversationState";
 
 describe("agent conversation presentation state", () => {
+    it("restores receipts between recorded updates without moving other turns or terminal answers", () => {
+        const make = (id, kind, second, runVersion = 1) => ({
+            id, kind, runVersion, role: kind === "message" ? "user" : kind === "tool_result" ? "tool" : "assistant",
+            createdAt: new Date(second * 1000).toISOString(),
+        });
+        const rows = [make(1, "message", 0), make(-1, "tool_result", 22), make(-2, "tool_result", 24),
+            make(2, "commentary", 1), make(3, "plan", 5), make(4, "thought", 12), make(5, "commentary", 23),
+            make(6, "answer", 25), make(7, "message", 0, 2), make(-3, "tool_result", 1, 2), make(8, "commentary", 2, 2)];
+        const restored = restoreProgressOrder(rows);
+        expect(restored.map((r) => r.id)).toEqual([1, 2, 3, 4, -1, 5, -2, 6, 7, -3, 8]);
+        expect(rows[1].id).toBe(-1);
+        expect(restoreProgressOrder(restored)).toEqual(restored);
+        const legacy = [rows[1], { ...rows[3], createdAt: "" }];
+        expect(restoreProgressOrder(legacy)).toEqual(legacy);
+    });
+
     it("keeps estimated image progress monotonic and clears it on terminal errors", () => {
         const steps = [
             { type: "tool", tool: "image_generate", phase: "start" },

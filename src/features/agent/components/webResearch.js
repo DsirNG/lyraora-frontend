@@ -23,20 +23,16 @@ export function webResearchResult(raw) {
         if (!url || seen.has(url)) return [];
         seen.add(url);
         return [{
-            sourceId: typeof source.sourceId === "string" ? source.sourceId : url,
             url,
-            title: typeof source.title === "string" ? source.title.slice(0, 300) : new URL(url).hostname,
-            snippet: typeof source.snippet === "string" ? source.snippet.slice(0, 1200) : "",
-            content: typeof source.content === "string" ? source.content.slice(0, 12000) : "",
-            publishedAt: typeof source.publishedAt === "string" ? source.publishedAt : null,
-            retrievedAt: typeof source.retrievedAt === "string" ? source.retrievedAt : null,
-            truncated: source.truncated === true,
+            host: new URL(url).hostname.replace(/^www\./i, ""),
+            title: typeof source.title === "string" ? source.title.trim().slice(0, 300) : "",
         }];
     });
     return {
         sources,
         failed: wrapper.ok === false || result.ok === false || data.ok === false,
-        errorCode: typeof data.errorCode === "string" ? data.errorCode : "WEB_PROVIDER_UNAVAILABLE",
+        errorCode: typeof data.errorCode === "string" && /^WEB_[A-Z_]+$/.test(data.errorCode)
+            ? data.errorCode : "WEB_PROVIDER_UNAVAILABLE",
         query: typeof data.query === "string" ? data.query.slice(0, 500) : "",
         url: safeSourceUrl(data.url || result.url || wrapper.url),
     };

@@ -113,6 +113,7 @@ const AdminUsersPage = () => {
                             {user.nickname}
                         </div>
                     )}
+                    <Link to={`/admin/agent-conversations?userId=${user.id}`} className="mt-1 block text-micro text-ink-muted hover:text-ink hover:underline">{t("conversationDiagnostics.userConversations")}</Link>
                 </div>
             ),
         },

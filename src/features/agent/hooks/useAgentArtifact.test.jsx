@@ -52,7 +52,7 @@ const harness = (initialSearch = "blogTaskId=7") =>
                 t,
                 toast,
             });
-            return { ...artifact, searchParams };
+            return { ...artifact, searchParams, setSearchParams };
         },
         { initialProps: { taskId: "7" } },
     );
@@ -124,6 +124,37 @@ describe("workspace server draft", () => {
         expect(saveArticleDraft.mock.calls[0][2].headers).toEqual(
             saveArticleDraft.mock.calls[1][2].headers,
         );
+    });
+
+    it("merges a late save into the currently open presentation URL", async () => {
+        const pending = Promise.withResolvers();
+        saveArticleDraft.mockReturnValueOnce(pending.promise);
+        const { result } = harness();
+        await waitFor(() => expect(result.current.artifactData).toEqual(taskData));
+        let saving;
+        act(() => {
+            saving = result.current.handleCreateArtifactDraft(edited);
+            result.current.setSearchParams(new URLSearchParams("blogTaskId=7&presentation=" + "a".repeat(32)));
+        });
+        await act(async () => {
+            pending.resolve({ id: 91 });
+            expect(await saving).toBe(true);
+        });
+        expect(result.current.searchParams.get("draftPostId")).toBe("91");
+        expect(result.current.searchParams.get("presentation")).toBe("a".repeat(32));
+    });
+
+    it("ignores a draft response after leaving the conversation", async () => {
+        const pending = Promise.withResolvers();
+        saveArticleDraft.mockReturnValueOnce(pending.promise);
+        const { result, unmount } = harness();
+        await waitFor(() => expect(result.current.artifactData).toEqual(taskData));
+        let saving;
+        act(() => { saving = result.current.handleCreateArtifactDraft(edited); });
+        unmount();
+        pending.resolve({ id: 91 });
+        expect(await saving).toBe(false);
+        expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("does not attach a late draft save to another article", async () => {

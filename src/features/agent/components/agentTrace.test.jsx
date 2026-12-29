@@ -7,6 +7,20 @@ import {
 
 import { parseArtifactPayload } from "./artifactPayload";
 
+it("hides internal tool discovery consistently in live and restored traces while retaining actual operations", () => {
+    const tools = ["search_tools", "load_tools", "search_web", "read_project_file"];
+    const messages = tools.flatMap((tool, index) => [
+        { id: index * 2, kind: "tool_call", invocationId: tool, content: JSON.stringify({ tool, args: { query: "cover" } }) },
+        { id: index * 2 + 1, kind: "tool_result", invocationId: tool, content: JSON.stringify({ tool, ok: true }) },
+    ]);
+    const steps = tools.flatMap((tool) => [
+        { type: "tool", tool, invocationId: tool, phase: "start" },
+        { type: "tool", tool, invocationId: tool, phase: "end", result: { ok: true } },
+    ]);
+    expect(mergeToolTraces(messages).map((entry) => entry.tool)).toEqual(["search_web", "read_project_file"]);
+    expect(mergeLiveTraces(steps).map((entry) => entry.tool)).toEqual(["search_web", "read_project_file"]);
+});
+
 it("collapses identical models only within a turn and preserves manual version selection", () => {
     const card = (id, runVersion, width) => ({
         id, runVersion, kind: "artifact", content: JSON.stringify({

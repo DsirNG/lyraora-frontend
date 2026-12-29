@@ -1,6 +1,10 @@
 # DinQorAI 前端架构
 
-管理后台 `/admin/agent-conversations?id=275` 提供管理员只读对话诊断，可粘贴会话链接、分页查看消息/工具执行/事件，并导出诊断 JSON。请求归 `features/admin/services`，复用统一 HTTP 客户端；Agent 和 Gateway 双重校验管理员身份。导出按捕获的记录 ID 上界分页读取，失败不生成残缺文件，含脱敏与截断标记；运行中的记录仍可能更新。
+会话分享使用独立公开路由 `/share/:shareToken`，只读取 `/api/agent/conversations/shared/:shareToken`。工作台通过分享图标的锚点浮层生成链接，不以私有 `/app/:conversationId` 地址分享。私有会话加载区分 HTTP 403（无权访问）、404（不存在）与可重试服务错误；失败页面不提供发送和编辑入口，也不把传输错误写成助手消息。
+
+管理对话消息默认使用只读对话视图：用户气泡、助手 Markdown、可折叠计划与文件元数据；长消息折叠，原文弹窗保留换行、制表符与空格，支持复制与 TXT 下载。记录视图及工具/事件分页继续保留。仅渲染诊断接口已返回并脱敏的数据，不代替用户发送或重跑。
+
+管理后台 `/admin/agent-conversations` 默认分页列出用户对话，支持用户 ID、标题和状态筛选；用户列表和详情可直接进入该用户的对话。筛选与列表页码保存在 URL，查看对话及返回时保留。`/admin/agent-conversations?id=275` 提供管理员只读对话诊断，可粘贴会话链接、分页查看消息/工具执行/事件，并导出诊断 JSON。请求归 `features/admin/services`，复用统一 HTTP 客户端；Agent 和 Gateway 双重校验管理员身份。导出按捕获的记录 ID 上界分页读取，失败不生成残缺文件，含脱敏与截断标记；运行中的记录仍可能更新。
 
 > 本文描述当前已落地的迁移状态和目标边界。目录迁移采用兼容出口渐进完成，不要求一次性移动所有历史文件。
 
@@ -268,3 +272,9 @@ LoginPage checks public SMS readiness and mounts the feature-owned SmsLoginForm 
 ## 管理端同源 API（2026-12-15）
 
 `build:admin` 将 `VITE_ADMIN_ORIGIN` 作为浏览器 API 基址，`VITE_ADMIN_API_ORIGIN` 仅作为管理站 Pages Worker 固定上游，不可配置为用户 API 或管理站自己。`dist-admin` 必须同时发布 `_worker.js` 和 `_routes.json`，不要套用用户站 `functions/`。发布前执行 `node --test scripts/admin-edge.test.mjs`。仅 `/api/auth/*` 和 `/api/admin/*` 可转发，跨站请求不放行，预览站只允许无凭据的公开短信配置 GET。用户站构建、支付和聊天不经过该代理。管理站仍使用 Bearer 和原有 Core 身份服务，不支持 Cookie 身份；独立身份上线时必须一起切换会话契约。
+
+## Agent 会话工作区
+
+`features/agent/hooks/useWorkspaceTabs` 归属当前聊天 Provider，维护标签、最近访问顺序、固定/临时预览和右栏收起状态；`useWorkspaceDocuments` 同步现有任务路由，等待浏览器导航被消费后再更新当前 PPT 地址。`WorkspaceAgentChat` 组合各业务面板并保护文章、知识库和 PPT 的编辑草稿。隐藏面板使用 React Activity 释放轮询与监听，切换会话后释放全部会话内状态。
+
+PPT 摘录和文本解析集中在 `utils/presentationReferences.js`，输入框、历史消息、重新编辑和失败恢复共用该契约。服务仍走现有 HTTP 与消息接口；引用中的工具名不参与 `runtimeMentions`。标签和未提交草稿只保留在当前页面内存，刷新后根据 URL 重新加载服务端任务。

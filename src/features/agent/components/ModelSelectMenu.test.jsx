@@ -10,6 +10,24 @@ describe("ModelSelectMenu reasoning effort indicator", () => {
         reasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
     };
 
+    it("offers Ultra only with the Agent capability and Max, and ignores a stale selection", () => {
+        const model = { ...astra, supportsUltra: true };
+        const menu = item => <ModelSelectMenu models={[item]} value={item.model} t={key => key} />;
+        const { rerender } = render(menu(model));
+        fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.selectModel" }));
+        const slider = screen.getByRole("slider");
+        expect(slider).toHaveAttribute("max", "5");
+        fireEvent.change(slider, { target: { value: "5" } });
+        expect(screen.getByText("blog.agentChat.effort.ultraHint")).toBeVisible();
+        expect(localStorage.getItem("agent.reasoningEffort.gpt-6.3-astra")).toBe("ultra");
+        rerender(menu(astra));
+        expect(slider).toHaveAttribute("max", "4");
+        expect(slider).toHaveAttribute("aria-valuetext", "blog.agentChat.effort.medium");
+        rerender(menu({ ...model, reasoningEfforts: ["low", "medium"] }));
+        expect(slider).toHaveAttribute("max", "1");
+        localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
+    });
+
     it("updates data-effort and renders dual animated particle streams as slider tier changes", () => {
         const { container } = render(
             <ModelSelectMenu

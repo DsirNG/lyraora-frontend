@@ -44,7 +44,7 @@ const groups = [
             ["orders", "admin.ops.orders", CircleDollarSign],
             ["billing-rules", "admin.settings.titles.billing", CircleDollarSign],
             ["tasks", "admin.ops.tasks", Workflow],
-            ["agent-conversations", "conversationDiagnostics.title", MessagesSquare],
+            ["agent-conversations", "conversationDiagnostics.listTitle", MessagesSquare],
             ["generation-tasks", "admin.ops.generationTasks", Image],
             ["logs", "admin.systemLogs.title", ScrollText],
         ],

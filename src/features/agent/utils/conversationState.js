@@ -52,6 +52,77 @@ export const parsePlanItems = (planJson) => {
     }
 };
 
+/** Keep the transcript intact. A plan can be revised after a finding has
+ * already appeared below it, including across a saved/live stream boundary. */
+export function indexProgress(timeline, steps) {
+    const notes = new Map();
+    const before = new Map();
+    let reported = new Set();
+    let latest = "";
+    let version;
+    for (const entries of [timeline, steps]) {
+        for (const entry of entries) {
+            const kind = entry.kind ?? entry.type;
+            const next = entry.runVersion == null ? undefined : String(entry.runVersion);
+            if (entry.role === "user" || kind === "user" || kind === "answer" ||
+                (version !== undefined && next !== undefined && next !== version)) {
+                reported = new Set();
+                latest = "";
+            }
+            if (next !== undefined) version = next;
+            if (kind === "plan") notes.set(entry, reported);
+            if (kind === "thought" && latest) before.set(entry, latest);
+            if (kind !== "commentary") continue;
+            let value;
+            try {
+                value = JSON.parse(entry.content)?.message;
+            } catch {
+                continue;
+            }
+            if (typeof value !== "string" || !value.trim()) continue;
+            latest = value.trim();
+            reported.add(latest);
+        }
+    }
+    return {
+        latest,
+        before,
+        planItems(entry) {
+            const seen = notes.get(entry);
+            const items = parsePlanItems(entry.items ?? entry.content);
+            if (!seen?.size) return items;
+            return items.map((item) => item?.status === "DONE" && typeof item.note === "string" && seen.has(item.note.trim())
+                ? { ...item, note: "" } : item);
+        },
+    };
+}
+
+/** Workspace results arrive separately from chat messages. Interleave them by
+ * their recorded times within a narrated turn, keeping user and answer boundaries. */
+export function restoreProgressOrder(messages) {
+    const ordered = messages.slice();
+    let start = 0;
+    const flush = (end) => {
+        if (end - start < 2) return;
+        const segment = ordered.slice(start, end);
+        if (!segment.some((row) => row.kind === "commentary") ||
+            !segment.some((row) => row.kind === "tool_result" && row.id < 0)) return;
+        const timed = segment.map((row) => ({ row, time: Date.parse(row.createdAt) }));
+        if (timed.some(({ time }) => !Number.isFinite(time))) return;
+        timed.sort((a, b) => a.time - b.time);
+        timed.forEach(({ row }, index) => { ordered[start + index] = row; });
+    };
+    messages.forEach((row, index) => {
+        const boundary = row.role === "user" || row.kind === "answer";
+        if (boundary || row.runVersion !== messages[start]?.runVersion) {
+            flush(index);
+            start = boundary ? index + 1 : index;
+        }
+    });
+    flush(messages.length);
+    return ordered;
+}
+
 /**
  * Plans created before plan messages were persisted still exist in planJson.
  * Reinsert those legacy plans after the task-introduction thought so they remain

@@ -33,6 +33,9 @@ const McpOAuthAuthorizePage = React.lazy(
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
+const SharedAgentConversation = React.lazy(
+    () => import("@features/agent/pages/SharedAgentConversation"),
+);
 const LazyNotificationProvider = React.lazy(() =>
     import("@features/blog").then((module) => ({
         default: module.NotificationProvider,
@@ -125,6 +128,10 @@ export const appRoutes = [
                     ],
                 },
                 adminRoute,
+                {
+                    path: "/share/:shareToken",
+                    element: <LazyPage><SharedAgentConversation /></LazyPage>,
+                },
                 {
                     path: "/workspace/blog-manage",
                     element: <LegacyContentRedirect view="articles" />,

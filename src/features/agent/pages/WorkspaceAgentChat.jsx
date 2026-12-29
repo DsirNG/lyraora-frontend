@@ -1,7 +1,10 @@
+import { MAX_MESSAGE_LENGTH } from "../utils/pasteAttachments";
+import { readPresentationReferences, referenceKey, withPresentationReferences } from "../utils/presentationReferences";
 import Button from "@shared/ui/primitives/Button";
 import { GallerySources } from "../components/gallerySources";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import React, {
+    Activity,
     useCallback,
     useEffect,
     useMemo,
@@ -48,15 +51,23 @@ import WorkspaceAgentConversationMessage, {
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
-import { normalizePresentationId } from "../components/presentation";
+import WorkspacePanelTabs, { RestoreWorkspacePanel } from "../components/WorkspacePanelTabs";
+import panelStyles from "../components/AgentPresentationPanel.module.css";
+import useWorkspaceDocuments from "../hooks/useWorkspaceDocuments";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
+import AgentSubagentPanel from "../components/AgentSubagentPanel";
+import AgentTurnRail from "../components/AgentTurnRail";
+import AgentConversationShare from "../components/AgentConversationShare";
+import AgentConversationUnavailable from "../components/AgentConversationUnavailable";
+import { buildConversationTurns } from "../utils/turnNavigation";
+import { collectConversationSubagents } from "../components/subagentModel";
+import { readEffort } from "../utils/reasoningEffort";
 import ProjectKnowledgePanel from "../components/ProjectKnowledgePanel";
 import { ProjectKnowledgeOpenerContext } from "../components/projectKnowledgeTree";
 import { conversationImages } from "../components/conversationImages";
 import {
-    GalleryEntry,
     AgentImagePreviewProvider,
     AgentImagePreviewPanel,
     useAgentImagePreview,
@@ -107,16 +118,20 @@ const clampSidePanelWidth = (pct, containerWidth) => {
 };
 
 const WorkspaceAgentChatContent = () => {
+    const workspace = useAgentImagePreview();
     const {
         image,
         file,
         artifact: previewArtifact,
         post: previewPost,
-        openPost,
+        subagent,
         openFile,
-        openImage,
-        openArtifact,
-    } = useAgentImagePreview();
+        openSubagent,
+        activeTab,
+        collapsed,
+        openDocument,
+        closeTab,
+    } = workspace;
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -126,17 +141,20 @@ const WorkspaceAgentChatContent = () => {
         openProjectKnowledge,
         closeProjectKnowledge,
     } = agent;
-    const handleOpenProjectKnowledgeFromChat = useCallback(
-        (target) => {
-            if (!openProjectKnowledge) return;
-            openImage(null);
-            openFile(null);
-            openArtifact(null);
-            openPost(null);
-            openProjectKnowledge(target);
-        },
-        [openArtifact, openFile, openImage, openPost, openProjectKnowledge],
+    const [editingKnowledge, setEditingKnowledge] = useState(null);
+    const knowledgePanel = editingKnowledge || projectKnowledge;
+    const rememberKnowledgeDraft = useCallback(
+        editing => setEditingKnowledge(editing ? knowledgePanel : null),
+        [knowledgePanel],
     );
+    const handleOpenProjectKnowledgeFromChat = useCallback((target) => {
+        if (!openProjectKnowledge) return;
+        if (editingKnowledge && target?.projectId && target.projectId !== editingKnowledge.projectId) {
+            openDocument("knowledge", editingKnowledge.projectId);
+            return;
+        }
+        openProjectKnowledge(target);
+    }, [editingKnowledge, openDocument, openProjectKnowledge]);
     const { conversationId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedBlogTaskId = searchParams.get("blogTaskId");
@@ -156,8 +174,9 @@ const WorkspaceAgentChatContent = () => {
         userInfo?.nickname || userInfo?.username || "XanderDING";
 
     const [input, setInput] = useState("");
+    const [references, setReferences] = useState([]);
     const [previewPlugin, setPreviewPlugin] = useState(null);
-    const [articleEditing, setArticleEditing] = useState(false);
+    const [editingArticleId, setEditingArticleId] = useState(null);
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [publishOpen, setPublishOpen] = useState(false);
     const [publishPlatform, setPublishPlatform] = useState("csdn");
@@ -181,6 +200,7 @@ const WorkspaceAgentChatContent = () => {
         attachmentItems,
         uploadingAttachments,
         handleFilesSelected,
+        textActions,
         handleRemoveAttachment,
         handleRetryAttachment,
         clearAttachments,
@@ -189,6 +209,18 @@ const WorkspaceAgentChatContent = () => {
 
     const fileInputRef = useRef(null);
     const textareaRef = useRef(null);
+    const addReference = reference => {
+        setReferences(current => {
+            const index = current.findIndex(item => referenceKey(item) === referenceKey(reference));
+            return index < 0 ? [...current, reference] : current.map((item, i) => i === index ? reference : item);
+        });
+        if (window.innerWidth < 1024 && !collapsed) workspace.togglePanel();
+        textareaRef.current?.focus({ preventScroll: true });
+    };
+    const clearReferences = useCallback(sent => {
+        if (sent.length) setReferences(current => current.filter(item => !sent.includes(item)));
+    }, []);
+    const referenceProps = { references, onRemoveReference: item => clearReferences([item]) };
     const chatEndRef = useRef(null);
     const chatScrollRef = useRef(null);
     const stickToBottomRef = useRef(true);
@@ -225,6 +257,8 @@ const WorkspaceAgentChatContent = () => {
         failedSubmission,
         liveSteps,
         thoughtDurations,
+        queued,
+        activityTitle,
         thinkingStartedAt,
         sendMessage,
         steerMessage,
@@ -306,12 +340,11 @@ const WorkspaceAgentChatContent = () => {
     );
 
     useEffect(() => {
-        setArticleEditing(false);
+        setEditingArticleId(null);
         setMemoryOpen(false);
         setPublishOpen(false);
         setFilePreview(null);
-        openPost(null);
-    }, [conversationId, openPost]);
+    }, [conversationId]);
 
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
@@ -323,6 +356,8 @@ const WorkspaceAgentChatContent = () => {
     const visibleLiveSteps = conversationMatchesRoute ? liveSteps : EMPTY_ITEMS;
     const visibleApprovals = conversationMatchesRoute ? approvals : EMPTY_ITEMS;
     const pageLoading = loading || !conversationMatchesRoute;
+    const loadFailed = conversationMatchesRoute && conversation?.status === "load_failed";
+    const canShare = workspaceView === "chat" && conversationId && conversationMatchesRoute && !pageLoading && !loadFailed;
     const visibleThoughtDurations = conversationMatchesRoute
         ? thoughtDurations
         : EMPTY_ITEMS;
@@ -339,13 +374,16 @@ const WorkspaceAgentChatContent = () => {
         )
             return;
         restoredFailure.current = failedSubmission;
-        if (input || attachmentItems.length) return;
-        setInput(failedSubmission.content);
+        if (input || attachmentItems.length || references.length) return;
+        const failed = readPresentationReferences(failedSubmission.content);
+        setInput(failed.text);
+        setReferences(failed.references);
         restoreAttachments(failedSubmission.attachments);
     }, [
         failedSubmission,
         conversationId,
         input,
+        references.length,
         attachmentItems,
         restoreAttachments,
     ]);
@@ -355,6 +393,9 @@ const WorkspaceAgentChatContent = () => {
     const isActive =
         conversationMatchesRoute &&
         (running || conversation?.status === "running");
+    // A cancelled turn is ready for a follow-up. A pending cancellation is still running.
+    const isPaused = conversationMatchesRoute && conversation?.status === "ready" &&
+        Number(conversation.cancelRequested) === 1 && !isActive && !visibleCancelling;
     const awaitingApproval =
         conversationMatchesRoute &&
         conversation?.status === "awaiting_approval";
@@ -373,11 +414,15 @@ const WorkspaceAgentChatContent = () => {
             ),
         [visibleMessages, visibleWorkspaceResults, visibleLiveSteps],
     );
-    const blogTaskId =
-        conversationMatchesRoute &&
-        outputs.article?.taskId === requestedBlogTaskId
+    // A later tool result must not replace the article that owns an unsaved draft.
+    const blogTaskId = editingArticleId || (
+        conversationMatchesRoute && outputs.article?.taskId === requestedBlogTaskId
             ? requestedBlogTaskId
-            : null;
+            : null
+    );
+    useWorkspaceDocuments(workspace, {
+        searchParams, setSearchParams, blogTaskId, knowledgePanel, projectKnowledge,
+    });
     const artifact = useAgentArtifact({
         stayInWorkspace: true,
         blogTaskId,
@@ -429,7 +474,7 @@ const WorkspaceAgentChatContent = () => {
         const taskId = outputs.article?.taskId;
         if (
             !taskId ||
-            articleEditing ||
+            editingArticleId ||
             blogTaskId === taskId ||
             searchParams.get("closedTaskId") === taskId
         )
@@ -441,7 +486,7 @@ const WorkspaceAgentChatContent = () => {
         next.delete("closedTaskId");
         setSearchParams(next, { replace: true });
     }, [
-        articleEditing,
+        editingArticleId,
         blogTaskId,
         outputs.article?.taskId,
         searchParams,
@@ -449,10 +494,12 @@ const WorkspaceAgentChatContent = () => {
     ]);
 
     const reopenArticle = () => {
-        if (!outputs.article?.taskId) return;
+        const taskId = editingArticleId || outputs.article?.taskId;
+        if (!taskId) return;
+        openDocument("article", taskId);
         const next = new URLSearchParams(searchParams);
         next.delete("presentation");
-        next.set("blogTaskId", outputs.article.taskId);
+        next.set("blogTaskId", taskId);
         next.delete("closedTaskId");
         setSearchParams(next, { replace: true });
     };
@@ -485,6 +532,31 @@ const WorkspaceAgentChatContent = () => {
         () => conversationImages(timeline, steps),
         [timeline, steps],
     );
+    const conversationTurns = useMemo(
+        () => buildConversationTurns(gallery.timeline, gallery.steps, t),
+        [gallery.timeline, gallery.steps, t],
+    );
+    const handleJumpToTurn = useCallback((turnId, reduced = false) => {
+        const container = chatScrollRef.current;
+        if (!container) return;
+        const escaped =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+                ? CSS.escape(String(turnId))
+                : String(turnId).replace(/["\\]/g, "\\$&");
+        const target = container.querySelector(`[data-turn-anchor="${escaped}"]`);
+        if (!target) return;
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const nextTop = Math.max(
+            0,
+            container.scrollTop + (targetRect.top - containerRect.top) - 16,
+        );
+        stickToBottomRef.current = false;
+        container.scrollTo?.({
+            top: nextTop,
+            behavior: reduced ? "auto" : "smooth",
+        });
+    }, []);
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
     const activeImageGeneration = useMemo(
         () => getActiveImageGeneration(steps),
@@ -535,10 +607,13 @@ const WorkspaceAgentChatContent = () => {
     }, [conversationId, pageLoading, showingTimeline]);
 
     const submitText = useCallback(
-        async (text, selectedAttachments = [], draft = text) => {
-            const trimmed =
-                text.trim() || t("blog.agentChat.analyzeAttachments");
+        async (text, selectedAttachments = [], draft = text, quotes = []) => {
+            const trimmed = withPresentationReferences(text.trim() || t("blog.agentChat.analyzeAttachments"), quotes);
             if (!trimmed && selectedAttachments.length === 0) return;
+            if (trimmed.length > MAX_MESSAGE_LENGTH) {
+                toast.warning(t(quotes.length ? "slideQuote.tooLong" : "blog.agentChat.messageTooLong"));
+                return;
+            }
             stickToBottomRef.current = true;
             setShowScrollToBottom(false);
 
@@ -554,7 +629,9 @@ const WorkspaceAgentChatContent = () => {
                     });
                     setInput((current) => (current === draft ? "" : current));
                     clearAttachments(selectedAttachments);
+                    clearReferences(quotes);
                 } catch (error) {
+                    if (isRequestCancelled(error)) return;
                     toast.error(
                         error.message || t("blog.agentChat.sendFailed"),
                     );
@@ -563,6 +640,7 @@ const WorkspaceAgentChatContent = () => {
             }
             setInput((current) => (current === draft ? "" : current));
             clearAttachments(selectedAttachments);
+            clearReferences(quotes);
             // A new user turn owns a new result surface. Do not keep the previous
             // generated-article panel visible while this turn is running.
             setSearchParams(
@@ -586,6 +664,7 @@ const WorkspaceAgentChatContent = () => {
         },
         [
             clearAttachments,
+            clearReferences,
             conversationId,
             createConversation,
             navigate,
@@ -600,7 +679,7 @@ const WorkspaceAgentChatContent = () => {
         (id, content) => {
             editVersion.current = conversation?.runVersion;
             setEditingMessageId(id);
-            setEditingText(content || "");
+            setEditingText(readPresentationReferences(content).text);
         },
         [conversation?.runVersion],
     );
@@ -609,6 +688,10 @@ const WorkspaceAgentChatContent = () => {
         async (confirmed = false) => {
             const text = editingText.trim();
             if (!text || locked || editPending) return;
+            if (text.length > MAX_MESSAGE_LENGTH) {
+                toast.warning(t("blog.agentChat.messageTooLong"));
+                return;
+            }
             const index = visibleMessages.findIndex(
                 (message) => String(message.id) === String(editingMessageId),
             );
@@ -646,7 +729,12 @@ const WorkspaceAgentChatContent = () => {
                 setEditPending(false);
             };
             try {
-                await sendMessage(text, {
+                const quoted = withPresentationReferences(text, readPresentationReferences(original.content).references);
+                if (quoted.length > MAX_MESSAGE_LENGTH) {
+                    toast.warning(t("slideQuote.tooLong"));
+                    return;
+                }
+                await sendMessage(quoted, {
                     edit: {
                         messageId: Number(original.id),
                         version,
@@ -706,13 +794,13 @@ const WorkspaceAgentChatContent = () => {
             // Only an unaccepted submission needs a new user message.
             if (retry) {
                 if (
-                    input === retry.content &&
+                    withPresentationReferences(input, references) === retry.content &&
                     attachments.length === retry.attachments.length &&
                     attachments.every(
                         (file, i) => file.url === retry.attachments[i].url,
                     )
                 ) {
-                    void submitText(input, attachments);
+                    void submitText(input, attachments, input, references);
                 } else {
                     void sendMessage(retry.content, {
                         attachments: retry.attachments,
@@ -753,6 +841,7 @@ const WorkspaceAgentChatContent = () => {
             conversationId,
             input,
             attachments,
+            references,
             submitText,
             sendMessage,
         ],
@@ -760,19 +849,20 @@ const WorkspaceAgentChatContent = () => {
 
     const handleSubmit = async (mode) => {
         if (isActive) {
-            const instruction = input.trim();
+            const instruction = withPresentationReferences(input, references);
             if (visibleCancelling || steering || pageLoading || creating) return;
             if (attachmentItems.length || uploadingAttachments || attachments.length) {
                 toast.warning(t("blog.agentChat.steerTextOnly"));
                 return;
             }
-            if (!instruction) return;
+            if (!input.trim()) return;
             if (instruction.length > 2000) {
                 toast.warning(t("blog.agentChat.steerTooLong"));
                 return;
             }
             try {
                 if (await steerMessage(instruction)) {
+                    clearReferences(references);
                     setInput((draft) => draft === input ? "" : draft);
                 }
             } catch (error) {
@@ -784,16 +874,33 @@ const WorkspaceAgentChatContent = () => {
             return;
         }
         if (locked || uploadingAttachments) return;
+        if (attachmentItems.some(item => item.paste && item.status === "error")) {
+            toast.warning(t("blog.agentChat.pasteNeedsRetry"));
+            return;
+        }
+        if (input.trim().length > MAX_MESSAGE_LENGTH) {
+            if (textActions.attachText(input)) {
+                setInput("");
+                toast.info(t("blog.agentChat.convertedDraft"));
+            }
+            return;
+        }
+        if (mode === "resume") {
+            if (isPaused && !input.trim() && !attachmentItems.length && !attachments.length) {
+                await submitText(t("blog.agentChat.resumePrompt"), [], input);
+            }
+            return;
+        }
         if (mode === "storybook") {
             const topic = input.trim() || t(attachments.length ? "storybook.fromFiles" : "storybook.surprise");
-            await submitText("@create_storybook " + t("storybook.prompt") + " " + topic, attachments, input);
+            await submitText("@create_storybook " + t("storybook.prompt") + " " + topic, attachments, input, references);
             return;
         }
         if (!input.trim() && attachments.length === 0) {
             toast.warning(t("blog.agentChat.inputRequired"));
             return;
         }
-        await submitText(input, attachments);
+        await submitText(input, attachments, input, references);
     };
 
     const chooseWorkspacePrompt = (prompt) => {
@@ -872,35 +979,56 @@ const WorkspaceAgentChatContent = () => {
     const canSend =
         Boolean(input.trim() || attachments.length) && !uploadingAttachments;
 
-    const hasPresentationPanel = Boolean(
-        normalizePresentationId(searchParams.get("presentation")),
+    const fallbackReasoning = useMemo(() => {
+        const activeModel = availableModels.find(
+            (item) => item.model === selectedModel,
+        );
+        return activeModel ? readEffort(activeModel.model, activeModel) : "";
+    }, [availableModels, selectedModel]);
+
+    const conversationSubagents = useMemo(
+        () =>
+            collectConversationSubagents(gallery.timeline, gallery.steps, {
+                fallbackModel: selectedModel,
+                fallbackReasoning,
+                t,
+            }),
+        [
+            fallbackReasoning,
+            gallery.steps,
+            gallery.timeline,
+            selectedModel,
+            t,
+        ],
     );
-    const hasProjectKnowledgePanel = Boolean(
-        projectKnowledge &&
-        !image &&
-        !file &&
-        !previewArtifact &&
-        !previewPost &&
-        !hasPresentationPanel,
+
+    const handleSelectSubagent = useCallback(
+        (item) => {
+            if (!item) return;
+            openSubagent({ id: item.id, mode: "detail" });
+        },
+        [openSubagent],
     );
-    const hasArticlePanel = Boolean(
-        blogTaskId &&
-        !image &&
-        !file &&
-        !previewArtifact &&
-        !previewPost &&
-        !hasProjectKnowledgePanel &&
-        !searchParams.has("presentation"),
-    );
-    const hasSidePanel = Boolean(
-        previewArtifact ||
-        previewPost ||
-        file ||
-        image ||
-        hasPresentationPanel ||
-        hasProjectKnowledgePanel ||
-        hasArticlePanel,
-    );
+
+    const handleShowSubagentOverview = useCallback(() => {
+        openSubagent({ id: subagent?.id || null, mode: "overview" });
+    }, [openSubagent, subagent?.id]);
+
+    const panel = collapsed ? null : activeTab;
+    const hasSubagentPanel = panel?.kind === "subagent";
+    const hasProjectKnowledgePanel = panel?.kind === "knowledge";
+    const hasPresentationPanel = panel?.kind === "presentation";
+    const hasArticlePanel = panel?.kind === "article";
+    const hasSidePanel = Boolean(panel);
+    const protectedTab = tab => Boolean(tab.protected ||
+        (tab.kind === "knowledge" && editingKnowledge) ||
+        (tab.kind === "article" && (editingArticleId || artifact.isSavingDraft)));
+    const closePanel = tab => {
+        if (!tab || protectedTab(tab)) return;
+        if (tab.kind === "article") artifact.handleCloseArtifact();
+        if (tab.kind === "knowledge") closeProjectKnowledge?.();
+        closeTab(tab.key);
+    };
 
     const persistSidePanelWidth = useCallback((nextWidth) => {
         try {
@@ -976,7 +1104,9 @@ const WorkspaceAgentChatContent = () => {
         (event) => {
             const containerWidth =
                 splitContainerRef.current?.getBoundingClientRect().width || 0;
-            const current = sidePanelWidth ?? (hasArticlePanel ? 48 : 60);
+            const current =
+                sidePanelWidth ??
+                (hasArticlePanel || hasSubagentPanel ? 48 : 60);
             if (event.key === "ArrowLeft") {
                 event.preventDefault();
                 setSidePanelWidth(
@@ -992,7 +1122,7 @@ const WorkspaceAgentChatContent = () => {
                 handleSplitReset();
             }
         },
-        [sidePanelWidth, hasArticlePanel, handleSplitReset],
+        [sidePanelWidth, hasArticlePanel, hasSubagentPanel, handleSplitReset],
     );
 
     const splitContainerStyle =
@@ -1037,11 +1167,13 @@ const WorkspaceAgentChatContent = () => {
                 }
             >
                 <GallerySources.Provider value={gallery.images}>
-                    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-                        {workspaceView === "chat" &&
-                            gallery.images.length > 0 && (
-                                <GalleryEntry images={gallery.images} />
-                            )}
+                    <main className="relative @container flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+                        {(collapsed || canShare) && (
+                            <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 px-4 py-1">
+                                <RestoreWorkspacePanel workspace={workspace} />
+                                {canShare && <AgentConversationShare key={conversationId} conversationId={conversationId} />}
+                            </div>
+                        )}
                         {workspaceView !== "chat" ? (
                             <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
                                 <span className="text-caption font-medium text-ink-muted">
@@ -1094,6 +1226,7 @@ const WorkspaceAgentChatContent = () => {
                                 <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                                     <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                         <AgentComposer
+                                            {...referenceProps}
                                             onOpenContext={
                                                 conversationId &&
                                                 conversationMatchesRoute
@@ -1109,11 +1242,13 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             canSend={canSend}
                                             isActive={isActive}
+                                            isPaused={isPaused}
                                             canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
                                             isSending={creating || steering}
                                             isCancelling={visibleCancelling}
                                             fileInputRef={fileInputRef}
                                             textareaRef={textareaRef}
+                                            textActions={textActions}
                                             onInputChange={setInput}
                                             onFilesSelected={
                                                 handleFilesSelected
@@ -1142,8 +1277,11 @@ const WorkspaceAgentChatContent = () => {
                                     </div>
                                 </div>
                             </>
+                        ) : loadFailed ? (
+                            <AgentConversationUnavailable status={conversation.loadErrorStatus} onRetry={agent.retryOpen} onNewConversation={() => navigate("/app")} />
                         ) : !showingTimeline ? (
                             <WorkspaceAgentWelcome
+                                {...referenceProps}
                                 displayName={displayName}
                                 input={input}
                                 attachments={attachments}
@@ -1152,11 +1290,13 @@ const WorkspaceAgentChatContent = () => {
                                 uploadingAttachments={uploadingAttachments}
                                 canSend={canSend}
                                 isActive={isActive}
+                                isPaused={isPaused}
                                 canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
                                 isSending={creating || steering}
                                 isCancelling={visibleCancelling}
                                 fileInputRef={fileInputRef}
                                 textareaRef={textareaRef}
+                                textActions={textActions}
                                 onInputChange={setInput}
                                 onFilesSelected={handleFilesSelected}
                                 onRemoveAttachment={handleRemoveAttachment}
@@ -1174,7 +1314,15 @@ const WorkspaceAgentChatContent = () => {
                         ) : (
                             /* Active Chat Stream State */
                             <>
+                                <AgentTurnRail
+                                    turns={conversationTurns}
+                                    scrollContainerRef={chatScrollRef}
+                                    onJumpToTurn={handleJumpToTurn}
+                                    conversationId={conversationId}
+                                    t={t}
+                                />
                                 <AgentConversationTimeline
+                                    answerGeneration={agent.answerGeneration}
                                     onCardPrompt={(text) =>
                                         locked ? false : sendMessage(text)
                                     }
@@ -1208,6 +1356,8 @@ const WorkspaceAgentChatContent = () => {
                                     articleOutput={outputs.article}
                                     onOpenArticle={reopenArticle}
                                     thoughtDurations={visibleThoughtDurations}
+                                    queued={conversationMatchesRoute && queued}
+                                    activityTitle={conversationMatchesRoute ? activityTitle : ""}
                                     thinkingStartedAt={visibleThinkingStartedAt}
                                     reconnecting={visibleReconnecting}
                                     errorMessage={visibleErrorMessage}
@@ -1229,19 +1379,24 @@ const WorkspaceAgentChatContent = () => {
                                         WorkspaceAgentConversationMessage
                                     }
                                     thoughtComponent={WorkspaceAgentThoughtCard}
+                                    activeSubagentId={
+                                        hasSubagentPanel
+                                            ? subagent?.id || null
+                                            : null
+                                    }
+                                    onSelectSubagent={handleSelectSubagent}
+                                    subagentModelFallback={selectedModel}
+                                    subagentReasoningFallback={
+                                        fallbackReasoning
+                                    }
                                     loadingContent={<WorkspaceAgentSkeleton />}
-                                    scrollClassName="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8"
+                                    scrollClassName={
+                                        conversationTurns.length >= 2
+                                            ? "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8 @[600px]:pl-12"
+                                            : "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-8"
+                                    }
                                 />
 
-                                {conversation?.status === "load_failed" && (
-                                    <Button
-                                        className="mx-auto"
-                                        onClick={agent.retryOpen}
-                                        loading={loading}
-                                    >
-                                        {t("blog.agentImages.retry")}
-                                    </Button>
-                                )}
                                 {/* Bottom Input Bar for Active Chat */}
                                 <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                                     {showScrollToBottom ? (
@@ -1261,6 +1416,7 @@ const WorkspaceAgentChatContent = () => {
                                     ) : null}
                                     <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                         <AgentComposer
+                                            {...referenceProps}
                                             onOpenContext={
                                                 conversationId &&
                                                 conversationMatchesRoute
@@ -1276,11 +1432,13 @@ const WorkspaceAgentChatContent = () => {
                                             }
                                             canSend={canSend}
                                             isActive={isActive}
+                                            isPaused={isPaused}
                                             canSteer={isActive && !visibleCancelling && !creating && !pageLoading}
                                             isSending={creating || steering}
                                             isCancelling={visibleCancelling}
                                             fileInputRef={fileInputRef}
                                             textareaRef={textareaRef}
+                                            textActions={textActions}
                                             onInputChange={setInput}
                                             onFilesSelected={
                                                 handleFilesSelected
@@ -1320,7 +1478,8 @@ const WorkspaceAgentChatContent = () => {
                         aria-valuemin={MIN_SIDE_PANEL_PCT}
                         aria-valuemax={MAX_SIDE_PANEL_PCT}
                         aria-valuenow={Math.round(
-                            sidePanelWidth ?? (hasArticlePanel ? 48 : 60),
+                            sidePanelWidth ??
+                                (hasArticlePanel || hasSubagentPanel ? 48 : 60),
                         )}
                         tabIndex={0}
                         title={t("workspace.agent.resizePreviewPanelHint")}
@@ -1351,6 +1510,11 @@ const WorkspaceAgentChatContent = () => {
                         className="fixed inset-0 z-50 cursor-col-resize"
                     />
                 ) : null}
+                <div className={hasSidePanel ? panelStyles.dock + " bg-canvas" : "hidden"}
+                    style={{ "--dock-default-width": hasArticlePanel || hasSubagentPanel ? "48%" : hasProjectKnowledgePanel ? "52%" : "60%" }}>
+                    {hasSidePanel && <WorkspacePanelTabs workspace={workspace} articleTitle={artifact.artifactData?.task?.title}
+                        projectName={knowledgePanel?.projectName} protectedTab={protectedTab} onClose={closePanel} />}
+                    <div id="agent-workspace-panel" role={hasSidePanel ? "tabpanel" : undefined} className={panelStyles.dockBody}>
                 {previewArtifact ? (
                     <AgentArtifactPreviewPanel
                         key={
@@ -1375,72 +1539,113 @@ const WorkspaceAgentChatContent = () => {
                         images={gallery.images}
                         chatRef={chatScrollRef}
                     />
-                ) : (
-                    <AgentPresentationDialog />
-                )}
+                ) : null}
+                <AgentPresentationDialog visible={hasPresentationPanel} selectedId={panel?.id}
+                    openIds={workspace.tabs.filter(tab => tab.kind === "presentation").map(tab => tab.id)}
+                    onMetadata={workspace.updatePresentation} onClose={() => closePanel(panel)}
+                    onReference={addReference} visit={workspace.visit} finishVisit={workspace.finishVisit} />
                 <AnimatePresence>
-                    {hasProjectKnowledgePanel ? (
+                    {hasSubagentPanel ? (
                         <motion.aside
-                            key={`pkb-${projectKnowledge.projectId}`}
+                            key="subagent-inspector"
                             initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
                             transition={{ duration: reduceMotion ? 0 : 0.22 }}
-                            aria-label={t("workspace.projects.kb.panelTitle")}
-                            className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
+                            aria-label={t("blog.agentChat.subagent.panelTab")}
+                            className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,46%)] lg:shrink-0"
                         >
-                            <ProjectKnowledgePanel
-                                projectId={projectKnowledge.projectId}
-                                projectName={projectKnowledge.projectName}
-                                initialPath={projectKnowledge.path}
-                                initialVersion={projectKnowledge.version}
-                                conversationId={conversationId}
-                                refreshToken={visibleWorkspaceResults.length}
-                                onClose={closeProjectKnowledge}
-                                onPreviewFile={openFile}
-                                onOpenConversation={(cid) =>
-                                    navigate(`/app/${cid}`)
+                            <AgentSubagentPanel
+                                subagents={conversationSubagents}
+                                activeSubagentId={subagent?.id || null}
+                                viewMode={
+                                    subagent?.mode === "overview"
+                                        ? "overview"
+                                        : "detail"
                                 }
-                                onInsertAssetRef={(tag) => {
-                                    setInput((prev) =>
-                                        prev ? `${prev.trimEnd()} ${tag}` : tag,
-                                    );
-                                    requestAnimationFrame(() =>
-                                        textareaRef.current?.focus(),
-                                    );
-                                }}
-                            />
-                        </motion.aside>
-                    ) : hasArticlePanel ? (
-                        <motion.aside
-                            key={blogTaskId}
-                            initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
-                            transition={{ duration: reduceMotion ? 0 : 0.22 }}
-                            aria-label={t("blog.agent.article")}
-                            className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
-                        >
-                            <AgentArtifactPanel
-                                editable
-                                onEditingChange={setArticleEditing}
-                                loading={artifact.artifactLoading}
-                                error={artifact.artifactError}
-                                taskData={artifact.artifactData}
-                                selectedVersionId={artifact.selectedVersionId}
-                                isPublishing={locked}
-                                isSavingDraft={artifact.isSavingDraft}
-                                onPublish={() => setPublishOpen(true)}
-                                onCreateDraft={
-                                    artifact.handleCreateArtifactDraft
-                                }
-                                onViewPublished={() => setPublishOpen(true)}
-                                onSelectVersion={artifact.setSelectedVersionId}
-                                onClose={artifact.handleCloseArtifact}
+                                availableModels={availableModels}
+                                fallbackModel={selectedModel}
+                                fallbackReasoning={fallbackReasoning}
+                                onSelectSubagent={handleSelectSubagent}
+                                onShowOverview={handleShowSubagentOverview}
+                                onClose={() => openSubagent(null)}
                             />
                         </motion.aside>
                     ) : null}
+                    {knowledgePanel ? (
+                        <Activity
+                            key={`pkb-${knowledgePanel.projectId}`}
+                            mode={hasProjectKnowledgePanel ? "visible" : "hidden"}
+                        >
+                            <motion.aside
+                                initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                                transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                                aria-label={t("workspace.projects.kb.panelTitle")}
+                                className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,52%)] lg:shrink-0"
+                            >
+                                <ProjectKnowledgePanel
+                                    projectId={knowledgePanel.projectId}
+                                    projectName={knowledgePanel.projectName}
+                                    initialPath={knowledgePanel.path}
+                                    initialVersion={knowledgePanel.version}
+                                    conversationId={conversationId}
+                                    refreshToken={visibleWorkspaceResults.length}
+                                    onEditingChange={rememberKnowledgeDraft}
+                                    onClose={() => closePanel(panel)}
+                                    onPreviewFile={openFile}
+                                    onOpenConversation={(cid) =>
+                                        navigate(`/app/${cid}`)
+                                    }
+                                    onInsertAssetRef={(tag) => {
+                                        setInput((prev) =>
+                                            prev ? `${prev.trimEnd()} ${tag}` : tag,
+                                        );
+                                        requestAnimationFrame(() =>
+                                            textareaRef.current?.focus(),
+                                        );
+                                    }}
+                                />
+                            </motion.aside>
+                        </Activity>
+                    ) : null}
+                    {hasArticlePanel || editingArticleId ? (
+                        <Activity
+                            key={`article-${blogTaskId}`}
+                            mode={hasArticlePanel ? "visible" : "hidden"}
+                        >
+                            <motion.aside
+                                initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
+                                transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                                aria-label={t("blog.agent.article")}
+                                className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
+                            >
+                                <AgentArtifactPanel
+                                    editable
+                                    onEditingChange={editing => setEditingArticleId(editing ? blogTaskId : null)}
+                                    loading={artifact.artifactLoading}
+                                    error={artifact.artifactError}
+                                    taskData={artifact.artifactData}
+                                    selectedVersionId={artifact.selectedVersionId}
+                                    isPublishing={locked}
+                                    isSavingDraft={artifact.isSavingDraft}
+                                    onPublish={() => setPublishOpen(true)}
+                                    onCreateDraft={
+                                        artifact.handleCreateArtifactDraft
+                                    }
+                                    onViewPublished={() => setPublishOpen(true)}
+                                    onSelectVersion={artifact.setSelectedVersionId}
+                                    onClose={() => closePanel(panel)}
+                                />
+                            </motion.aside>
+                        </Activity>
+                    ) : null}
                 </AnimatePresence>
+                    </div>
+                </div>
                 {draggingFile ? (
                     <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-border-strong bg-canvas/95 text-title text-ink">
                         {t("workspace.agent.dropFile")}

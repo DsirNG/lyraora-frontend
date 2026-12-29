@@ -226,7 +226,7 @@ export const ArtifactCard = ({ payload }) => {
                         {filename}
                     </div>
                     <div className="mt-0.5 text-caption text-ink-muted">
-                        {/\.(docx|pdf)$/i.test(filename)
+                        {/\.(docx|pdf|xlsx)$/i.test(filename)
                             ? filename.split(".").pop().toUpperCase()
                             : t("blog.agentChat.artifactDocument")}
                     </div>

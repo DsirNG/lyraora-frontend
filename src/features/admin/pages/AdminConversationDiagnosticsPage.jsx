@@ -8,6 +8,10 @@ import { adminService } from "../services/adminService";
 import { parseDiagnosticId, exportConversationDiagnostics } from "../services/conversationDiagnostics";
 import { useAdminResource } from "../hooks/useAdminResource";
 import { AdminTabs, LoadError, OperationsHeader } from "../components/OperationsUI";
+import AdminConversationList from "../components/AdminConversationList";
+import AdminConversationMessages from "../components/AdminConversationMessages";
+import { useToast } from "@shared/hooks/useToast";
+import { isRequestCancelled } from "@api";
 
 const sections = ["messages", "invocations", "events"];
 const loader = async (params, config) => {
@@ -26,38 +30,43 @@ const pretty = (value) => {
 
 export default function AdminConversationDiagnosticsPage() {
     const { t } = useTranslation();
+    const toast = useToast();
     const [search, setSearch] = useSearchParams();
     const id = parseDiagnosticId(search.get("id") || "");
     const section = sections.includes(search.get("section")) ? search.get("section") : "messages";
+    const recordView = search.get("view") === "records";
     const rawAfter = search.get("afterId") || "0";
     const afterId = /^\d+$/.test(rawAfter) && Number.isSafeInteger(Number(rawAfter)) ? Number(rawAfter) : 0;
     const [input, setInput] = useState(search.get("id") || "");
-    const [invalid, setInvalid] = useState(false);
     const [exporting, setExporting] = useState(false);
-    const [exportError, setExportError] = useState("");
     const exportLock = useRef(null);
     const params = useMemo(() => ({ id, section, afterId, limit: 25 }), [id, section, afterId]);
     const { data, loading, error, reload } = useAdminResource(loader, params);
     useEffect(() => () => { exportLock.current?.abort(); }, [id]);
 
     const navigate = (nextSection, nextAfter = 0) => {
-        setSearch({ id, section: nextSection, ...(nextAfter ? { afterId: String(nextAfter) } : {}) });
+        const next = new URLSearchParams(search);
+        next.set("section", nextSection);
+        if (nextAfter) next.set("afterId", String(nextAfter));
+        else next.delete("afterId");
+        setSearch(next);
     };
     const lookup = (event) => {
         event.preventDefault();
         const parsed = parseDiagnosticId(input);
-        setInvalid(!parsed);
-        if (parsed) {
-            if (parsed === id && afterId === 0 && section === "messages") reload();
-            setSearch({ id: parsed });
-        }
+        if (!parsed) { toast.error(t("conversationDiagnostics.invalid")); return; }
+        if (parsed === id && afterId === 0 && section === "messages") reload();
+        const next = new URLSearchParams(search);
+        next.set("id", parsed);
+        next.delete("section");
+        next.delete("afterId");
+        setSearch(next);
     };
     const exportJson = async () => {
         if (exportLock.current || !data?.conversation) return;
         const controller = new AbortController();
         exportLock.current = controller;
         setExporting(true);
-        setExportError("");
         try {
             const bundle = await exportConversationDiagnostics(id, data, controller.signal);
             if (controller.signal.aborted) return;
@@ -68,26 +77,27 @@ export default function AdminConversationDiagnosticsPage() {
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (cause) {
-            if (!controller.signal.aborted) setExportError(cause.message === "EXPORT_LIMIT" ? "exportLimit" : "exportFailed");
+            if (!controller.signal.aborted && !isRequestCancelled(cause)) toast.error(t(`conversationDiagnostics.${cause.message === "EXPORT_LIMIT" ? "exportLimit" : "exportFailed"}`));
         } finally {
             if (exportLock.current === controller) exportLock.current = null;
             setExporting(false);
         }
     };
+    const listSearch = new URLSearchParams(search);
+    ["id", "section", "afterId", "view"].forEach(key => listSearch.delete(key));
 
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-            <OperationsHeader title={t("conversationDiagnostics.title")} description={t("conversationDiagnostics.description")}>
-                <form onSubmit={lookup} className="flex max-w-full flex-wrap items-center gap-2">
-                    <input className={`${formInputSmCls} w-64 max-w-full`} aria-label={t("conversationDiagnostics.lookup")}
+            <OperationsHeader title={t(id ? "conversationDiagnostics.title" : "conversationDiagnostics.listTitle")} description={t(id ? "conversationDiagnostics.description" : "conversationDiagnostics.listDescription")}>
+                {id && <Link to={listSearch.size ? `?${listSearch}` : "/admin/agent-conversations"} className="inline-flex min-h-9 items-center text-caption text-ink-secondary hover:underline">{t("conversationDiagnostics.backList")}</Link>}
+                <form onSubmit={lookup} className="flex w-80 max-w-full flex-nowrap items-center gap-2">
+                    <input className={`${formInputSmCls} min-w-0 flex-1`} aria-label={t("conversationDiagnostics.lookup")}
                         placeholder={t("conversationDiagnostics.placeholder")} value={input} onChange={event => setInput(event.target.value)} />
                     <Button type="submit" size="sm" loading={Boolean(id && loading)}>{t("conversationDiagnostics.open")}</Button>
                 </form>
             </OperationsHeader>
-            {invalid && <p role="alert" className="shrink-0 px-4 py-2 text-danger-fg">{t("conversationDiagnostics.invalid")}</p>}
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-                {!id ? <p className="text-ink-muted">{t("conversationDiagnostics.empty")}</p>
-                    : loading ? <LoadingSpinner fullScreen text={t("common.loading")} />
+            {!id ? <AdminConversationList key={search.toString()} /> : <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                {loading ? <LoadingSpinner fullScreen text={t("common.loading")} />
                     : error ? <LoadError reload={reload} />
                     : data?.notFound ? <p role="alert" className="text-ink-muted">{t("conversationDiagnostics.notFound")}</p>
                     : data?.conversation ? <>
@@ -105,7 +115,6 @@ export default function AdminConversationDiagnosticsPage() {
                             </div>
                         </div>
                         <p className="mb-4 text-caption text-ink-muted">{t("conversationDiagnostics.notice", { limit: data.fieldLimit })}</p>
-                        {exportError && <p role="alert" className="mb-3 text-danger-fg">{t(`conversationDiagnostics.${exportError}`)}</p>}
                         {data.conversation.errorMessage && <p className="mb-3 whitespace-pre-wrap break-words text-danger-fg">{data.conversation.errorMessage}</p>}
                         {data.conversation.planJson && <details className="mb-4 rounded-xl border border-border p-3">
                             <summary className="cursor-pointer text-ink">{t("conversationDiagnostics.plan")}</summary>
@@ -114,9 +123,18 @@ export default function AdminConversationDiagnosticsPage() {
                         </details>}
                         <AdminTabs tabs={sections.map(value => ({ value, label: t(`conversationDiagnostics.${value}`), badge: data.counts[value] }))}
                             value={section} onChange={value => navigate(value)} />
+                        {section === "messages" && <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-caption text-ink-muted">{t("conversationDiagnostics.chatNotice")}</p>
+                            <div className="flex gap-1">{["chat", "records"].map(view => <Button key={view} size="xs" variant={(view === "records") === recordView ? "outline" : "ghost"} aria-pressed={(view === "records") === recordView} onClick={() => {
+                                const next = new URLSearchParams(search);
+                                if (view === "records") next.set("view", view);
+                                else next.delete("view");
+                                setSearch(next);
+                            }}>{t(`conversationDiagnostics.${view === "chat" ? "chatView" : "recordView"}`)}</Button>)}</div>
+                        </div>}
                         <div className="mt-4 space-y-3">
                             {data.records.length === 0 && <p className="text-ink-muted">{t("conversationDiagnostics.noRecords")}</p>}
-                            {data.records.map(row => <article key={`${section}-${row.id}`} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+                            {section === "messages" && !recordView ? <AdminConversationMessages key={`${id}-${afterId}`} records={data.records} conversationId={id} /> : data.records.map(row => <article key={`${section}-${row.id}`} className="min-w-0 rounded-xl border border-border bg-surface p-4">
                                 <div className="flex flex-wrap gap-2 text-caption text-ink-muted">
                                     <span>#{row.id}</span><span>{row.role || row.toolName || row.eventType}</span>
                                     {row.kind && <span>{row.kind}</span>}{row.status && <span>{row.status}</span>}
@@ -140,7 +158,7 @@ export default function AdminConversationDiagnosticsPage() {
                             {data.nextAfterId !== null && <Button variant="outline" size="sm" onClick={() => navigate(section, data.nextAfterId)}>{t("conversationDiagnostics.next")}</Button>}
                         </div>
                     </> : null}
-            </div>
+            </div>}
         </div>
     );
 }

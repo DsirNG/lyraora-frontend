@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AlertCircle } from "lucide-react";
+import { isRequestCancelled } from "@api";
+import Button from "@shared/ui/primitives/Button";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
@@ -40,11 +42,12 @@ const AgentArtifactPanel = ({
         const controller = new AbortController();
         listArticleCategories({ _silent: true, signal: controller.signal })
             .then((items) => {
-                if (!controller.signal.aborted)
-                    setCategories(Array.isArray(items) ? items : []);
+                if (controller.signal.aborted) return;
+                setCategoryError(false);
+                setCategories(Array.isArray(items) ? items : []);
             })
-            .catch(() => {
-                if (!controller.signal.aborted) setCategoryError(true);
+            .catch((error) => {
+                if (!controller.signal.aborted && !isRequestCancelled(error)) setCategoryError(true);
             });
         return () => controller.abort();
     }, [editable, editing]);
@@ -101,20 +104,22 @@ const AgentArtifactPanel = ({
                     <span className="text-title text-ink">
                         {t("blog.agent.article")}
                     </span>
-                    <div className="flex gap-2">
-                        <button
-                            type="button"
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSavingDraft}
                             onClick={() => {
                                 setDraft(null);
                                 onEditingChange?.(false);
                             }}
-                            className="rounded-lg px-3 py-2 text-caption text-ink-secondary"
                         >
                             {t("common.cancel")}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isSavingDraft}
+                        </Button>
+                        <Button
+                            variant="ink"
+                            size="sm"
+                            loading={isSavingDraft}
                             onClick={async () => {
                                 const saved = await onCreateDraft(draft);
                                 if (saved) {
@@ -122,13 +127,12 @@ const AgentArtifactPanel = ({
                                     onEditingChange?.(false);
                                 }
                             }}
-                            className="rounded-lg bg-ink px-3 py-2 text-caption text-white disabled:opacity-50"
                         >
                             {t("contentLibrary.saveToLibrary")}
-                        </button>
+                        </Button>
                     </div>
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+                <fieldset disabled={isSavingDraft} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
                     <input
                         aria-label={t("blog.titlePlaceholder")}
                         className={formInputCls}
@@ -159,6 +163,7 @@ const AgentArtifactPanel = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                         <FormField label={t("blog.categoryLabel")}>
                             <CustomSelect
+                                disabled={isSavingDraft}
                                 value={String(draft.categoryId)}
                                 options={categories.map((category) => ({
                                     value: String(category.id),
@@ -209,7 +214,7 @@ const AgentArtifactPanel = ({
                             }))
                         }
                     />
-                </div>
+                </fieldset>
             </div>
         );
     }

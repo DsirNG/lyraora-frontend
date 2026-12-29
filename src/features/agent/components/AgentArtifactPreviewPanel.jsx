@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Code2, Copy, Download, Eye, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import SyntaxHighlighter from "@shared/ui/data-display/SyntaxHighlighter";
@@ -19,7 +19,10 @@ import { agentConversationService } from "../services/agentConversationService";
 import { renderWordHtml } from "./wordHtmlPreview";
 import styles from "./AgentPresentationPanel.module.css";
 
-const PREVIEWABLE = new Set(["html", "htm", "svg", "abc", "sculta", "lyraform"]);
+const SpreadsheetPreview = lazy(() => import("./SpreadsheetPreview"));
+const PREVIEWABLE = new Set(["html", "htm", "svg", "abc", "sculta", "lyraform", "csv", "tsv"]);
+const XLSX_MIME =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const AUDIO_MIME_BY_EXT = {
     mp3: "audio/mpeg",
@@ -56,6 +59,9 @@ const attachmentKind = (file, filename) => {
     ) {
         return "word";
     }
+    if (/\.xlsx$/i.test(name) || contentType === XLSX_MIME) {
+        return "spreadsheet";
+    }
     if (/\.pdf$/i.test(name) || contentType === "application/pdf") return "pdf";
     if (
         /\.(png|jpe?g|webp|gif|svg)$/i.test(name) ||
@@ -87,6 +93,9 @@ const resolveBlobType = (filename, contentType, kind) => {
     if (kind === "pdf") return "application/pdf";
     if (kind === "word") {
         return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    }
+    if (kind === "spreadsheet") {
+        return XLSX_MIME;
     }
     if (kind === "image") {
         if (contentType?.startsWith("image/")) return contentType;
@@ -149,6 +158,7 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
         const isBinaryKind =
             kind === "pdf" ||
             kind === "word" ||
+            kind === "spreadsheet" ||
             kind === "image" ||
             kind === "audio";
         const isBinaryResource =
@@ -254,6 +264,18 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
                 );
                 createdUrlsRef.current.push(url);
                 const html = kind === "word" ? await renderWordHtml(bytes) : "";
+                let spreadsheet = null;
+                let text = "";
+                if (kind === "spreadsheet") {
+                    const { parseSpreadsheet } = await import("./spreadsheetParser");
+                    spreadsheet = await parseSpreadsheet(bytes, filename);
+                } else if (kind === "text") {
+                    text = new TextDecoder().decode(bytes);
+                    if (/\.(csv|tsv)$/i.test(filename)) {
+                        const { parseDelimitedSheet } = await import("./spreadsheetParser");
+                        spreadsheet = parseDelimitedSheet(text, filename);
+                    }
+                }
                 if (controller.signal.aborted) {
                     loadedKeysRef.current.delete(loadToken);
                     return;
@@ -264,10 +286,8 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
                         status: "ready",
                         url,
                         html,
-                        text:
-                            kind === "text"
-                                ? new TextDecoder().decode(bytes)
-                                : "",
+                        spreadsheet,
+                        text,
                     },
                 }));
             } catch {
@@ -608,6 +628,8 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
                                         {t(
                                             meta.kind === "word"
                                                 ? "attachmentPreview.converting"
+                                                : meta.kind === "spreadsheet"
+                                                  ? "attachmentPreview.spreadsheet.loading"
                                                 : meta.kind === "audio"
                                                   ? "attachmentPreview.loadingAudio"
                                                   : "attachmentPreview.loading",
@@ -645,6 +667,21 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
                                         referrerPolicy="no-referrer"
                                         className="h-full w-full border-0"
                                     />
+                                ) : meta.kind === "spreadsheet" ? (
+                                    <Suspense
+                                        fallback={
+                                            <div
+                                                role="status"
+                                                className="p-4 text-body text-ink-muted"
+                                            >
+                                                {t("attachmentPreview.spreadsheet.loading")}
+                                            </div>
+                                        }
+                                    >
+                                        <SpreadsheetPreview
+                                            data={previewState.spreadsheet}
+                                        />
+                                    </Suspense>
                                 ) : meta.kind === "pdf" ? (
                                     <iframe
                                         title={meta.filename}
@@ -673,14 +710,31 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
                                     </div>
                                 ) : meta.kind === "text" ? (
                                     fileMode === "preview" && meta.canPreview ? (
-                                        <AgentCodePreview
-                                            code={previewState.text}
-                                            language={meta.language}
-                                            title={file.path}
-                                            fullHeight
-                                            minHeight={520}
-                                            maxHeight={960}
-                                        />
+                                        /\.(csv|tsv)$/i.test(meta.filename) && previewState.spreadsheet ? (
+                                            <Suspense
+                                                fallback={
+                                                    <div
+                                                        role="status"
+                                                        className="p-4 text-body text-ink-muted"
+                                                    >
+                                                        {t("attachmentPreview.spreadsheet.loading")}
+                                                    </div>
+                                                }
+                                            >
+                                                <SpreadsheetPreview
+                                                    data={previewState.spreadsheet}
+                                                />
+                                            </Suspense>
+                                        ) : (
+                                            <AgentCodePreview
+                                                code={previewState.text}
+                                                language={meta.language}
+                                                title={file.path}
+                                                fullHeight
+                                                minHeight={520}
+                                                maxHeight={960}
+                                            />
+                                        )
                                     ) : (
                                         <div
                                             className="min-h-full"

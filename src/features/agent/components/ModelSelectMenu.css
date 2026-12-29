@@ -115,7 +115,7 @@
     --effort-glow: rgb(244 63 94 / 0.48);
 }
 
-.agent-effort[data-effort="max"] {
+.agent-effort:is([data-effort="max"], [data-effort="ultra"]) {
     --effort-label: #be123c;
     --effort-start: #f59e0b;
     --effort-fill: #db2777;
@@ -125,7 +125,7 @@
     --effort-particle-opacity: 1;
     --effort-particle-fast-opacity: 0.96;
 }
-:root[data-theme="dark"] .agent-effort[data-effort="max"] {
+:root[data-theme="dark"] .agent-effort:is([data-effort="max"], [data-effort="ultra"]) {
     --effort-label: #fda4af;
     --effort-start: #fbbf24;
     --effort-fill: #ec4899;

@@ -18,6 +18,7 @@ import { parseArtifactPayload } from "./artifactPayload";
 import { safeImage } from "./conversationImages";
 import { agentConversationService } from "../services/agentConversationService";
 import AgentActivityDuration from "./AgentActivityDuration";
+import AgentThinkingOrb from "./AgentThinkingOrb";
 
 export { default as ImageToolResult } from "./ImageToolResult";
 
@@ -265,15 +266,7 @@ export const ThinkingIndicator = ({ label, startedAt }) => (
         aria-label={label}
     >
         <div className="inline-flex min-h-8 items-center gap-2 px-1.5 text-caption font-medium text-ink-secondary">
-            <span className="inline-flex items-center gap-1" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
-                    <span
-                        key={index}
-                        className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand"
-                        style={{ animationDelay: `${index * 140}ms` }}
-                    />
-                ))}
-            </span>
+            <AgentThinkingOrb />
             <span>{label}</span>
             {startedAt ? (
                 <>

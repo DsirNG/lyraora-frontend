@@ -10,6 +10,9 @@
 import { parseArtifactPayload } from "./artifactPayload";
 import { parseToolPayload } from "../services/agentConversationService";
 
+// Capability discovery is internal plumbing, not a user-facing task result.
+const INTERNAL_TOOLS = new Set(["search_tools", "load_tools"]);
+
 export const IMAGE_TOOL = "image_generate";
 export const IMAGE_RESEND_TOOL = "image_resend";
 export const IMAGE_EDIT_TOOL = "image_edit";
@@ -90,6 +93,7 @@ export const mergeToolTraces = (messages = [], { settled = false } = {}) => {
 
         const payload = parseToolPayload(message.content) || {};
         const tool = payload.tool || message.toolName || "";
+        if (INTERNAL_TOOLS.has(tool)) continue;
         const key = `${message.runVersion ?? ""}:${traceKey(message.invocationId, tool)}`;
 
         if (IMAGE_TOOLS.has(tool)) {
@@ -116,18 +120,28 @@ export const mergeToolTraces = (messages = [], { settled = false } = {}) => {
                 ...traceEntry(message.id, tool),
                 invocationId: message.invocationId ?? null,
                 args: payload.args ?? null,
+                ...(payload.model ? { model: payload.model } : {}),
+                ...(payload.reasoning ? { reasoning: payload.reasoning } : {}),
+                ...(payload.startedAt ? { startedAt: payload.startedAt } : {}),
             });
             continue;
         }
 
         const index = openByKey.get(key);
-        const receipt = tool === "run_python" ? payload.result ?? payload : payload;
+        const receipt =
+            tool === "run_python" || tool === "delegate_subtask"
+                ? payload.result ?? payload
+                : payload;
         const outcome = { result: payload, status: resultStatus(receipt) };
         if (tool === "run_python") {
             outcome.error = receipt.error || payload.error || "";
             if (payload.trace?.purpose) outcome.args = { purpose: payload.trace.purpose };
             outcome.durationMs = payload.trace?.elapsedMs ?? receipt.durationMs ?? null;
             outcome.stage = payload.trace?.stage || "";
+        } else if (tool === "delegate_subtask") {
+            if (receipt?.durationMs != null) outcome.durationMs = receipt.durationMs;
+            if (receipt?.model) outcome.model = receipt.model;
+            if (receipt?.reasoning) outcome.reasoning = receipt.reasoning;
         }
         if (index == null || merged[index]?.kind !== "trace") {
             merged.push({
@@ -166,13 +180,21 @@ export const mergeToolTraces = (messages = [], { settled = false } = {}) => {
 
 const applyLiveStep = (base, step) => {
     if (step.type === "tool_delta") {
-        return { ...base, output: step.content ?? "" };
+        return {
+            ...base,
+            output: step.content ?? "",
+            ...(step.stepDeltas ? { stepDeltas: step.stepDeltas } : {}),
+            ...(step.model ? { model: step.model } : {}),
+            ...(step.reasoning ? { reasoning: step.reasoning } : {}),
+        };
     }
     if (step.phase === "start") {
         return {
             ...base,
             args: step.args ?? base.args,
             startedAt: step.startedAt ?? base.startedAt,
+            ...(step.model ? { model: step.model } : {}),
+            ...(step.reasoning ? { reasoning: step.reasoning } : {}),
             status: "running",
         };
     }
@@ -183,17 +205,35 @@ const applyLiveStep = (base, step) => {
             startedAt: base.startedAt ?? step.receivedAt ?? null,
             stage: step.stage ?? "",
             message: step.message ?? "",
+            ...(step.subagent ? { subagent: step.subagent } : {}),
+            ...(step.subagent?.model || base.model
+                ? { model: step.subagent?.model ?? base.model }
+                : {}),
+            ...(step.subagent?.reasoning || base.reasoning
+                ? { reasoning: step.subagent?.reasoning ?? base.reasoning }
+                : {}),
         };
     }
     if (step.phase === "end") {
+        const subRes =
+            base.tool === "delegate_subtask" || step.tool === "delegate_subtask"
+                ? step.result?.result ?? step.result
+                : null;
         return {
             ...base,
             eventId: step.eventId,
             result: step.result ?? null,
             durationMs:
-                base.startedAt && step.receivedAt
+                subRes?.durationMs ??
+                (base.startedAt && step.receivedAt
                     ? Math.max(0, step.receivedAt - base.startedAt)
-                    : base.durationMs,
+                    : base.durationMs),
+            ...(subRes?.model || base.model
+                ? { model: subRes?.model ?? base.model }
+                : {}),
+            ...(subRes?.reasoning || base.reasoning
+                ? { reasoning: subRes?.reasoning ?? base.reasoning }
+                : {}),
             status: resultStatus(step.result),
             error: step.result?.error ?? (step.result?.ok === false ? base.error : ""),
         };
@@ -228,6 +268,7 @@ export const mergeLiveTraces = (steps = []) => {
             return;
         }
         const tool = step.tool || "";
+        if (INTERNAL_TOOLS.has(tool)) return;
         const key = traceKey(step.invocationId, tool);
         if (IMAGE_TOOLS.has(tool)) {
             merged.push(step);

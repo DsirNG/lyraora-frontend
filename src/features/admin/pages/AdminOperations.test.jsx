@@ -12,6 +12,7 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
 import en from "@/locales/en";
 import zh from "@/locales/zh";
+import ToastContext from "@shared/ui/feedback/Toast/toastContextValue";
 import { adminService } from "../services/adminService";
 import AdminOverviewPage from "./AdminOverviewPage";
 import AdminUserDetailPage from "./AdminUserDetailPage";
@@ -51,11 +52,13 @@ async function mount(component, path = "/admin/overview", route = "*") {
     return {
         ...render(
             <I18nextProvider i18n={i18n}>
+                <ToastContext.Provider value={{ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), remove: vi.fn() }}>
                 <MemoryRouter initialEntries={[path]}>
                     <Routes>
                         <Route path={route} element={component} />
                     </Routes>
                 </MemoryRouter>
+                </ToastContext.Provider>
             </I18nextProvider>,
         ),
         i18n,
@@ -99,8 +102,9 @@ it("grants points once while pending and reuses the same intent after an ambiguo
         .mockResolvedValue(user);
     await mount(<AdminUserDetailPage />, "/admin/users/2", "/admin/users/:id");
     const amount = await screen.findByLabelText("Amount (points)");
+    expect(screen.getByRole("link", { name: "View conversations" })).toHaveAttribute("href", "/admin/agent-conversations?userId=2");
     fireEvent.change(amount, { target: { value: "1.25" } });
-    fireEvent.change(screen.getByLabelText("Reason / note"), {
+    fireEvent.change(within(amount.closest("form")).getByLabelText("Reason / note"), {
         target: { value: "Support" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Grant points" }));

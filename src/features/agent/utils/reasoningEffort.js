@@ -21,7 +21,8 @@ export function setEffortCatalog(models) {
 }
 
 export function effortLevels(item) {
-    return Array.isArray(item?.reasoningEfforts) ? item.reasoningEfforts : [];
+    const levels = Array.isArray(item?.reasoningEfforts) ? item.reasoningEfforts : [];
+    return item?.supportsUltra && levels.includes("max") ? [...levels, "ultra"] : levels;
 }
 
 export function defaultEffort(levels) {

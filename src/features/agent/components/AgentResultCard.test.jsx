@@ -18,6 +18,25 @@ import * as knowledge from "@features/knowledge";
 import * as blogCapabilities from "@features/blog";
 
 describe("business result card actions", () => {
+    it.each(["zh", "en"])("reports actual media search totals, including no matches and failure (%s)", async (lng) => {
+        const locale = createInstance();
+        await locale.use(initReactI18next).init({ lng, resources: { zh: {translation: zh}, en: {translation: en} } });
+        const card = (result) => (
+            <I18nextProvider i18n={locale}><MemoryRouter>
+                <AgentResultCard tool="query_media_assets" result={{tool:"query_media_assets", result}} />
+            </MemoryRouter></I18nextProvider>
+        );
+        const { rerender, container } = render(card({ok:true, total:0, assets:[]}));
+        const empty = locale.t("blog.agentChat.noMediaMatches");
+        expect(screen.getByText(empty)).toBeInTheDocument();
+        rerender(card({ok:true, total:3}));
+        expect(screen.getByText(locale.t("blog.agentChat.mediaMatches", {count:3}))).toBeInTheDocument();
+        expect(container.textContent).not.toContain("query_media_assets");
+        rerender(card({ok:false, total:0, error:"Unavailable"}));
+        expect(screen.queryByText(empty)).not.toBeInTheDocument();
+        expect(screen.getByText(locale.t("blog.agentChat.mediaLibrary"))).toBeInTheDocument();
+        expect(container.textContent).not.toContain("query_media_assets");
+    });
     it.each(["write_project_document", "review_project_document"])("shows %s as a collapsed trace with the revision and state", (tool) => {
         const { container } = render(<MemoryRouter><AgentResultCard tool={tool} result={{path:"故事/伏笔",version:1,state:"proposal"}} /></MemoryRouter>);
         const toggle = screen.getByRole("button", {expanded:false});

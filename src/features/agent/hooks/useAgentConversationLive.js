@@ -28,6 +28,9 @@ export function useAgentConversationLive({
 }) {
     const cursorRef = useRef(0);
     const appliedSteeringRef = useRef(0);
+    const [queued, setQueued] = useState(false);
+    const [activityTitle, setActivityTitle] = useState("");
+    const [answerGeneration, setAnswerGeneration] = useState(0);
     const [appliedSteeringId, setAppliedSteeringId] = useState(0);
     const receivedSteeringKeysRef = useRef(new Set());
     const runVersionRef = useRef(null);
@@ -85,6 +88,9 @@ export function useAgentConversationLive({
                         tool: draft.tool,
                         invocationId: draft.invocationId,
                         content: draft.content,
+                        ...(draft.stepDeltas ? { stepDeltas: draft.stepDeltas } : {}),
+                        ...(draft.model ? { model: draft.model } : {}),
+                        ...(draft.reasoning ? { reasoning: draft.reasoning } : {}),
                     },
                 );
             });
@@ -113,6 +119,8 @@ export function useAgentConversationLive({
     const clearLiveState = useCallback(
         ({ preserveImagePreviews = false } = {}) => {
             clearBufferedDeltas();
+            setQueued(false);
+            setActivityTitle("");
             runStartedAtRef.current = null;
             thinkingStartedAtRef.current = null;
             setThoughtDurations([]);
@@ -143,6 +151,7 @@ export function useAgentConversationLive({
                             ...previous,
                             ...step,
                             message: step.message || previous.message,
+                            subagent: step.subagent ?? previous.subagent,
                             requestedCount:
                                 step.requestedCount ?? previous.requestedCount,
                             completedCount:
@@ -185,11 +194,21 @@ export function useAgentConversationLive({
             )
                 return;
 
+            if (event === "activity_title") {
+                if (typeof data?.title === "string" && data.title.length <= 80) setActivityTitle(data.title.trim());
+                return;
+            }
+            // The next real event supersedes the hint without restarting the activity clock.
+            setActivityTitle("");
             if (event === "accepted" || event === "started") {
                 const version = Number(data?.runVersion);
                 if (Number.isSafeInteger(version) && version > 0)
                     runVersionRef.current = String(version);
-                if (event === "accepted") return;
+                if (event === "accepted") {
+                    setQueued(data?.background === true);
+                    return;
+                }
+                setQueued(false);
             }
             const receivedAt =
                 epochFrom(data?.eventAt, data?.startedAt) ?? Date.now();
@@ -274,6 +293,8 @@ export function useAgentConversationLive({
                     invocationId: data?.invocationId,
                     phase: "start",
                     args: data?.args,
+                    ...(data?.model ? { model: data.model } : {}),
+                    ...(data?.reasoning ? { reasoning: data.reasoning } : {}),
                     requestedCount: data?.requestedCount,
                     startedAt:
                         epochFrom(data?.startedAt, data?.eventAt) ?? receivedAt,
@@ -332,6 +353,7 @@ export function useAgentConversationLive({
                         separator >= 0
                             ? rawMessage.slice(separator + 1)
                             : rawMessage,
+                    ...(data?.subagent ? { subagent: data.subagent } : {}),
                     requestedCount: data?.requestedCount,
                     currentIndex: data?.currentIndex,
                     completedCount: data?.completedCount,
@@ -339,11 +361,31 @@ export function useAgentConversationLive({
             } else if (event === "tool_delta") {
                 const key = toolTraceKey(data);
                 const draft = toolDeltaRef.current.get(key);
+                const subagentDelta =
+                    data?.subagent && typeof data.subagent === "object"
+                        ? data.subagent
+                        : null;
+                const stepNumber =
+                    subagentDelta?.step != null ? String(subagentDelta.step) : null;
+                const deltaText = String(subagentDelta?.delta ?? data?.delta ?? "");
+                const stepDeltas = stepNumber
+                    ? {
+                          ...(draft?.stepDeltas || {}),
+                          [stepNumber]: `${draft?.stepDeltas?.[stepNumber] || ""}${deltaText}`,
+                      }
+                    : draft?.stepDeltas;
                 toolDeltaRef.current.set(key, {
                     traceKey: key,
                     tool: data?.tool || draft?.tool || "tool",
                     invocationId: data?.invocationId ?? draft?.invocationId,
-                    content: `${draft?.content || ""}${data?.delta || ""}`,
+                    content: `${draft?.content || ""}${deltaText}`,
+                    ...(stepDeltas ? { stepDeltas } : {}),
+                    ...(subagentDelta?.model || draft?.model
+                        ? { model: subagentDelta?.model || draft?.model }
+                        : {}),
+                    ...(subagentDelta?.reasoning || draft?.reasoning
+                        ? { reasoning: subagentDelta?.reasoning || draft?.reasoning }
+                        : {}),
                 });
                 scheduleDeltaFlush();
             } else if (
@@ -478,6 +520,11 @@ export function useAgentConversationLive({
                     next[index] = step;
                     return next;
                 });
+            } else if (event === "commentary" && data && typeof data === "object") {
+                const update = typeof data.message === "string"
+                    ? { message: data.message }
+                    : { stage: data.stage, count: data.count, title: data.title };
+                pushStep({ type: "commentary", content: JSON.stringify(update) });
             } else if (event === "reflection") {
                 // 自检驳回时用户已经看到了流式回复草稿；先撤掉它，否则会同时出现“已完成”和批评意见。
                 answerDeltaRef.current = "";
@@ -491,7 +538,7 @@ export function useAgentConversationLive({
                     {
                         type: "reflection",
                         round: data?.round,
-                        content: String(data?.critique ?? ""),
+                        content: typeof data === "string" ? data : String(data?.critique ?? ""),
                     },
                 ]);
             } else if (event === "artifact") {
@@ -632,6 +679,9 @@ export function useAgentConversationLive({
 
     const beginRunGeneration = useCallback(
         (runVersion = null, { clearLive = true } = {}) => {
+            setAnswerGeneration((current) => current + 1);
+            setQueued(false);
+            setActivityTitle("");
             streamEpochRef.current += 1;
             cursorRef.current = 0;
             runVersionRef.current = runVersion;
@@ -658,6 +708,9 @@ export function useAgentConversationLive({
     );
 
     return {
+        answerGeneration,
+        queued,
+        activityTitle,
         appliedSteeringId,
         appliedSteeringRef,
         receivedSteeringKeysRef,

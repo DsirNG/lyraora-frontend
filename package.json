@@ -32,6 +32,7 @@
         "deploy:pages:dry-run": "node scripts/deploy-pages.mjs --dry-run"
     },
     "dependencies": {
+        "@lyraora/ui": "0.2.1",
         "@tailwindcss/typography": "^0.5.19",
         "abcjs": "^6.7.3",
         "axios": "^1.20.0",

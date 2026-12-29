@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgentPresentationDialog from "./AgentPresentationDialog";
 import PresentationResultCard from "./PresentationResultCard";
 import { agentPresentationService } from "../services/agentPresentationService";
+import { agentConversationService } from "../services/agentConversationService";
 import { safePresentationUrl } from "./presentation";
 import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
@@ -14,6 +15,8 @@ const locale = createInstance();
 await locale.use(initReactI18next).init({ lng: "zh", resources: { zh: { translation: zh } }, interpolation: { escapeValue: false } });
 const localRender = element => render(<I18nextProvider i18n={locale}>{element}</I18nextProvider>);
 
+const { warning } = vi.hoisted(() => ({ warning: vi.fn() }));
+vi.mock("@shared/hooks/useToast", () => ({ useToast: () => ({ warning }) }));
 vi.mock("../services/agentPresentationService", () => ({ agentPresentationService: { get: vi.fn(), action: vi.fn() } }));
 const id = "a".repeat(32);
 const base = { id, conversationId: 9, version: 1, currentVersion: 1, status: "completed", history: [{version:1,status:"completed"}],
@@ -24,6 +27,59 @@ const base = { id, conversationId: 9, version: 1, currentVersion: 1, status: "co
 beforeEach(() => { vi.clearAllMocks(); agentPresentationService.get.mockResolvedValue(structuredClone(base)); });
 afterEach(() => { vi.useRealTimers(); });
 const open = () => localRender(<MemoryRouter initialEntries={[`/app/9?presentation=${id}`]}><AgentPresentationDialog /></MemoryRouter>);
+
+describe("PPT source references", () => {
+    const renderQuotes = props => localRender(<MemoryRouter><AgentPresentationDialog selectedId={id} {...props} /></MemoryRouter>);
+
+    it("quotes current unsaved title and body without including speaker notes", async () => {
+        const onReference = vi.fn();
+        renderQuotes({ onReference });
+        fireEvent.click(await screen.findByRole("button", { name: "修改此页" }));
+        fireEvent.change(screen.getByRole("textbox", { name: "页面标题" }), { target: { value: "Draft title" } });
+        fireEvent.change(screen.getByRole("textbox", { name: "内容块（每行一条）" }), { target: { value: "Draft body" } });
+        fireEvent.click(screen.getByRole("button", { name: "引用本页" }));
+        expect(onReference).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            id, page: 1, version: 1, draft: true, kind: "page", text: "Draft title · Draft body",
+        }));
+        expect(agentPresentationService.action).not.toHaveBeenCalled();
+    });
+
+    it("quotes only the selected note text when the user explicitly selects notes", async () => {
+        const onReference = vi.fn();
+        renderQuotes({ onReference });
+        fireEvent.click(await screen.findByRole("button", { name: "第 2 页" }));
+        fireEvent.click(screen.getByRole("button", { name: "修改此页" }));
+        const notes = screen.getByRole("textbox", { name: "演讲备注" });
+        notes.focus();
+        notes.setSelectionRange(0, 7);
+        fireEvent.select(notes);
+        fireEvent.click(screen.getByRole("button", { name: "引用选中文字" }));
+        expect(onReference).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ page: 2, draft: true, kind: "text", text: "Speaker" }));
+    });
+
+    it("opens the matching current page and warns when the quoted version changed", async () => {
+        const finishVisit = vi.fn();
+        const visit = { id, page: 2, version: 0, kind: "title", text: "Old title" };
+        renderQuotes({ visit, finishVisit });
+        await waitFor(() => expect(finishVisit).toHaveBeenCalledWith(visit));
+        expect(screen.getByRole("button", { name: "第 2 页" })).toHaveAttribute("aria-current", "page");
+        expect(warning).toHaveBeenCalledWith(expect.stringContaining("0"));
+    });
+
+    it("keeps an unfinished editor when a reference points to another page", async () => {
+        const finishVisit = vi.fn();
+        const props = { onReference: vi.fn(), finishVisit };
+        const { rerender } = renderQuotes(props);
+        fireEvent.click(await screen.findByRole("button", { name: "修改此页" }));
+        fireEvent.change(screen.getByRole("textbox", { name: "页面标题" }), { target: { value: "Keep this draft" } });
+        rerender(<I18nextProvider i18n={locale}><MemoryRouter><AgentPresentationDialog selectedId={id} {...props}
+            visit={{ id, page: 2, version: 1, kind: "page", text: "Second page" }} /></MemoryRouter></I18nextProvider>);
+        await waitFor(() => expect(warning).toHaveBeenCalledWith("请先保存或取消正在编辑的页面，再跳到引用页"));
+        expect(screen.getByRole("textbox", { name: "页面标题" })).toHaveValue("Keep this draft");
+        expect(screen.getByRole("button", { name: "第 1 页" })).toHaveAttribute("aria-current", "page");
+        expect(agentPresentationService.action).not.toHaveBeenCalled();
+    });
+});
 
 describe("presentation lifecycle", () => {
     it("keeps chat usable, restores the last viewed page and returns focus to the result card", async () => {
@@ -106,6 +162,146 @@ describe("presentation lifecycle", () => {
         await waitFor(()=>expect(agentPresentationService.get).toHaveBeenCalled());
         expect(agentPresentationService.action).not.toHaveBeenCalled();
         expect(safePresentationUrl("javascript:alert(1)")).toBeNull();
+    });
+});
+
+describe("presentation preview switching", () => {
+    const view = visible => <I18nextProvider i18n={locale}>
+        <MemoryRouter initialEntries={['/app/9?presentation=' + id]}>
+            <AgentPresentationDialog visible={visible} />
+        </MemoryRouter>
+    </I18nextProvider>;
+    const button = name => screen.getByRole("button", { name });
+    const title = () => screen.getByRole("textbox", { name: zh.presentation.slideTitle });
+    const canvas = {
+        ...base,
+        deck: { ...base.deck, slides: [{
+            ...base.deck.slides[0], layout: "canvas",
+            elements: [{ type: "text", text: "First line", x: 50, y: 35, width: 480, height: 92 }],
+        }] },
+    };
+
+    it("isolates draft state by presentation ID and releases discarded drafts", async () => {
+        const other = { ...base, id: "b".repeat(32), deck: { ...base.deck, title: "Other deck" } };
+        agentPresentationService.get.mockImplementation(async key => key === id ? base : other);
+        localRender(<MemoryRouter>
+            <PresentationResultCard result={base} /><PresentationResultCard result={other} />
+            <AgentPresentationDialog />
+        </MemoryRouter>);
+        const [first, second] = screen.getAllByRole("button", { name: zh.presentation.open });
+        fireEvent.click(first);
+        fireEvent.click(await screen.findByRole("button", { name: "第 2 页" }));
+        fireEvent.click(button(zh.presentation.edit));
+        fireEvent.change(title(), { target: { value: "Unfinished A" } });
+        fireEvent.click(second);
+        fireEvent.click(await screen.findByRole("button", { name: zh.presentation.edit }));
+        expect(title()).toHaveValue("First page");
+        fireEvent.change(title(), { target: { value: "Unfinished B" } });
+        fireEvent.click(first);
+        expect(title()).toHaveValue("Unfinished A");
+        expect(button("第 2 页")).toHaveAttribute("aria-current", "page");
+        fireEvent.click(button(zh.presentation.discard));
+        fireEvent.click(second);
+        expect(title()).toHaveValue("Unfinished B");
+        fireEvent.click(first);
+        expect(await screen.findByRole("button", { name: "第 2 页" })).toHaveAttribute("aria-current", "page");
+        fireEvent.click(button(zh.presentation.edit));
+        expect(title()).toHaveValue("Second page");
+        expect(agentPresentationService.action).not.toHaveBeenCalled();
+    });
+
+    it("keeps the original slide even if a newer version removes it, without overwriting the new deck", async () => {
+        const { rerender } = render(view(true));
+        fireEvent.click(await screen.findByRole("button", { name: "第 2 页" }));
+        fireEvent.click(button(zh.presentation.edit));
+        fireEvent.change(title(), { target: { value: "My local title" } });
+        rerender(view(false));
+        expect(agentPresentationService.get.mock.calls[0][1].signal.aborted).toBe(true);
+        fireEvent.focus(window);
+        expect(agentPresentationService.get).toHaveBeenCalledTimes(1);
+        const latest = {
+            ...base, version: 2, currentVersion: 2,
+            deck: { title: "Shorter deck", slides: base.deck.slides.slice(0, 1) },
+        };
+        agentPresentationService.get.mockResolvedValue(latest);
+        rerender(view(true));
+        await screen.findByText(locale.t("presentation.draftConflict", { version: 1, latest: 2 }));
+        expect(title()).toHaveValue("My local title");
+        expect(button("第 2 页")).toHaveAttribute("aria-current", "page");
+        fireEvent.click(button(zh.presentation.save));
+        expect(warning).toHaveBeenCalledWith(zh.presentation.draftConflictHint);
+        expect(agentPresentationService.action).not.toHaveBeenCalled();
+        expect(title()).toHaveValue("My local title");
+        fireEvent.click(button(zh.presentation.discard));
+        expect(screen.getByText("Shorter deck")).toBeInTheDocument();
+        expect(button("第 1 页")).toHaveAttribute("aria-current", "page");
+    });
+
+    it("preserves canvas selection, edited text and undo history across a temporary preview", async () => {
+        agentPresentationService.get.mockResolvedValue(canvas);
+        const { rerender } = render(view(true));
+        fireEvent.click(await screen.findByRole("button", { name: zh.presentation.edit }));
+        fireEvent.focus(await screen.findByRole("button", { name: "元素 1" }));
+        const text = () => screen.getByRole("textbox", { name: "页面文字 1" });
+        fireEvent.change(text(), { target: { value: "Edited line" } });
+        rerender(view(false));
+        expect(screen.queryByRole("button", { name: zh.presentation.undo })).toBeNull();
+        rerender(view(true));
+        expect(text()).toHaveValue("Edited line");
+        fireEvent.click(button(zh.presentation.undo));
+        expect(text()).toHaveValue("First line");
+        fireEvent.click(button(zh.presentation.redo));
+        expect(text()).toHaveValue("Edited line");
+        expect(agentPresentationService.action).not.toHaveBeenCalled();
+    });
+
+    it("keeps an in-flight image upload attached to its draft and cancels it on unmount", async () => {
+        agentPresentationService.get.mockResolvedValue(canvas);
+        const upload = vi.spyOn(agentConversationService, "uploadAttachment");
+        const pending = Promise.withResolvers();
+        upload.mockReturnValueOnce(pending.promise);
+        try {
+            const { rerender, unmount } = render(view(true));
+            fireEvent.click(await screen.findByRole("button", { name: zh.presentation.edit }));
+            const image = new File(["image"], "plot.png", { type: "image/png" });
+            fireEvent.change(screen.getByLabelText(zh.presentation.addImage), { target: { files: [image] } });
+            const signal = upload.mock.calls[0][2].signal;
+            expect(button(zh.presentation.save)).toBeDisabled();
+            rerender(view(false));
+            expect(signal.aborted).toBe(false);
+            await act(async () => pending.resolve({ id: 123, url: "https://files.test/plot.png", contentType: "image/png" }));
+            rerender(view(true));
+            expect(screen.getByAltText("plot.png")).toHaveAttribute("src", "https://files.test/plot.png");
+            expect(button(zh.presentation.save)).toBeEnabled();
+            expect(agentPresentationService.action).not.toHaveBeenCalled();
+            upload.mockReturnValueOnce(new Promise(() => {}));
+            fireEvent.change(screen.getByLabelText(zh.presentation.addImage), { target: { files: [image] } });
+            expect(upload).toHaveBeenCalledTimes(2);
+            unmount();
+            expect(upload.mock.calls[1][2].signal.aborted).toBe(true);
+        } finally {
+            upload.mockRestore();
+        }
+    });
+
+    it("finishes a save once even when hidden and resumes with the new version", async () => {
+        const pending = Promise.withResolvers();
+        agentPresentationService.action.mockReturnValueOnce(pending.promise);
+        const { rerender } = render(view(true));
+        fireEvent.click(await screen.findByRole("button", { name: zh.presentation.edit }));
+        fireEvent.click(button(zh.presentation.save));
+        rerender(view(false));
+        rerender(view(true));
+        expect(button(zh.presentation.save)).toBeDisabled();
+        expect(agentPresentationService.get).toHaveBeenCalledTimes(1);
+        rerender(view(false));
+        const saved = { ...base, version: 2, currentVersion: 2, status: "queued", files: undefined };
+        agentPresentationService.get.mockResolvedValue(saved);
+        await act(async () => pending.resolve(saved));
+        rerender(view(true));
+        await screen.findByText(/第 2 版/);
+        expect(screen.queryByRole("textbox", { name: zh.presentation.slideTitle })).toBeNull();
+        expect(agentPresentationService.action).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -220,4 +416,104 @@ it("renders canvas slides and thumbnails directly from JSON without requiring PN
     const matches = await screen.findAllByText("JSON live title");
     expect(matches.length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+});
+
+it("shows the concrete error reason beneath the alert when presentation creation fails validation", () => {
+    localRender(
+        <MemoryRouter>
+            <PresentationResultCard
+                result={{
+                    ok: false,
+                    code: "PRESENTATION_TOOL_FAILED",
+                    error: "PPT 第 1 页：元素 1 超出画布，请确保 x + width ≤ 1280 且 y + height ≤ 720",
+                }}
+            />
+        </MemoryRouter>,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("操作未能完成。请查看下面的失败原因，修改后再试。");
+    expect(alert).toHaveTextContent("PPT 第 1 页：元素 1 超出画布");
+});
+
+describe("slide wheel and keyboard paging", () => {
+    const threeSlides = () => ({
+        ...structuredClone(base),
+        deck: {
+            title: "Three page deck",
+            slides: [
+                { title: "Page one", bullets: ["One"], notes: "", layout: "bullets", sources: [] },
+                { title: "Page two", bullets: ["Two"], notes: "", layout: "bullets", sources: [] },
+                { title: "Page three", bullets: ["Three"], notes: "", layout: "bullets", sources: [] },
+            ],
+        },
+        files: {
+            pptx: { url: "https://files.test/deck.pptx" },
+            previews: [
+                { url: "https://files.test/1.png" },
+                { url: "https://files.test/2.png" },
+                { url: "https://files.test/3.png" },
+            ],
+        },
+    });
+
+    it("switches one slide per wheel gesture, respects zoom and thumbnails, supports horizontal scroll and vertical keys", async () => {
+        const scrollSpy = vi.fn();
+        const originalScrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollSpy;
+        const nowSpy = vi.spyOn(Date, "now");
+        let now = 10_000;
+        nowSpy.mockImplementation(() => now);
+        agentPresentationService.get.mockResolvedValue(threeSlides());
+        try {
+            open();
+            const stageImg = await screen.findByRole("img", { name: "第 1 页预览" });
+            const stage = stageImg.parentElement.parentElement;
+            const nav = screen.getByRole("navigation", { name: zh.presentation.pages });
+
+            // Pinch-zoom (ctrlKey) and scrolling inside the thumbnail rail must not turn slides.
+            fireEvent.wheel(stage, { deltaY: 120, ctrlKey: true });
+            fireEvent.wheel(nav, { deltaY: 120 });
+            expect(screen.getByText("1 / 3")).toBeInTheDocument();
+
+            // A fast momentum burst within the lock window advances only once.
+            fireEvent.wheel(stage, { deltaY: 120 });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+            now += 100;
+            fireEvent.wheel(stage, { deltaY: 120 });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+
+            // After the lock window, horizontal wheel advances and scrolls the active thumbnail into view.
+            scrollSpy.mockClear();
+            now += 400;
+            fireEvent.wheel(stage, { deltaX: 80, deltaY: 10 });
+            expect(screen.getByText("3 / 3")).toBeInTheDocument();
+            expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+            // Scrolling back up moves to the previous slide.
+            now += 400;
+            fireEvent.wheel(stage, { deltaY: -80 });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+
+            // ArrowUp / ArrowDown / PageUp / PageDown also navigate slides.
+            const panel = screen.getByRole("complementary", { name: "演示文稿" });
+            fireEvent.keyDown(panel, { key: "ArrowDown" });
+            expect(screen.getByText("3 / 3")).toBeInTheDocument();
+            fireEvent.keyDown(panel, { key: "PageUp" });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+            fireEvent.keyDown(panel, { key: "PageDown" });
+            expect(screen.getByText("3 / 3")).toBeInTheDocument();
+            fireEvent.keyDown(panel, { key: "ArrowUp" });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+
+            // Editing mode unmounts the stage wheel handler and leaves inputs scrollable.
+            fireEvent.click(screen.getByRole("button", { name: "修改此页" }));
+            const title = screen.getByRole("textbox", { name: "页面标题" });
+            now += 400;
+            fireEvent.wheel(title, { deltaY: 120 });
+            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+        } finally {
+            nowSpy.mockRestore();
+            Element.prototype.scrollIntoView = originalScrollIntoView;
+        }
+    });
 });

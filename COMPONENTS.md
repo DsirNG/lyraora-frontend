@@ -1,5 +1,7 @@
 # 组件能力目录
 
+- `AgentConversationShare`（agent 内部）：会话右上角的分享图标，点击打开锚点浮层并通过服务端生成公开链接，支持复制、键盘关闭、视口边界限制与请求取消。`AgentConversationUnavailable` 区分无权访问、不存在、分享失效和临时加载失败；加载失败不渲染为助手回复。
+
 - 工作台聊天图片与 GIF 使用 AgentImagePreviewProvider / AgentImagePreviewPanel，在右侧非模态预览；复用 PPT 面板响应式尺寸和图片解码加载态，支持关闭与 Escape，切换会话清空。
 
 ## 账户与对话管理
@@ -11,9 +13,19 @@
 
 ## Agent 交互卡片
 
+- `AgentThinkingOrb`（agent 内部）：复用 `@lyraora/ui/react` 的 `ThinkingOrb`，统一工作台思考与空回复占位，使用 working / 16px / 420 个点，与相邻文字居中对齐，跟随应用明暗主题，卸载清理主题监听。
+- `AgentConversationTimeline` 的 `answerGeneration` 标识回复显示周期；`useAgentAnswerReveal` 对新回复按固定节奏显示文字，完成快照接替实时消息时继续显示剩余内容，历史恢复直接展示。`search_tools` / `load_tools` 内部发现步骤在历史与实时轨迹中均隐藏，实际工具记录保留。
+
+- `AgentCommentary` 接收 `update`、`t` 和可选 `live`。模型的公开说明沿用回复语言，PPT 草稿页数、提交渲染与导出回执按界面语言显示。刷新时，`restoreProgressOrder` 在同一轮内按记录时间合并说明和工具结果，保留提问与最终答复的位置。
+- `AgentConversationTimeline` 运行时展示与公开说明语言一致的活动标题 `activityTitle`，收到下一条实际事件后回到当前计划步骤或通用状态。`indexProgress` 在同一轮内省去计划中与独立说明完全一致的已完成备注，保留变更后的结论。仅有标题的摘要最多展示末两项，不打开空面板。素材库查询按实际匹配数量或失败状态展示中英文反馈。
+
+- `AgentDocumentPreviewPanel` / `AgentArtifactPreviewPanel`：支持 `.docx`、`.pdf`、`.xlsx`、`.csv`/`.tsv`、图片、音频、ZIP 与离线 HTML 的右侧只读预览；表格通过懒加载的 `SpreadsheetPreview` + `spreadsheetParser.js`（复用 `jszip` 与纯 JS 公式求值）渲染多工作表标签、合并单元格、搜索过滤与常用汇总公式（`.csv`/`.tsv` 可切换源码）。
 - `PresentationPreview`（agent 内部）：图片完成浏览器解码后才显示，等待时保留加载占位；切换签名 URL 重置状态，加载失败明确提示。PPT 页面编辑支持 canvas 文字元素，保留图片、SVG、颜色与坐标。
-- `PresentationResultCard`：聊天消息内读取 PPT 任务的最新状态，等待、渲染和保存时自动更新；完成后显示交付提示及可编辑 PPTX 下载。封面与标题整块点击打开聊天右侧非模态预览，独立下载入口；与预览面板的修改、取消和重试同步，返回窗口时刷新状态和签名链接，卸载时取消请求与定时器。历史工具结果只作任务定位，不作为当前完成状态。
-- `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `search_web` / `read_webpage`；展示安全来源链接、发布时间与获取时间、可展开的纯文本正文摘录，以及空态、失败与截断提示。实时结果与历史恢复共用此组件。`AgentTraceCard` 为搜索和读取显示本地化进度。
+- `PresentationResultCard`：聊天消息内读取 PPT 任务的最新状态，等待、渲染和保存时自动更新；完成后显示交付提示及可编辑 PPTX 下载。点击图标或标题时通过可选的 `onOpen` 收起临时预览，再打开右侧 PPT。下载入口独立。与预览面板的修改、取消和重试同步，返回窗口时刷新状态和签名链接，卸载时取消请求与定时器。历史工具结果只作任务定位，不作为当前完成状态。
+- `AgentPresentationDialog` 的 `visible` 控制当前对话的 PPT 面板。普通浏览按任务记住页码，未保存的编辑器使用 React `Activity` 保留，隐藏时断开轮询与监听。画布通过 `uploadSignal` 把上传绑定到草稿，保存时核对原始版本。切换对话时释放草稿。
+- `AgentImagePreviewProvider` 提供会话内的 `useWorkspaceTabs` 状态：`openImage/openFile/openArtifact/openPost/openSubagent` 打开临时预览，`openPresentation/openDocument` 打开固定文档，`selectTab/closeTab/togglePin/togglePanel` 管理工作区。关闭当前标签按最近访问顺序返回；当前对话切换后释放状态。`WorkspacePanelTabs` 显示固定、临时和草稿标记，支持方向键、Home/End、Delete、双击固定和中键关闭；`RestoreWorkspacePanel` 恢复收起的右栏。编辑中的标签禁止关闭，仍可切换或收起。
+- `AgentPresentationDialog` 接收 `selectedId/openIds/onClose/onMetadata`，按任务保留已打开的面板；`onReference` 接收页码、版本、标题、草稿标记和实际摘录，`visit/finishVisit` 消费来源跳转。`PresentationReferences` 在输入框和历史消息中显示可返回来源的引用，`onRemove` 仅用于待发送引用。引用沿用现有消息文本与运行中补充契约，不携带签名链接；整页不含备注，备注只在主动选中时发送。普通消息、历史编辑和失败恢复共用解析器，`runtimeMentions` 排除引用中的工具名。
+- `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）接收 `tool`、`result` 和可选 `trace`、`defaultOpen`，展示查询词或网页标题及可折叠的安全来源链接，不渲染摘要或正文。实时与历史时间线用 `WebResearchGroup` 按相邻搜索和网页读取归组并统计次数，默认展开首条来源，保留进度、空态、错误与中断提示。
 - `AudioToolResultCard`（`src/features/agent/components/AudioToolResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `read_audio` / `transcribe_music`；紧凑展示音频文件名、调式、BPM 拍速、拍号、音域、小节与音符数、可展开的小节和弦走向或语音转写/听感分析摘录，隐藏内部模型提示词。实时结果与历史恢复共用此组件。
 - `HotTopicsCard`（`src/features/agent/components/HotTopicsCard.jsx`）：接收 `result`、`onPrompt(text): Promise<boolean>`、`disabled`，由 `AgentResultCard` 分派 `query_hot_topics`（`resultCardModel` 映射为 `hotTopics`）；展示今日爆款选题的平台/排名/热度、判定章（推荐发/借格式/慎蹭）、生命周期与排名变化、发法、评分与六项分解条、置信度及抓取时间，评分注明仅为排序参考。存选题走 `POST /api/hot-topics/saved`（http.js 封装 + 全局 toast，按钮级 loading，已保存禁用）；指定生成复用 `onPrompt` 把契约提示词送入对话；原帖为外链。空态与失败态均有兜底文案，实时结果与历史恢复共用此组件。卡片底部「查看全部榜单」以 react-router Link 跳 `/workspace/hot-topics`。
 - `HotTopicsPage`（`src/features/agent/pages/HotTopicsPage.jsx`，经 `@features/agent` 懒加载导出）：爆款查看页，入口 `/workspace/hot-topics`（重定向到 `/app?view=hot-topics`，与 plans/publish 同模式），侧边栏岛屿导航「爆款选题」。五平台完整榜单（`GET /api/hot-topics/boards`，平台/判定筛选）与我的选题（`GET/DELETE /api/hot-topics/saved`，删除走 ConfirmModal）；存选题、评分拆解、判定章与卡片一致；指定生成复用 `?q=` 机制跳 `/workspace/agent` 自动发起对话。功能未启用（503）显示友好提示，初始加载用共享 `LoadingSpinner`。
@@ -161,7 +173,9 @@
 3. 只有现有组件无法满足且无法合理扩展时，才新增组件；新增后更新本目录。
 4. 样式一律使用上文 Design Tokens；评审时拒绝新增随意色值与任意字号。
 
-AgentComposer 的 `canSteer` 在运行时允许通过 Enter 或发送键提交文字补充，保留独立停止按钮。`isSending` 防止重复提交。AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
+AgentComposer 的可选 textActions 由 useAgentAttachments 返回，负责长文本转 TXT、编辑后重新上传。普通对话粘贴超过 10,000 字符自动转附件，正文上限 50,000 字符，单次最多 10 个附件。附件原文仅在当前草稿中用于编辑与恢复。
+
+AgentComposer 共用一个主按钮。运行中空输入点击暂停，`canSteer` 允许发送文字补充；服务端确认停止后 `isPaused` 允许空输入点击继续，通过 `onSubmit("resume")` 在原会话发起续做。草稿优先，回车仅发送。`isSending`、`isCancelling` 期间禁用按钮。AgentComposer 的 `onSubmit` 在用户明确勾选后仅本次传递 `{ allowPaidEdit: true }`，修改草稿、发送后清除，默认不授权。AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`），首页可复用输入框展示不同任务入口。AgentArtifactPanel 支持 `editable`，在右侧编辑标题与 Markdown，通过 `onCreateDraft({ title, content })` 调用真实服务保存草稿（工作台保持当前对话，`draftPostId` 恢复已保存内容）；未开启时保持原预览行为。
 
 工作区上下文：文章根据实际 `blog_generate` 工具结果展开；AgentArtifactPanel 的 `onEditingChange` 防止生成新文章时覆盖尚在编辑的内容，编辑支持摘要、分类、标签。发布面板仅支持当前 Workers 的 CSDN/掘金，以已保存的 `postId` 发起会话审批。记忆入口仅展示真实 `recall_memory` 返回的内容，文件入口复用附件上传服务。
 
@@ -178,6 +192,8 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 - PPT 聊天交付由 `presentationTimeline` 按轮次归并：制作期间保留自然进度与活动状态，最终回复后显示唯一交付卡，重连结果按任务去重。
 
 ## Admin operational pages
+
+- `AdminConversationMessages`（admin 内部）：只读消息回放；用户气泡、Markdown 回复、折叠计划和历史文件信息，复用共享 Button/Modal。原文按接口文本复制或下载 TXT，保留换行与制表符及脱敏/截断说明，不触发客户会话操作。
 
 - `features/admin/components/OperationsUI.jsx` is admin-private composition:
   period selector, metric card, metadata status, retry panel, and daily chart
@@ -208,3 +224,5 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 - ZipArtifact：对话中的 ZIP 交付附件通过 attachmentId 鉴权，Worker 索引、按需解压，图片复用 NativeGallery（items[].readBlob、originalButton），文本只读，原包不重打。
 
 - 图集与 ZIP 右栏复用 Stage 的 children 渲染接口，支持缩放、拖动、底部缩略图、全屏和键盘翻页。
+
+- `AgentSubagentGroup` / `AgentSubagentPanel`（agent 内部，`src/features/agent/components/`）：子智能体时间线分组与右侧检查器面板。连续 `delegate_subtask` 调用就地合并为无边框分组（汇总行显示各子智能体名称与状态，子行带固定色标并支持点击打开右侧分栏）；`AgentSubagentPanel` 与 `AgentImagePreviewProvider` 的 `subagent` / `openSubagent` 互斥联动，支持顶部标签页与 `+` / `←` 列表切换、右侧 `<Model · Effort>` 徽标、无边框 Markdown 阶段/结论流与可折叠工具调用分组。

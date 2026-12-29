@@ -96,3 +96,15 @@ it("checks the actual target model before sending a reasoning preference", async
         setEffortCatalog([]);
     }
 });
+
+
+it("sends only file IDs and guards message size before opening the stream", () => {
+    postStream.mockClear();
+    const text = "年".repeat(50000);
+    service.sendMessageStream(7, text, [{ id: 33, name: "data.txt", url: "/file", paste: { text } }], vi.fn());
+    expect(postStream.mock.calls[0][1].attachments).toEqual([{ id: 33 }]);
+    expect(() => service.sendMessageStream(7, text + "字", [], vi.fn())).toThrow();
+    expect(() => service.sendMessageStream(7, "ok", Array(11).fill({ id: 3 }), vi.fn())).toThrow();
+    expect(() => service.sendMessageStream(7, "ok", [], vi.fn(), { model: "a".repeat(524288) })).toThrow();
+    expect(postStream).toHaveBeenCalledTimes(1);
+});

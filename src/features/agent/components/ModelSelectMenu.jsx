@@ -245,6 +245,11 @@ export default function ModelSelectMenu({
                                         chooseEffort(next);
                                     }} />
                             </div>
+                            {activeEffort === "ultra" && (
+                                <div className="mt-1 text-left text-caption text-ink-muted">
+                                    {t("blog.agentChat.effort.ultraHint")}
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div className="p-1.5">

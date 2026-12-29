@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentConversationService } from "../services/agentConversationService";
+import { MAX_ATTACHMENTS } from "../utils/pasteAttachments";
 
-const MAX_ATTACHMENTS = 5;
+// Local edits survive a failed submission without serializing the pasted document into JSON.
+const draftText = new WeakMap();
 const MAX_ATTACHMENT_SIZE_BYTES = 20 * 1024 * 1024;
 
 let nextClientId = 1;
@@ -27,6 +29,7 @@ const toPayloadAttachment = (item) => {
         size: item.size,
     };
     if (item.mediaAssetId != null) payload.mediaAssetId = item.mediaAssetId;
+    if (item.paste) draftText.set(payload, item.paste);
     return payload;
 };
 
@@ -52,11 +55,10 @@ const useAgentAttachments = ({ t, toast }) => {
     }, []);
 
     const updateItems = useCallback((updater) => {
-        setItems((current) => {
-            const next = typeof updater === "function" ? updater(current) : updater;
-            itemsRef.current = next;
-            return next;
-        });
+        // Two paste events may arrive before React renders the first placeholder.
+        const next = typeof updater === "function" ? updater(itemsRef.current) : updater;
+        itemsRef.current = next;
+        setItems(next);
     }, []);
 
     const startUpload = useCallback(
@@ -87,6 +89,7 @@ const useAgentAttachments = ({ t, toast }) => {
                             revokePreviewUrl(item.previewUrl);
                             return {
                                 ...uploaded,
+                                ...(item.paste && { paste: item.paste }),
                                 clientId,
                                 status: "ready",
                                 progress: 100,
@@ -117,12 +120,9 @@ const useAgentAttachments = ({ t, toast }) => {
     );
 
     const handleFilesSelected = useCallback(
-        (files) => {
-            const activeCount = itemsRef.current.filter(
-                (item) => item.status !== "error",
-            ).length;
-            const remaining = Math.max(0, MAX_ATTACHMENTS - activeCount);
-            if (!remaining) {
+        (files, paste = null) => {
+            const remaining = Math.max(0, MAX_ATTACHMENTS - itemsRef.current.length);
+            if (!remaining || (paste && files.length > remaining)) {
                 toast.warning(t("blog.agentChat.attachmentLimit"));
                 return;
             }
@@ -141,7 +141,7 @@ const useAgentAttachments = ({ t, toast }) => {
                 );
                 return false;
             });
-            if (!valid.length) return;
+            if (!valid.length || (paste && valid.length !== files.length)) return false;
 
             const placeholders = valid.map((file) => {
                 const clientId = createClientId();
@@ -160,6 +160,7 @@ const useAgentAttachments = ({ t, toast }) => {
                     size: file.size,
                     progress: 0,
                     previewUrl,
+                    ...(paste && file === files[0] && { paste }),
                     file,
                 };
             });
@@ -168,9 +169,37 @@ const useAgentAttachments = ({ t, toast }) => {
             placeholders.forEach((placeholder) => {
                 startUpload(placeholder.clientId, placeholder.file);
             });
+            return true;
         },
         [startUpload, t, toast, updateItems],
     );
+
+    const attachText = useCallback((text, files = [], offset = 0) => {
+        const base = t("blog.agentChat.pastedText");
+        const names = new Set([...itemsRef.current, ...files].map(item => item.name));
+        let name = base + ".txt";
+        for (let i = 2; names.has(name); i++) name = base + " (" + i + ").txt";
+        const file = new File([text], name, { type: "text/plain" });
+        return handleFilesSelected([file, ...files], { text, offset });
+    }, [handleFilesSelected, t]);
+
+    const editText = useCallback((clientId, text) => {
+        const target = itemsRef.current.find(item => item.clientId === clientId);
+        if (!target?.paste || target.status === "uploading" || !text.trim()) return false;
+        if (target.paste.text === text) return true;
+        const file = new File([text], target.name, { type: "text/plain" });
+        if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+            toast.warning(t("blog.agentChat.attachmentTooLarge", { name: file.name }));
+            return false;
+        }
+        const replacement = {
+            clientId: createClientId(), name: file.name, contentType: file.type, size: file.size,
+            file, paste: { ...target.paste, text }, status: "uploading", progress: 0,
+        };
+        updateItems(items => items.map(item => item === target ? replacement : item));
+        startUpload(replacement.clientId, file);
+        return true;
+    }, [startUpload, t, toast, updateItems]);
 
     const handleRemoveAttachment = useCallback(
         (identifier) => {
@@ -241,7 +270,7 @@ const useAgentAttachments = ({ t, toast }) => {
 
     // Already uploaded files can be retried without re-uploading or reviving blob URLs.
     const restoreAttachments = useCallback((files) => {
-        const restored = files.map(file => ({ ...file, clientId: createClientId(), status: "ready", progress: 100 }));
+        const restored = files.map(file => ({ ...file, paste: draftText.get(file), clientId: createClientId(), status: "ready", progress: 100 }));
         updateItems(current => current.length ? current : restored);
     }, [updateItems]);
 
@@ -263,6 +292,7 @@ const useAgentAttachments = ({ t, toast }) => {
         attachmentItems: items,
         uploadingAttachments,
         handleFilesSelected,
+        textActions: { attachText, editText },
         handleRemoveAttachment,
         handleRetryAttachment,
         clearAttachments,

@@ -180,9 +180,34 @@ const LoginPage = ({ adminTarget }) => {
     }, [destination, navigate, stopQrPolling, t, toast]);
 
     useEffect(() => {
-        void startQrLogin();
-        return () => stopQrPolling();
-        // Start QR session once on mount and clean up on unmount.
+        const media =
+            typeof window.matchMedia === "function"
+                ? window.matchMedia("(min-width: 768px)")
+                : null;
+        const syncQrForViewport = () => {
+            if (!media || media.matches) {
+                void startQrLogin();
+            } else {
+                stopQrPolling();
+            }
+        };
+        syncQrForViewport();
+        if (!media) return () => stopQrPolling();
+        const handleChange = () => syncQrForViewport();
+        if (media.addEventListener) {
+            media.addEventListener("change", handleChange);
+        } else {
+            media.addListener?.(handleChange);
+        }
+        return () => {
+            if (media.removeEventListener) {
+                media.removeEventListener("change", handleChange);
+            } else {
+                media.removeListener?.(handleChange);
+            }
+            stopQrPolling();
+        };
+        // Manage QR session lifecycle by viewport breakpoint; only start on tablet/desktop where QR is shown.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -394,12 +419,12 @@ const LoginPage = ({ adminTarget }) => {
     const privacyHref = smsConfig?.privacyUrl || "/legal/privacy";
 
     const consentCheckbox = (
-        <label className="flex cursor-pointer items-start gap-2 pt-0.5 text-caption leading-5 text-ink-muted select-none">
+        <label className="flex cursor-pointer items-start gap-2.5 py-0.5 text-caption leading-5 text-ink-muted select-none sm:gap-2 sm:py-0">
             <input
                 type="checkbox"
                 checked={consent}
                 disabled={loading}
-                className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-ink"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-ink sm:mt-1 sm:h-3.5 sm:w-3.5"
                 onChange={(event) => {
                     setConsent(event.target.checked);
                 }}
@@ -407,7 +432,7 @@ const LoginPage = ({ adminTarget }) => {
             <span>
                 {t("auth.sms.consent")}{" "}
                 <a
-                    className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                    className="whitespace-nowrap text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
                     href={termsHref}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -416,7 +441,7 @@ const LoginPage = ({ adminTarget }) => {
                 </a>{" "}
                 {t("auth.sms.consentAnd")}{" "}
                 <a
-                    className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                    className="whitespace-nowrap text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
                     href={privacyHref}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -472,120 +497,18 @@ const LoginPage = ({ adminTarget }) => {
                                     styles.splitGridLocked,
                             )}
                         >
-                            {/* Left Pane: Crisp WeChat Scan QR + Explicit Scan Consent */}
-                            <div className={styles.qrPane}>
-                                <div className="text-title font-semibold text-ink">
-                                    {t("auth.login.wechatQrTitle")}
-                                </div>
-                                <div className="mt-1 text-caption text-ink-muted">
-                                    {t("auth.login.qrHint")}
-                                </div>
-
-                                <div className="mt-6">
-                                    <div className={styles.qrTile}>
-                                        {qrState.image ? (
-                                            <img
-                                                src={qrState.image}
-                                                alt={t("auth.login.qrAlt")}
-                                                className={twMerge(
-                                                    "h-full w-full rounded-lg object-contain transition-all duration-200",
-                                                    qrNeedsRefresh &&
-                                                        "scale-[0.98] opacity-15 blur-[1.5px]",
-                                                )}
-                                            />
-                                        ) : (
-                                            <div
-                                                role="status"
-                                                className="h-full w-full p-1"
-                                            >
-                                                <QrSkeletonMatrix
-                                                    pulse={!qrNeedsRefresh}
-                                                />
-                                            </div>
-                                        )}
-
-                                        {qrNeedsRefresh ? (
-                                            <button
-                                                type="button"
-                                                onClick={startQrLogin}
-                                                className={
-                                                    styles.qrRefreshOverlay
-                                                }
-                                            >
-                                                <span
-                                                    className={
-                                                        styles.qrRefreshBadge
-                                                    }
-                                                >
-                                                    <RefreshCw
-                                                        aria-hidden="true"
-                                                        className="h-4 w-4"
-                                                    />
-                                                </span>
-                                                <span className="mt-2.5 text-caption font-semibold">
-                                                    {qrState.status ===
-                                                    "EXPIRED"
-                                                        ? t(
-                                                              "auth.login.qrExpired",
-                                                          )
-                                                        : t(
-                                                              "auth.login.qrUnavailable",
-                                                          )}
-                                                </span>
-                                                <span className="mt-0.5 text-micro font-medium opacity-65">
-                                                    {t("auth.login.qrRefresh")}
-                                                </span>
-                                            </button>
-                                        ) : null}
-                                    </div>
-                                </div>
-
-                                <div
-                                    role="status"
-                                    className="mt-5 inline-flex items-center gap-1.5 text-caption text-ink-secondary"
-                                >
-                                    <WechatIcon className="h-4 w-4 shrink-0 text-success" />
-                                    <span>
-                                        {qrState.status === "CONFIRMED"
-                                            ? t("auth.login.qrConfirmed")
-                                            : t(management ? "auth.login.adminHint" : "auth.login.qrAutoBindHint")}
-                                    </span>
-                                </div>
-
-                                <div className="mt-3 max-w-[232px] text-micro leading-relaxed text-ink-faint">
-                                    {t("auth.login.qrConsentPrefix")}{" "}
-                                    <a
-                                        href={termsHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
-                                    >
-                                        {t("auth.sms.terms")}
-                                    </a>{" "}
-                                    {t("auth.sms.consentAnd")}{" "}
-                                    <a
-                                        href={privacyHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
-                                    >
-                                        {t("auth.sms.privacy")}
-                                    </a>
-                                </div>
-                            </div>
-
-                            {/* Right Pane: Zero-Tab Focused Auth + Bottom Method Switcher */}
+                            {/* Primary Auth Pane: renders first on mobile and in the right track on desktop */}
                             <div className={styles.formPane}>
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                                     <div
                                         role="heading"
                                         aria-level={1}
-                                        className="text-display font-semibold tracking-tight text-ink"
+                                        className="min-w-0 text-display font-semibold tracking-tight text-ink"
                                     >
                                         {headingText}
                                     </div>
                                     {!pendingPhoneBind && !showResetPassword ? (
-                                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/65 px-2.5 py-1 text-micro font-medium text-ink-secondary">
+                                        <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/65 px-2.5 py-1 text-micro font-medium text-ink-secondary md:inline-flex">
                                             <activeMeta.icon
                                                 aria-hidden="true"
                                                 className="h-3 w-3 text-ink-muted"
@@ -626,7 +549,7 @@ const LoginPage = ({ adminTarget }) => {
                                         <div className={styles.inputShell}>
                                             <Mail
                                                 aria-hidden="true"
-                                                className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                                className="ml-3 h-[17px] w-[17px] shrink-0 text-ink-faint sm:ml-3.5"
                                             />
                                             <input
                                                 id="reset-email"
@@ -634,7 +557,11 @@ const LoginPage = ({ adminTarget }) => {
                                                     "auth.login.emailLabel",
                                                 )}
                                                 type="email"
+                                                inputMode="email"
                                                 autoComplete="email"
+                                                autoCapitalize="none"
+                                                autoCorrect="off"
+                                                spellCheck={false}
                                                 required
                                                 value={resetEmail}
                                                 onChange={(event) =>
@@ -642,7 +569,7 @@ const LoginPage = ({ adminTarget }) => {
                                                         event.target.value,
                                                     )
                                                 }
-                                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-body text-ink placeholder:text-ink-muted focus:outline-none"
+                                                className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-body text-ink placeholder:text-ink-muted focus:outline-none sm:px-3"
                                                 placeholder={t(
                                                     "auth.login.emailPlaceholder",
                                                 )}
@@ -742,7 +669,7 @@ const LoginPage = ({ adminTarget }) => {
                                             variant="ink"
                                             size="lg"
                                             block
-                                            className="h-11 rounded-xl font-semibold"
+                                            className="h-12 rounded-xl font-semibold md:h-11"
                                         >
                                             {t(
                                                 "auth.login.resetPasswordSubmit",
@@ -752,7 +679,7 @@ const LoginPage = ({ adminTarget }) => {
                                         <button
                                             type="button"
                                             onClick={closePasswordReset}
-                                            className="w-full pt-0.5 text-center text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
+                                            className="min-h-10 w-full rounded-xl text-center text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none md:min-h-0 md:pt-0.5"
                                         >
                                             {t("auth.login.backToLogin")}
                                         </button>
@@ -812,12 +739,12 @@ const LoginPage = ({ adminTarget }) => {
                                                             {isEmailCodeFlow ? (
                                                                 <Mail
                                                                     aria-hidden="true"
-                                                                    className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                                                    className="ml-3 h-[17px] w-[17px] shrink-0 text-ink-faint sm:ml-3.5"
                                                                 />
                                                             ) : (
                                                                 <User
                                                                     aria-hidden="true"
-                                                                    className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                                                    className="ml-3 h-[17px] w-[17px] shrink-0 text-ink-faint sm:ml-3.5"
                                                                 />
                                                             )}
                                                             <input
@@ -825,6 +752,11 @@ const LoginPage = ({ adminTarget }) => {
                                                                     isEmailCodeFlow
                                                                         ? "email"
                                                                         : "text"
+                                                                }
+                                                                inputMode={
+                                                                    isEmailCodeFlow
+                                                                        ? "email"
+                                                                        : undefined
                                                                 }
                                                                 id="account"
                                                                 name="account"
@@ -842,6 +774,9 @@ const LoginPage = ({ adminTarget }) => {
                                                                         ? "email"
                                                                         : "username"
                                                                 }
+                                                                autoCapitalize="none"
+                                                                autoCorrect="off"
+                                                                spellCheck={false}
                                                                 required
                                                                 value={
                                                                     formData.account
@@ -849,7 +784,7 @@ const LoginPage = ({ adminTarget }) => {
                                                                 onChange={
                                                                     handleChange
                                                                 }
-                                                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-body text-ink placeholder:text-ink-muted focus:outline-none"
+                                                                className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-body text-ink placeholder:text-ink-muted focus:outline-none sm:px-3"
                                                                 placeholder={
                                                                     isEmailCodeFlow
                                                                         ? t(
@@ -940,14 +875,22 @@ const LoginPage = ({ adminTarget }) => {
                                                             />
                                                         )}
 
-                                                        <div className="flex h-5 items-center justify-end">
+                                                        <div
+                                                            className={twMerge(
+                                                                "items-center justify-end",
+                                                                !management &&
+                                                                    !isEmailCodeFlow
+                                                                    ? "flex min-h-8 md:h-5 md:min-h-0"
+                                                                    : "hidden md:flex md:h-5",
+                                                            )}
+                                                        >
                                                             {!management && !isEmailCodeFlow ? (
                                                                 <button
                                                                     type="button"
                                                                     onClick={
                                                                         openPasswordReset
                                                                     }
-                                                                    className="text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
+                                                                    className="py-1.5 text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none md:py-0"
                                                                 >
                                                                     {t(
                                                                         "auth.login.forgotPassword",
@@ -964,7 +907,7 @@ const LoginPage = ({ adminTarget }) => {
                                                             variant="ink"
                                                             size="lg"
                                                             block
-                                                            className="h-11 rounded-xl font-semibold"
+                                                            className="h-12 rounded-xl font-semibold md:h-11"
                                                         >
                                                             {isEmailCodeFlow
                                                                 ? t(
@@ -979,12 +922,20 @@ const LoginPage = ({ adminTarget }) => {
                                             </motion.div>
                                         </AnimatePresence>
 
-                                        {/* Minimal Pinned Footer Method Switcher (0px Layout Shift) */}
+                                        {/* Minimal Pinned Footer Method Switcher (0px Layout Shift on Desktop, 2-Column Buttons on Mobile) */}
                                         <div className={styles.methodSwitchBar}>
-                                            <span className="shrink-0 text-caption text-ink-faint">
+                                            <span
+                                                className={
+                                                    styles.methodSwitchLabel
+                                                }
+                                            >
                                                 {t("auth.login.socialDivider")}
                                             </span>
-                                            <div className="flex items-center gap-1">
+                                            <div
+                                                className={
+                                                    styles.methodSwitchList
+                                                }
+                                            >
                                                 {alternativeMethods.map(
                                                     (item) => {
                                                         const Icon = item.icon;
@@ -1017,13 +968,127 @@ const LoginPage = ({ adminTarget }) => {
                                     </div>
                                 )}
                             </div>
+
+                            {/* WeChat QR Pane: compact horizontal footer on mobile, left split column on desktop */}
+                            <div className={styles.qrPane}>
+                                <div className={styles.qrHead}>
+                                    <div className="text-body font-semibold text-ink md:text-title">
+                                        {t("auth.login.wechatQrTitle")}
+                                    </div>
+                                    <div className="mt-0.5 text-caption text-ink-muted md:mt-1">
+                                        {t("auth.login.qrHint")}
+                                    </div>
+                                </div>
+
+                                <div className={styles.qrTileWrap}>
+                                    <div className={styles.qrTile}>
+                                        {qrState.image ? (
+                                            <img
+                                                src={qrState.image}
+                                                alt={t("auth.login.qrAlt")}
+                                                className={twMerge(
+                                                    "h-full w-full rounded-md object-contain transition-all duration-200 md:rounded-lg",
+                                                    qrNeedsRefresh &&
+                                                        "scale-[0.98] opacity-15 blur-[1.5px]",
+                                                )}
+                                            />
+                                        ) : (
+                                            <div
+                                                role="status"
+                                                className="h-full w-full p-0.5 md:p-1"
+                                            >
+                                                <QrSkeletonMatrix
+                                                    pulse={!qrNeedsRefresh}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {qrNeedsRefresh ? (
+                                            <button
+                                                type="button"
+                                                onClick={startQrLogin}
+                                                className={
+                                                    styles.qrRefreshOverlay
+                                                }
+                                            >
+                                                <span
+                                                    className={
+                                                        styles.qrRefreshBadge
+                                                    }
+                                                >
+                                                    <RefreshCw
+                                                        aria-hidden="true"
+                                                        className="h-3.5 w-3.5 md:h-4 md:w-4"
+                                                    />
+                                                </span>
+                                                <span
+                                                    className={
+                                                        styles.qrRefreshText
+                                                    }
+                                                >
+                                                    {qrState.status ===
+                                                    "EXPIRED"
+                                                        ? t(
+                                                              "auth.login.qrExpired",
+                                                          )
+                                                        : t(
+                                                              "auth.login.qrUnavailable",
+                                                          )}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        styles.qrRefreshSubtext
+                                                    }
+                                                >
+                                                    {t("auth.login.qrRefresh")}
+                                                </span>
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                </div>
+
+                                <div className={styles.qrMeta}>
+                                    <div
+                                        role="status"
+                                        className="inline-flex items-center gap-1.5 text-caption text-ink-secondary"
+                                    >
+                                        <WechatIcon className="h-4 w-4 shrink-0 text-success" />
+                                        <span>
+                                            {qrState.status === "CONFIRMED"
+                                                ? t("auth.login.qrConfirmed")
+                                                : t(management ? "auth.login.adminHint" : "auth.login.qrAutoBindHint")}
+                                        </span>
+                                    </div>
+
+                                    <div className="mt-1.5 text-micro leading-relaxed text-ink-faint md:mt-3 md:max-w-[232px]">
+                                        {t("auth.login.qrConsentPrefix")}{" "}
+                                        <a
+                                            href={termsHref}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="whitespace-nowrap text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                                        >
+                                            {t("auth.sms.terms")}
+                                        </a>{" "}
+                                        {t("auth.sms.consentAnd")}{" "}
+                                        <a
+                                            href={privacyHref}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="whitespace-nowrap text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                                        >
+                                            {t("auth.sms.privacy")}
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </motion.div>
                 </div>
             </div>
 
             <footer className={styles.footerBar}>
-                <span className="text-micro text-ink-faint">© Lyraora</span>
+                <span className="py-1 text-micro text-ink-faint">© Lyraora</span>
                 <span aria-hidden="true" className="text-micro text-ink-faint">
                     ·
                 </span>
@@ -1031,7 +1096,7 @@ const LoginPage = ({ adminTarget }) => {
                     href={termsHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-micro text-ink-faint transition-colors hover:text-ink-secondary"
+                    className="py-1 text-micro text-ink-faint transition-colors hover:text-ink-secondary"
                 >
                     {t("auth.sms.terms")}
                 </a>
@@ -1042,7 +1107,7 @@ const LoginPage = ({ adminTarget }) => {
                     href={privacyHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-micro text-ink-faint transition-colors hover:text-ink-secondary"
+                    className="py-1 text-micro text-ink-faint transition-colors hover:text-ink-secondary"
                 >
                     {t("auth.sms.privacy")}
                 </a>

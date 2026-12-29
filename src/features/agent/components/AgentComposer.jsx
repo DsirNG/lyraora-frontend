@@ -1,4 +1,7 @@
+import Modal from "@shared/ui/overlays/Modal";
+import Button from "@shared/ui/primitives/Button";
 import DictationButton from "./DictationButton";
+import PresentationReferences from "./PresentationReferences";
 import { agentPluginService } from "../services/agentPluginService";
 import FileArtifactIcon from "./FileArtifactIcon";
 import ApprovalModeMenu from "./ApprovalModeMenu";
@@ -22,6 +25,7 @@ import {
     Image as ImageIcon,
     Loader2,
     PenLine,
+    Play,
     Plus,
     RotateCcw,
     ArrowUp,
@@ -56,7 +60,27 @@ const QUICK_ACTIONS = [
     },
 ];
 
-const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
+const PastedTextEditor = ({ attachment, onClose, onSave, onRestore, t }) => {
+    const [text, setText] = useState(attachment.paste.text);
+    return (
+        <Modal isOpen title={attachment.name} onClose={onClose} width="max-w-2xl" bodyScrollable={false}
+            footer={<>
+                <Button variant="ghost" onClick={() => onRestore(text)}>
+                    {t("blog.agentChat.restorePaste")}
+                </Button>
+                <Button disabled={!text.trim()} onClick={() => onSave(text)}>
+                    {t("blog.agentChat.savePaste")}
+                </Button>
+            </>}
+        >
+            <textarea aria-label={attachment.name} value={text}
+                onChange={event => setText(event.target.value)}
+                className="h-full w-full resize-none rounded-xl border border-border bg-canvas p-3 text-body leading-6 text-ink focus:border-accent focus:outline-none" />
+        </Modal>
+    );
+};
+
+const AttachmentPreview = ({ attachment, onRemove, onRetry, onPreview, t }) => {
     const status = attachment.status || "ready";
     const identifier = attachment.clientId || attachment.url;
     const isImage = Boolean(attachment.contentType?.startsWith("image/"));
@@ -69,7 +93,7 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
 
     return (
         <div
-            className="group relative"
+            className="group relative min-w-0 max-w-full"
             data-attachment-status={status}
         >
             {status === "uploading" ? (
@@ -129,9 +153,11 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
             ) : status === "error" ? (
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-danger/45 bg-danger/5 px-3 text-caption text-danger">
                     <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span className="max-w-32 truncate text-ink">
-                        {attachment.name}
-                    </span>
+                    {attachment.paste ? (
+                        <button type="button" className="max-w-32 truncate text-ink underline" onClick={onPreview}>
+                            {attachment.name}
+                        </button>
+                    ) : <span className="max-w-32 truncate text-ink">{attachment.name}</span>}
                     <span className="max-w-56 truncate text-micro" title={attachment.errorMessage}>
                         {attachment.errorMessage || t("blog.agentChat.attachmentUploadFailedShort")}
                     </span>
@@ -149,6 +175,17 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
                         </button>
                     ) : null}
                 </div>
+            ) : attachment.paste ? (
+                <button type="button" onClick={onPreview} title={t("blog.agentChat.editPaste")}
+                    className="flex h-12 max-w-full items-center gap-2 rounded-xl border border-border px-3 text-left hover:bg-surface-muted">
+                    <FileArtifactIcon filename={attachment.name} className="h-9 w-9 shrink-0" />
+                    <span className="min-w-0">
+                        <span className="block max-w-40 truncate text-caption text-ink">{attachment.name}</span>
+                        <span className="block text-micro text-ink-muted">
+                            {t("blog.agentChat.pasteLength", { count: attachment.paste.text.length })}
+                        </span>
+                    </span>
+                </button>
             ) : isImage ? (
                 <img
                     src={attachment.url}
@@ -184,6 +221,8 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
 
 const AgentComposer = ({
     input,
+    references = [],
+    onRemoveReference,
     attachments,
     attachmentItems,
     locked,
@@ -191,6 +230,7 @@ const AgentComposer = ({
     canSend,
     isActive,
     canSteer = false,
+    isPaused = false,
     isSending = false,
     isCancelling = false,
     fileInputRef,
@@ -201,6 +241,7 @@ const AgentComposer = ({
     selectedModel = "",
     onInputChange,
     onFilesSelected,
+    textActions,
     onRemoveAttachment,
     onRetryAttachment,
     onSubmit,
@@ -216,7 +257,27 @@ const AgentComposer = ({
         key, label: t("blog.agentChat.model3d." + key), prefix: t("blog.agentChat.model3d." + key + "Prompt"),
     }));
     const visibleAttachments = attachmentItems ?? attachments ?? [];
-    const submitDraft = () => onSubmit();
+    const [editingId, setEditingId] = useState(null);
+    const editing = editingId && visibleAttachments.find(item => item.clientId === editingId);
+    const hasDraft = Boolean(input.trim() || visibleAttachments.length || uploadingAttachments);
+    const pause = isActive && !hasDraft;
+    const resume = isPaused && !isActive && !hasDraft;
+    const busy = isCancelling || isSending;
+    const sendEnabled = hasDraft && canSend && (isActive ? canSteer : !locked) && !busy;
+    const actionEnabled = !busy && (pause || (resume && !locked) || sendEnabled);
+    const actionLabel = isCancelling ? t("blog.agentChat.stopping")
+        : isSending ? t("blog.agentChat.sending")
+        : pause ? t("blog.agentChat.pause")
+        : resume ? t("blog.agentChat.resume")
+        : canSteer ? t("blog.agentChat.steer") : t("blog.agentChat.send");
+    const ActionIcon = busy ? Loader2 : pause ? Square : resume ? Play : ArrowUp;
+    const runAction = (event) => {
+        // A double click must not immediately reverse a pause or a send.
+        if (!actionEnabled || event.detail > 1) return;
+        if (pause) return onCancel();
+        if (resume) return onSubmit("resume");
+        return onSubmit();
+    };
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [mentionTriggered, setMentionTriggered] = useState(false);
     const [mentionDismissed, setMentionDismissed] = useState(false);
@@ -451,12 +512,27 @@ const AgentComposer = ({
 
     return (
         <>
+            {editing && (
+                <PastedTextEditor key={editingId} attachment={editing} t={t}
+                    onClose={() => setEditingId(null)}
+                    onSave={text => {
+                        if (textActions.editText(editingId, text)) setEditingId(null);
+                    }}
+                    onRestore={text => {
+                        const position = Math.min(editing.paste.offset, input.length);
+                        onInputChange(input.slice(0, position) + text + input.slice(position));
+                        onRemoveAttachment(editingId);
+                        setEditingId(null);
+                    }}
+                />
+            )}
             <div
                 data-multiline="true"
                 className="agent-composer relative rounded-3xl bg-canvas p-3"
             >
+                {references.length > 0 && <PresentationReferences references={references} onRemove={onRemoveReference} />}
                 {visibleAttachments.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 px-2 pb-2">
+                    <div className="flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto px-2 pb-2 pt-1.5">
                         {visibleAttachments.some(item => item.contentType?.startsWith("image/")) &&
                             <div className="flex w-full flex-wrap gap-2">
                                 {modes.map(({ key, label, prefix }) => {
@@ -477,6 +553,7 @@ const AgentComposer = ({
                                 attachment={attachment}
                                 onRemove={onRemoveAttachment}
                                 onRetry={onRetryAttachment}
+                                onPreview={() => setEditingId(attachment.clientId)}
                                 t={t}
                             />
                         ))}
@@ -546,6 +623,7 @@ const AgentComposer = ({
                                     input,
                                     onInputChange,
                                     onFilesSelected,
+                                    onLongPaste: isActive ? undefined : textActions?.attachText,
                                 })
                             }
                             aria-label={t("workspace.agent.inputPlaceholder")}
@@ -622,7 +700,7 @@ const AgentComposer = ({
                                 }
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
-                                    if ((canSteer || !locked) && !isSending && canSend) submitDraft();
+                                    if (sendEnabled) onSubmit();
                                 }
                             }}
                             className={`agent-composer-textarea relative z-[1] block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body outline-none placeholder:text-ink-faint disabled:opacity-60 ${
@@ -838,69 +916,26 @@ const AgentComposer = ({
 
                             <DictationButton textareaRef={textareaRef} onInputChange={onInputChange}
                                 t={t} />
-                            {isActive && (
-                                <button
-                                    type="button"
-                                    onClick={onCancel}
-                                    disabled={isCancelling}
-                                    aria-label={
-                                        isCancelling
-                                            ? t("blog.agentChat.stopping")
-                                            : t("blog.agentChat.stop")
-                                    }
-                                    title={
-                                        isCancelling
-                                            ? t("blog.agentChat.stopping")
-                                            : t("blog.agentChat.stop")
-                                    }
-                                    className="agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80 md:h-8 md:w-8"
-                                >
-                                    {isCancelling ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                        <Square className="h-3 w-3 fill-current" />
-                                    )}
-                                </button>
-                            )}
-                            {(!isActive || canSteer) && (
-                                <button
-                                    type="button"
-                                    onClick={submitDraft}
-                                    disabled={(!canSteer && locked) || isSending || !canSend}
-                                    aria-busy={isSending || undefined}
-                                    aria-label={
-                                        isSending
-                                            ? t("blog.agentChat.sending")
-                                            : canSteer ? t("blog.agentChat.steer") : t("blog.agentChat.send")
-                                    }
-                                    title={
-                                        isSending
-                                            ? t("blog.agentChat.sending")
-                                            : uploadingAttachments
-                                              ? t(
-                                                    "blog.agentChat.attachmentUploadingWait",
-                                                )
-                                              : undefined
-                                    }
-                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 md:h-8 md:w-8 ${
-                                        isSending
-                                            ? "disabled:cursor-wait disabled:opacity-85"
-                                            : "disabled:opacity-35"
-                                    }`}
-                                >
-                                    {isSending ? (
-                                        <Loader2
-                                            className="h-4 w-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : (
-                                        <ArrowUp
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                </button>
-                            )}
+                            <button
+                                type="button"
+                                onClick={runAction}
+                                disabled={!actionEnabled}
+                                aria-busy={busy || undefined}
+                                aria-label={actionLabel}
+                                title={uploadingAttachments && !busy
+                                    ? t("blog.agentChat.attachmentUploadingWait")
+                                    : actionLabel}
+                                className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 md:h-8 md:w-8 ${
+                                    busy ? "disabled:cursor-wait disabled:opacity-85" : "disabled:opacity-35"
+                                }`}
+                            >
+                                <ActionIcon
+                                    className={busy ? "h-4 w-4 animate-spin"
+                                        : pause ? "h-3 w-3 fill-current"
+                                        : resume ? "ml-0.5 h-3.5 w-3.5 fill-current" : "h-4 w-4"}
+                                    aria-hidden="true"
+                                />
+                            </button>
                         </div>
                     </div>
                 </div>

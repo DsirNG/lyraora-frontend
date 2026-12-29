@@ -97,7 +97,7 @@ const OtpCodeInput = ({
 
     return (
         <div
-            className="grid grid-cols-6 gap-2"
+            className="grid grid-cols-6 gap-1.5 sm:gap-2"
             onPaste={handlePaste}
             role="group"
             aria-label={ariaLabel}
@@ -112,6 +112,7 @@ const OtpCodeInput = ({
                     name={index === 0 ? name : undefined}
                     type="text"
                     inputMode="numeric"
+                    pattern="[0-9]*"
                     autoComplete={index === 0 ? "one-time-code" : "off"}
                     maxLength={CELL_COUNT}
                     disabled={disabled}

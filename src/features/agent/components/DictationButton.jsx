@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Mic, X } from "lucide-react";
 import ToastContext from "@shared/ui/feedback/Toast/toastContextValue";
 import { agentConversationService } from "../services/agentConversationService";
+import { canResampleToWav16k, MAX_DICTATION_SECONDS, toWav16k } from "../utils/audioWav";
 
 const WAVE_BARS = [0.35, 0.55, 0.8, 1, 0.78, 0.52, 0.36];
 
@@ -37,6 +38,8 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
     const chunksRef = useRef([]);
     const cancelledRef = useRef(false);
     const silentTranscriptRef = useRef("");
+    const silentInterimRef = useRef("");
+    const backendAsrUnavailableRef = useRef(false);
     const [listening, setListening] = useState(false);
     const [transcribing, setTranscribing] = useState(false);
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -102,7 +105,17 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
         const timer = window.setInterval(() => {
             setElapsedSeconds((sec) => sec + 1);
         }, 1000);
-        return () => window.clearInterval(timer);
+        const maxTimer = window.setTimeout(() => {
+            if (recorderRef.current && recorderRef.current.state !== "inactive") {
+                recorderRef.current.stop();
+            } else if (recognitionRef.current) {
+                recognitionRef.current.stop();
+            }
+        }, MAX_DICTATION_SECONDS * 1000);
+        return () => {
+            window.clearInterval(timer);
+            window.clearTimeout(maxTimer);
+        };
     }, [listening]);
 
     useEffect(() => {
@@ -205,7 +218,7 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
 
     const start = async () => {
         if (listening || transcribing || disabled) return;
-        if (!canRecord) {
+        if (!canRecord || backendAsrUnavailableRef.current) {
             if (!Recognition) {
                 toast?.info(t("blog.agentChat.voice.unsupported"));
                 return;
@@ -217,6 +230,7 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
         cancelledRef.current = false;
         chunksRef.current = [];
         silentTranscriptRef.current = "";
+        silentInterimRef.current = "";
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -244,8 +258,9 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
                 releaseAudioGraph();
                 setListening(false);
 
-                const speechFallback = silentTranscriptRef.current.trim();
+                const speechFallback = `${silentTranscriptRef.current}${silentInterimRef.current}`.trim();
                 silentTranscriptRef.current = "";
+                silentInterimRef.current = "";
                 stopSilentRecognition();
 
                 if (cancelledRef.current) return;
@@ -266,12 +281,26 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
                     .startsWith("zh")
                     ? "zh"
                     : "en";
-                const file = new File([blob], `voice-dictation.${extension}`, { type: blobType });
                 const controller = new AbortController();
                 abortRef.current = controller;
                 setTranscribing(true);
 
                 try {
+                    let uploadBlob = blob;
+                    let uploadName = `voice-dictation.${extension}`;
+                    let uploadType = blobType;
+                    if (canResampleToWav16k()) {
+                        try {
+                            uploadBlob = await toWav16k(blob);
+                            uploadName = "voice-dictation.wav";
+                            uploadType = "audio/wav";
+                        } catch {
+                            /* Fall back to raw recording when Web Audio decoding is unsupported. */
+                        }
+                    }
+                    if (cancelledRef.current || controller.signal.aborted) return;
+
+                    const file = new File([uploadBlob], uploadName, { type: uploadType });
                     const result = await agentConversationService.transcribeSpeech(file, {
                         language: langCode,
                         signal: controller.signal,
@@ -287,12 +316,24 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
                     }
                 } catch (error) {
                     if (cancelledRef.current || controller.signal.aborted) return;
+                    const errCode = error?.response?.data?.code || error?.code || "";
+                    const errMessage = String(
+                        error?.response?.data?.message || error?.message || "",
+                    );
+                    const gatewayUnsupported =
+                        errCode === "AUDIO_MODEL_UNSUPPORTED" ||
+                        errCode === "MODEL_UNCONFIGURED" ||
+                        errMessage.includes("不支持该语音转写模型");
+                    if (gatewayUnsupported && Recognition) {
+                        backendAsrUnavailableRef.current = true;
+                    }
                     if (speechFallback) {
                         insertText(speechFallback);
+                    } else if (gatewayUnsupported && Recognition) {
+                        toast?.info(t("blog.agentChat.voice.empty"));
                     } else {
                         toast?.error(
-                            error?.response?.data?.message ||
-                                error?.message ||
+                            errMessage ||
                                 t("blog.agentChat.voice.failed"),
                         );
                     }
@@ -314,13 +355,18 @@ export default function DictationButton({ textareaRef, onInputChange, disabled, 
                         ? "zh-CN"
                         : "en-US";
                     silentSpeech.continuous = true;
-                    silentSpeech.interimResults = false;
+                    silentSpeech.interimResults = true;
                     silentSpeech.onresult = (event) => {
+                        let interim = "";
                         for (let i = event.resultIndex; i < event.results.length; i++) {
+                            const chunk = event.results[i][0]?.transcript || "";
                             if (event.results[i].isFinal) {
-                                silentTranscriptRef.current += event.results[i][0].transcript;
+                                silentTranscriptRef.current += chunk;
+                            } else {
+                                interim += chunk;
                             }
                         }
+                        silentInterimRef.current = interim;
                     };
                     silentSpeech.onerror = () => {};
                     silentSpeech.start();

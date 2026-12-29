@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isRequestCancelled } from "@api";
 import {
     getBlogAgentTask,
     publishBlogAgentTask,
@@ -24,8 +25,11 @@ const useAgentArtifact = ({
         : null;
     const draftRequestRef = useRef(null);
     const savingRef = useRef(false);
-    const activeTaskRef = useRef(blogTaskId);
-    activeTaskRef.current = blogTaskId;
+    const routeRef = useRef(null);
+    useLayoutEffect(() => {
+        routeRef.current = { blogTaskId, draftPostId, searchParams, setSearchParams };
+        return () => { routeRef.current = null; };
+    }, [blogTaskId, draftPostId, searchParams, setSearchParams]);
     const [artifactData, setArtifactData] = useState(null);
     const [artifactLoading, setArtifactLoading] = useState(false);
     const [artifactError, setArtifactError] = useState(null);
@@ -77,7 +81,7 @@ const useAgentArtifact = ({
                 setSelectedVersionId(data?.versions?.[0]?.id ?? null);
             })
             .catch((error) => {
-                if (controller.signal.aborted || error?.code === "ERR_CANCELED")
+                if (controller.signal.aborted || isRequestCancelled(error))
                     return;
                 setArtifactError(error.message || t("blog.agent.failed"));
             })
@@ -180,12 +184,14 @@ const useAgentArtifact = ({
                             "Idempotency-Key": draftRequestRef.current.key,
                         },
                     });
-                    if (activeTaskRef.current !== sourceTaskId) return false;
+                    // Opening a PPT while saving must not restore an obsolete route.
+                    const route = routeRef.current;
+                    if (!route || route.blogTaskId !== sourceTaskId || route.draftPostId !== draftPostId) return false;
                     const id = saved?.id || draftPostId;
                     if (!id) throw new Error(t("blog.saveDraftError"));
-                    const next = new URLSearchParams(searchParams);
+                    const next = new URLSearchParams(route.searchParams);
                     next.set("draftPostId", String(id));
-                    setSearchParams(next, { replace: true });
+                    route.setSearchParams(next, { replace: true });
                     setArtifactData((current) => ({
                         ...current,
                         task: {
@@ -209,7 +215,9 @@ const useAgentArtifact = ({
                 navigate("/workspace/publish");
                 return true;
             } catch (error) {
-                toast.error(error.message || t("blog.agent.failed"));
+                if (routeRef.current?.blogTaskId === sourceTaskId && !isRequestCancelled(error)) {
+                    toast.error(error.message || t("blog.agent.failed"));
+                }
                 return false;
             } finally {
                 savingRef.current = false;
@@ -221,8 +229,6 @@ const useAgentArtifact = ({
             blogTaskId,
             draftPostId,
             navigate,
-            searchParams,
-            setSearchParams,
             selectedVersionId,
             stayInWorkspace,
             t,

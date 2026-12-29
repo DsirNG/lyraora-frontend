@@ -7,9 +7,10 @@ import {
 import { useTranslation } from "react-i18next";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
+import AgentThinkingOrb from "./AgentThinkingOrb";
 import { formatImageReplyContent } from "./imageResult";
 import { formatActivityDuration } from "../utils/formatActivityDuration";
-import { extractThoughtPreview } from "../utils/thoughtPreview";
+import { extractThoughtPreview, hasOnlyThoughtHeadings } from "../utils/thoughtPreview";
 
 const formatMessageTime = (value) => {
     if (!value) return null;
@@ -29,6 +30,15 @@ export const AgentThoughtCard = ({ content, durationMs }) => {
         ? formatActivityDuration(durationMs)
         : null;
     const preview = extractThoughtPreview(content);
+    if (!preview) return null;
+    if (hasOnlyThoughtHeadings(content)) {
+        const headings = [...new Set(content.split(/\r?\n/).map(extractThoughtPreview).filter(Boolean))];
+        return (
+            <p className="min-w-0 break-words px-1 text-caption leading-5 text-ink-muted">
+                {headings.slice(-2).join(" · ")}
+            </p>
+        );
+    }
     const titleText = duration
         ? t("blog.agentChat.thoughtFor", { duration })
         : t("blog.agentChat.thoughtContent");
@@ -154,15 +164,7 @@ export const AgentConversationMessage = memo(
                             role="status"
                             aria-live="polite"
                         >
-                            {[0, 1, 2].map((index) => (
-                                <span
-                                    key={index}
-                                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
-                                    style={{
-                                        animationDelay: `${index * 140}ms`,
-                                    }}
-                                />
-                            ))}
+                            <AgentThinkingOrb />
                         </span>
                     )
                 ) : (

@@ -1,6 +1,7 @@
 import { mediaDownloadUrl } from "@shared/utils/mediaDownloadUrl";
 import ArchiveButton from "./ArchiveButton";
-import { useEffect, createContext, useCallback, useContext, useRef, useState } from "react";
+import { useEffect, createContext, useContext, useRef, useState } from "react";
+import useWorkspaceTabs from "../hooks/useWorkspaceTabs";
 import { useTranslation } from "react-i18next";
 import { Action, Stage, Thumbs } from "./GalleryControls";
 import { sameImage } from "./conversationImages";
@@ -50,54 +51,8 @@ const ImagePreviewContext = createContext(null);
 export const useAgentImagePreview = () => useContext(ImagePreviewContext);
 
 export function AgentImagePreviewProvider({ children }) {
-    const [image, setImage] = useState(null);
-    const [file, setFile] = useState(null);
-    const [artifact, setArtifact] = useState(null);
-    const [post, setPost] = useState(null);
-    const openImage = useCallback((value) => {
-        setFile(null);
-        setArtifact(null);
-        setPost(null);
-        setImage(value);
-    }, []);
-    const releaseGallery = useCallback((key) => {
-        setImage(current => current?.galleryKey === key ? null : current);
-    }, []);
-    const openFile = useCallback((value) => {
-        setImage(null);
-        setArtifact(null);
-        setPost(null);
-        setFile(value);
-    }, []);
-    const openArtifact = useCallback((value) => {
-        setImage(null);
-        setFile(null);
-        setPost(null);
-        setArtifact(value);
-    }, []);
-    const openPost = useCallback((value) => {
-        setImage(null);
-        setFile(null);
-        setArtifact(null);
-        setPost(value);
-    }, []);
-    return (
-        <ImagePreviewContext.Provider
-            value={{
-                image,
-                file,
-                artifact,
-                post,
-                openImage,
-                releaseGallery,
-                openFile,
-                openArtifact,
-                openPost,
-            }}
-        >
-            {children}
-        </ImagePreviewContext.Provider>
-    );
+    const workspace = useWorkspaceTabs();
+    return <ImagePreviewContext.Provider value={workspace}>{children}</ImagePreviewContext.Provider>;
 }
 
 export function GalleryEntry({ images }) {

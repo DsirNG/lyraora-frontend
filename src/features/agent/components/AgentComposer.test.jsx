@@ -434,20 +434,38 @@ it("switches models without leaking unsupported levels or a previous selection",
     localStorage.removeItem("agent.reasoningEffort.gpt-6.3-astra");
 });
 
-it("keeps stop independent of steering and permits Enter while running", () => {
+it("only offers steering for a running task with text, including Enter", () => {
     const { onSubmit, onCancel } = renderComposer({ locked: true, isActive: true, canSteer: true });
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
     fireEvent.click(screen.getByLabelText("blog.agentChat.steer"));
     expect(onSubmit).toHaveBeenCalledTimes(2);
     expect(onCancel).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText("blog.agentChat.stop"));
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("blog.agentChat.pause")).toBeNull();
 });
 
-it("guards both steering entry points during submission without blocking stop", () => {
+it("guards both steering entry points during submission", () => {
     const { onSubmit } = renderComposer({ locked: true, isActive: true, canSteer: true, isSending: true });
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
     expect(screen.getByLabelText("blog.agentChat.sending")).toBeDisabled();
-    expect(screen.getByLabelText("blog.agentChat.stop")).toBeEnabled();
+    expect(screen.queryByLabelText("blog.agentChat.pause")).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
+});
+
+it("offers only pause for whitespace and never triggers it on Enter or a second click", () => {
+    const { onSubmit, onCancel } = renderComposer({ input: "  ", canSend: false, locked: true, isActive: true, canSteer: true });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    const pause = screen.getByLabelText("blog.agentChat.pause");
+    fireEvent.click(pause, { detail: 2 });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("blog.agentChat.steer")).toBeNull();
+    fireEvent.click(pause);
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onSubmit).not.toHaveBeenCalled();
+});
+
+it("uses send for a new attachment after pausing", () => {
+    const { onSubmit } = renderComposer({ input: "", isPaused: true, attachments: [{ name: "note.txt", url: "https://example.com/note.txt" }] });
+    expect(screen.queryByLabelText("blog.agentChat.resume")).toBeNull();
+    fireEvent.click(screen.getByLabelText("blog.agentChat.send"));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith();
 });
