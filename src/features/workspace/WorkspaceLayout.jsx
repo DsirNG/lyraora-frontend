@@ -34,6 +34,7 @@ import {
     BlogPublishPage,
 } from "@features/blog";
 import { SmsReceivePage } from "@features/sms";
+import { BillStudioPage } from "@features/billStudio";
 import { QuickLinksPage } from "@features/quickLinks";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -68,6 +69,7 @@ const WorkspaceLayoutInner = () => {
         "hot-topics",
         "ppt-cases",
         "sms",
+        "bill-studio",
         "quick-links",
     ].includes(requestedView)
         ? requestedView
@@ -308,6 +310,15 @@ const WorkspaceLayoutInner = () => {
     ) : activeView === "sms" ? (
         <Suspense fallback={<PageSkeleton variant="table" />}>
             <SmsReceivePage
+                onOpenRecharge={() => {
+                    setSettingsTab("subscription");
+                    setSettingsOpen(true);
+                }}
+            />
+        </Suspense>
+    ) : activeView === "bill-studio" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <BillStudioPage
                 onOpenRecharge={() => {
                     setSettingsTab("subscription");
                     setSettingsOpen(true);

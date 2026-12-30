@@ -165,6 +165,10 @@ export const appRoutes = [
                     element: <LegacyContentRedirect view="sms" />,
                 },
                 {
+                    path: "/workspace/bill-studio",
+                    element: <LegacyContentRedirect view="bill-studio" />,
+                },
+                {
                     path: "/workspace/quick-links",
                     element: <LegacyContentRedirect view="quick-links" />,
                 },

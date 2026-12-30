@@ -26,6 +26,7 @@ import {
     PinOff,
     Plus,
     Search,
+    Stamp,
     X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -465,6 +466,7 @@ const WorkspaceSidebar = ({
             { view: "ppt-cases", icon: Presentation, label: t("workspace.menu.pptCases") },
             { view: "images", icon: Image, label: t("workspace.menu.images") },
             { view: "sms", icon: MessageSquareCode, label: t("workspace.menu.smsReceive") },
+            { view: "bill-studio", icon: Stamp, label: t("workspace.menu.billStudio") },
             { view: "quick-links", icon: Bookmark, label: t("workspace.menu.quickLinks") },
             { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
         ],
