@@ -1,4 +1,5 @@
 import React from "react";
+const AdminCursorThemesPage = React.lazy(() => import("@features/admin/pages/AdminCursorThemesPage"));
 import { Navigate } from "react-router-dom";
 import { LazyPage } from "./RouteElements";
 
@@ -83,6 +84,7 @@ export const adminRoute = {
         </LazyPage>
     ),
     children: [
+        { path: "cursor-themes", element: <LazyPage variant="table"><AdminCursorThemesPage /></LazyPage> },
         {
             index: true,
             element: <Navigate to="overview" replace />,

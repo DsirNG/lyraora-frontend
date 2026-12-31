@@ -58,6 +58,7 @@ const groups = [
             ["mail", "admin.ops.mail", Mail],
             ["domains", "domains.title", Globe],
             ["quick-links", "quickLinks.admin.title", Bookmark],
+            ["cursor-themes", "cursorThemes.title", PanelsTopLeft],
             ["agent-web-search", "webResearchAdmin.title", Globe],
             ["model-providers", "admin.providers.title", Server],
             ["model-pricing", "admin.pricing.title", CircleDollarSign],
@@ -84,6 +85,7 @@ const groups = [
 ];
 
 const ADMIN_ROUTE_PREFETCHERS = {
+    "cursor-themes": () => import("@features/admin/pages/AdminCursorThemesPage"),
     overview: () => import("@features/admin/pages/AdminOverviewPage"),
     users: () => import("@features/admin/pages/AdminUsersPage"),
     usage: () => import("@features/admin/pages/AdminOperationsPage"),

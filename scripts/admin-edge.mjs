@@ -7,9 +7,10 @@ export function adminEdge(site, upstream) {
         async fetch(request, env) {
             const url = new URL(request.url);
             if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-            if (!/^\/api\/(auth|admin)\//.test(url.pathname)) return failure(404, "Route not found");
             const origin = request.headers.get("origin");
             const method = request.method;
+            const isAdminUpload = url.pathname === "/api/upload" && method === "POST";
+            if (!isAdminUpload && !/^\/api\/(auth|admin)\//.test(url.pathname)) return failure(404, "Route not found");
             const safeRead = method === "GET" || method === "HEAD";
             const preview = url.origin !== site;
             // Preview domains may only check the public SMS availability flag, never send credentials.

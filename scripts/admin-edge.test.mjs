@@ -21,10 +21,24 @@ test("only forwards same-origin admin/auth to a fixed service, with no ambient i
     assert.equal(response.headers.has("access-control-allow-origin"), false);
     assert.equal(response.headers.has("set-cookie"), false);
     assert.equal((await run("/api/chat")).status, 404);
+    assert.equal((await run("/api/upload")).status, 404);
     assert.equal((await run("/api/admin/users", { headers: { origin: "https://other.example" } })).status, 403);
     assert.equal((await run("/api/auth/login", { method: "POST" })).status, 403);
     assert.equal((await run("/api/admin/users", {}, "https://preview.example")).status, 403);
     assert.equal((await run("/api/auth/sms/config", {headers:{authorization:"Bearer test"}}, "https://preview.example")).status, 403);
+    assert.equal(remote.mock.callCount(), 1);
+});
+
+test("forwards same-origin POST /api/upload for admin asset uploads", async t => {
+    const remote = t.mock.method(globalThis, "fetch", async (url, options) => {
+        assert.equal(url.href, "https://api.example/api/upload");
+        assert.equal(options.method, "POST");
+        assert.equal(options.headers.get("authorization"), "Bearer test");
+        return Response.json({ code: 200, data: { url: "https://example.test/a.zip" } });
+    });
+    const response = await run("/api/upload", { method: "POST", headers: { origin: site, authorization: "Bearer test" }, body: "zip" });
+    assert.equal(response.status, 200);
+    assert.equal((await run("/api/upload", { method: "POST", body: "zip" })).status, 403);
     assert.equal(remote.mock.callCount(), 1);
 });
 
