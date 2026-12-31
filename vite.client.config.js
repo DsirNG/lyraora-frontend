@@ -55,6 +55,45 @@ export default defineConfig(options => {
             },
         };
     }
+    const preconnectOrigins = [];
+    const addPreconnect = (raw) => {
+        if (!raw) return;
+        const parsed = new URL(raw);
+        if (parsed.protocol !== "https:" || parsed.href !== `${parsed.origin}/`) return;
+        if (!preconnectOrigins.includes(parsed.origin)) {
+            preconnectOrigins.push(parsed.origin);
+        }
+    };
+    if (env.VITE_ASSET_BASE_URL) addPreconnect(env.VITE_ASSET_BASE_URL);
+    if (env.VITE_API_BASE_URL) {
+        const site = env.VITE_SITE_ORIGIN || "https://www.lyraora.com";
+        try {
+            const apiUrl = new URL(env.VITE_API_BASE_URL);
+            const siteUrl = new URL(site);
+            if (apiUrl.origin !== siteUrl.origin) addPreconnect(`${apiUrl.origin}/`);
+        } catch {
+            // Skip invalid or relative API URLs.
+        }
+    }
+    if (preconnectOrigins.length) {
+        config.plugins.push({
+            name: "client-preconnect-hints",
+            transformIndexHtml() {
+                return preconnectOrigins.flatMap((origin) => [
+                    {
+                        tag: "link",
+                        injectTo: "head-prepend",
+                        attrs: { rel: "preconnect", href: origin, crossorigin: "" },
+                    },
+                    {
+                        tag: "link",
+                        injectTo: "head-prepend",
+                        attrs: { rel: "dns-prefetch", href: origin },
+                    },
+                ]);
+            },
+        });
+    }
     if (env.VITE_ADMIN_ORIGIN) {
         const origin = new URL(env.VITE_ADMIN_ORIGIN);
         if (origin.protocol !== "https:" || origin.href !== `${origin.origin}/`) {
