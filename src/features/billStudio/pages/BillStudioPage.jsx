@@ -15,7 +15,7 @@ import {
     Stamp,
 } from "lucide-react";
 import { isRequestCancelled } from "@api";
-import { useAuthSession } from "@features/auth/context/authSessionContextValue";
+import { useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
