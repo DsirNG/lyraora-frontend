@@ -89,6 +89,10 @@ async function main() {
     const args = new Set(process.argv.slice(2));
     const dryRun = args.has("--dry-run");
     const skipBuild = args.has("--skip-build");
+    const buildOnly = args.has("--build-only");
+    if (dryRun && buildOnly) {
+        throw new Error("--dry-run cannot be combined with --build-only");
+    }
 
     let fileVars = {};
     if (await fileExists(envFilePath)) {
@@ -177,7 +181,7 @@ async function main() {
     ).version;
     if (!version) throw new Error("Missing client build version");
     console.log("Verified client build", version, "for", projectName, branch);
-    if (dryRun) return;
+    if (dryRun || buildOnly) return;
 
     console.log(
         `2/2 Deploying dist-client to Cloudflare Pages project '${projectName}' (${branch})...`,
